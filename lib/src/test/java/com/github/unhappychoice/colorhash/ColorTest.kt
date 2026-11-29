@@ -9,12 +9,12 @@ import org.robolectric.RobolectricTestRunner
 class ColorTest {
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
-        assert(color == Color.rgb(185, 224, 108))
+        assert(color == Color.rgb(120, 67, 58))
     }
 
     @Test fun ColorHash_toColor_should_return_android_color() {
         val color = ColorHash("color hash").toColor()
-        assert(color == Color.rgb(185, 224, 108))
+        assert(color == Color.rgb(120, 67, 58))
     }
 
     @Test fun RGB_toColor_should_return_android_color() {

@@ -1,6 +1,7 @@
 package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class ColorHashTest {
@@ -37,14 +38,25 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHSL_shouldIncludeCharacterAfterHashExceedsThreshold() {
+        assertNotEquals(ColorHash("abcdefgA").toHSL(), ColorHash("abcdefgz").toHSL())
+    }
+
+    @Test
+    fun toHSL_shouldReturnSameColorForSameInput() {
+        val input = "abcdefgA"
+        assertEquals(ColorHash(input).toHSL(), ColorHash(input).toHSL())
+    }
+
+    @Test
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
-        assertEquals("#c5b587", hex)
+        assertEquals("#89ac53", hex)
     }
 
     @Test
     fun toRGB_shouldReturnRGB() {
         val rgb = ColorHash("hex color").toRGB()
-        assertEquals(RGB(197, 181, 135), rgb)
+        assertEquals(RGB(137, 172, 83), rgb)
     }
 }

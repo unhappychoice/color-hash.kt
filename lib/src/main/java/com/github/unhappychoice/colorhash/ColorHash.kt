@@ -37,10 +37,8 @@ class ColorHash(
 
     private fun bkdrHash(string: String): Long {
         return (string + 'x').fold(0L) { acc, value ->
-            when {
-                acc > MAX_SAFE_LONG -> acc / SEED2
-                else -> acc * SEED + value.code.toLong()
-            }
+            val reduced = if (acc > MAX_SAFE_LONG) acc / SEED2 else acc
+            reduced * SEED + value.code.toLong()
         }
     }
 }
