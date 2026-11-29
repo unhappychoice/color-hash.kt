@@ -1,7 +1,5 @@
 package com.github.unhappychoice.colorhash
 
-import android.graphics.Color
-
 data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
     fun toRGB(): RGB {
         val h = hue / 360f
@@ -32,8 +30,5 @@ data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
         return RGB(rgb[0], rgb[1], rgb[2])
     }
 
-    fun toColor(): Int {
-        val array = floatArrayOf(hue.toFloat(), saturation.toFloat(), lightness.toFloat())
-        return Color.HSVToColor(array)
-    }
+    fun toColor(): Int = toRGB().toColor()
 }
