@@ -10,6 +10,7 @@ class ColorHash(
         val maxHue: Int = 360
 ) {
     companion object {
+        private const val HUE_BUCKET_COUNT = 359
         val SEED = 131L
         val SEED2 = 137L
         val MAX_SAFE_LONG = 65745979961613L
@@ -18,7 +19,8 @@ class ColorHash(
     fun toHSL(): HSL {
         var hash = bkdrHash(string)
 
-        val hue = ((hash % 359) / 1000f) * (maxHue - minHue) + minHue
+        val hue = (hash % HUE_BUCKET_COUNT).toDouble() / HUE_BUCKET_COUNT *
+                (maxHue.toDouble() - minHue) + minHue
 
         hash = (hash / 360).toLong()
 
@@ -28,7 +30,7 @@ class ColorHash(
 
         val light = this.lightness[(hash % this.lightness.size).toInt()]
 
-        return HSL(hue.toDouble(), sat, light)
+        return HSL(hue, sat, light)
     }
 
     fun toRGB() = toHSL().toRGB()

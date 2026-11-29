@@ -37,14 +37,28 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHSL_shouldSpreadHueBucketsAcrossDefaultRange() {
+        assertEquals(1.003, ColorHash("nw").toHSL().hue, 0.001)
+        assertEquals(239.666, ColorHash("fo").toHSL().hue, 0.001)
+        assertEquals(279.777, ColorHash("df").toHSL().hue, 0.001)
+        assertEquals(358.997, ColorHash("bk").toHSL().hue, 0.001)
+    }
+
+    @Test
+    fun toHSL_shouldSpreadHueBucketsAcrossCustomRange() {
+        assertEquals(90.501, ColorHash("nw", minHue = 90, maxHue = 270).toHSL().hue, 0.001)
+        assertEquals(269.499, ColorHash("bk", minHue = 90, maxHue = 270).toHSL().hue, 0.001)
+    }
+
+    @Test
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
-        assertEquals("#c5b587", hex)
+        assertEquals("#87c58a", hex)
     }
 
     @Test
     fun toRGB_shouldReturnRGB() {
         val rgb = ColorHash("hex color").toRGB()
-        assertEquals(RGB(197, 181, 135), rgb)
+        assertEquals(RGB(135, 197, 138), rgb)
     }
 }
