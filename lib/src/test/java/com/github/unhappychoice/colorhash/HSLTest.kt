@@ -28,4 +28,11 @@ class HSLTest {
         val rgb = HSL(330.0, 1.0, 0.75).toRGB()
         assertEquals(RGB(255, 128, 191), rgb)
     }
+
+    @Test
+    fun toRGB_shouldWrapHueAtBothEndsOfTheRange() {
+        val expected = RGB(191, 64, 64)
+        assertEquals(expected, HSL(0.0, 0.5, 0.5).toRGB())
+        assertEquals(expected, HSL(360.0, 0.5, 0.5).toRGB())
+    }
 }
