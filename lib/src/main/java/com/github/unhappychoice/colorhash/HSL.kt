@@ -13,27 +13,31 @@ data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
 
         val p = 2f * lightness - q
 
-        val rgb = listOf(h + 1f / 3f, h, h - 1f / 3f).map { color ->
-            val co = when {
-                color < 0 -> color + 1
-                color > 1 -> color - 1
-                else -> color
-            }
-
-            val c = when {
-                (co < 1f / 6f) -> p + (q - p) * 6.0 * co
-                (co < 0.5) -> q.toDouble()
-                (co < 2f / 3f) -> p + (q - p) * 6.0 * ( 2f / 3f - co)
-                else -> p.toDouble()
-            }
-            Math.max(0, Math.round(c * 255).toInt())
-        }
-
-        return RGB(rgb[0], rgb[1], rgb[2])
+        return RGB(
+            channel(h + 1f / 3f, p, q),
+            channel(h, p, q),
+            channel(h - 1f / 3f, p, q)
+        )
     }
 
     fun toColor(): Int {
         val array = floatArrayOf(hue.toFloat(), saturation.toFloat(), lightness.toFloat())
         return Color.HSVToColor(array)
+    }
+
+    private fun channel(hue: Double, p: Double, q: Double): Int {
+        val wrappedHue = when {
+            hue < 0 -> hue + 1
+            hue > 1 -> hue - 1
+            else -> hue
+        }
+
+        val value = when {
+            wrappedHue < 1f / 6f -> p + (q - p) * 6.0 * wrappedHue
+            wrappedHue < 0.5 -> q
+            wrappedHue < 2f / 3f -> p + (q - p) * 6.0 * (2f / 3f - wrappedHue)
+            else -> p
+        }
+        return Math.max(0, Math.round(value * 255).toInt())
     }
 }
