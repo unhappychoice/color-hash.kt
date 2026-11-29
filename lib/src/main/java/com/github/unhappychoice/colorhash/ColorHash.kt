@@ -1,14 +1,19 @@
 package com.github.unhappychoice.colorhash
 
+import java.util.Collections
+
 fun String.toColor() = ColorHash(this).toColor()
 
 class ColorHash(
         val string: String,
-        val lightness: List<Double> = listOf(0.35, 0.5, 0.65),
-        val saturation: List<Double> =  listOf(0.35, 0.5, 0.65),
+        lightness: List<Double> = listOf(0.35, 0.5, 0.65),
+        saturation: List<Double> = listOf(0.35, 0.5, 0.65),
         val minHue: Int = 0,
         val maxHue: Int = 360
 ) {
+    val lightness: List<Double> = Collections.unmodifiableList(ArrayList(lightness))
+    val saturation: List<Double> = Collections.unmodifiableList(ArrayList(saturation))
+
     companion object {
         val SEED = 131L
         val SEED2 = 137L

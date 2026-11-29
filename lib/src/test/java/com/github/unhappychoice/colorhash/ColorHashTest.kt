@@ -1,6 +1,7 @@
 package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ColorHashTest {
@@ -34,6 +35,35 @@ class ColorHashTest {
         val hsl = ColorHash("", listOf(0.9, 1.0), listOf(0.9, 1.0)).toHSL()
         assertEquals(0.9, hsl.saturation, 0.001)
         assertEquals(0.9, hsl.lightness, 0.001)
+    }
+
+    @Test
+    fun toHSL_shouldUsePaletteSnapshotsFromConstruction() {
+        val lightness = mutableListOf(0.35, 0.5)
+        val saturation = mutableListOf(0.65, 0.5)
+        val colorHash = ColorHash("", lightness = lightness, saturation = saturation)
+        val original = colorHash.toHSL()
+
+        lightness[0] = 0.2
+        saturation[0] = 0.9
+
+        assertEquals(original, colorHash.toHSL())
+        val updated = ColorHash("", lightness = lightness, saturation = saturation).toHSL()
+        assertEquals(original.copy(lightness = 0.2, saturation = 0.9), updated)
+    }
+
+    @Test
+    fun colorHash_shouldExposeUnmodifiablePalettes() {
+        val colorHash = ColorHash("")
+        val original = colorHash.toHSL()
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.lightness as MutableList<Double>)[0] = 0.2
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.saturation as MutableList<Double>)[0] = 0.9
+        }
+        assertEquals(original, colorHash.toHSL())
     }
 
     @Test
