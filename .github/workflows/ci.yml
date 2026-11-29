@@ -45,6 +45,11 @@ jobs:
       - name: Create coverage report
         run: ./gradlew jacoco
 
+      - name: Verify annotated coverage source
+        run: |
+          report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
+          grep -Eq 'class="(fc|pc|nc)( |")' "$report"
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
