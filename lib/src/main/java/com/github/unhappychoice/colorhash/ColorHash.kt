@@ -16,6 +16,9 @@ class ColorHash(
     }
 
     fun toHSL(): HSL {
+        require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
+        require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
+
         var hash = bkdrHash(string)
 
         val hue = ((hash % 359) / 1000f) * (maxHue - minHue) + minHue
