@@ -1,6 +1,8 @@
 package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ColorHashTest {
@@ -13,6 +15,38 @@ class ColorHashTest {
         assertEquals(listOf(0.35, 0.5, 0.65), colorHash.saturation)
         assertEquals(0, colorHash.minHue)
         assertEquals(360, colorHash.maxHue)
+    }
+
+    @Test
+    fun colorHash_sharesDefaultPaletteAcrossInstancesAndProperties() {
+        val first = ColorHash("first")
+        val second = ColorHash("second")
+
+        assertSame(first.lightness, first.saturation)
+        assertSame(first.lightness, second.lightness)
+        assertSame(first.lightness, second.saturation)
+    }
+
+    @Test
+    fun colorHash_rejectsMutationOfDefaultPalettes() {
+        val colorHash = ColorHash("")
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.lightness as MutableList<Double>)[0] = 0.1
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.saturation as MutableList<Double>)[0] = 0.2
+        }
+    }
+
+    @Test
+    fun colorHash_retainsExplicitPalettes() {
+        val lightness = mutableListOf(0.1)
+        val saturation = mutableListOf(0.2)
+        val colorHash = ColorHash("", lightness, saturation)
+
+        assertSame(lightness, colorHash.lightness)
+        assertSame(saturation, colorHash.saturation)
     }
 
     @Test

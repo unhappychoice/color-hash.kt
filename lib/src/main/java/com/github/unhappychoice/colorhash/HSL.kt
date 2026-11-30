@@ -1,7 +1,5 @@
 package com.github.unhappychoice.colorhash
 
-import android.graphics.Color
-
 data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
     fun toRGB(): RGB {
         val h = hue.mod(360.0) / 360.0
@@ -20,10 +18,7 @@ data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
         )
     }
 
-    fun toColor(): Int {
-        val array = floatArrayOf(hue.toFloat(), saturation.toFloat(), lightness.toFloat())
-        return Color.HSVToColor(array)
-    }
+    fun toColor(): Int = toRGB().toColor()
 
     private fun channel(hue: Double, p: Double, q: Double): Int {
         val wrappedHue = when {
