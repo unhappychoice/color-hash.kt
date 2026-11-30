@@ -29,6 +29,11 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      JACOCO_XML_REPORT: lib/build/reports/jacoco/jacoco/jacoco.xml
     steps:
       - uses: actions/checkout@v7
 
@@ -47,7 +52,9 @@ jobs:
         run: ./gradlew test :lib:verifyCoverage
 
       - name: Create coverage report
-        run: ./gradlew jacoco
+        run: |
+          ./gradlew :lib:jacoco
+          test -s "$JACOCO_XML_REPORT"
 
       - name: Verify annotated coverage source
         run: |
@@ -57,5 +64,8 @@ jobs:
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: lib/build/reports/jacoco/jacoco/jacocoTestReport.xml
+          use_oidc: true
+          slug: ${{ github.repository }}
+          files: ${{ env.JACOCO_XML_REPORT }}
+          disable_search: true
+          fail_ci_if_error: true
