@@ -82,6 +82,22 @@ task jacoco(type: JacocoReport, dependsOn: "testDebugUnitTest") {
     executionData.from files('build/jacoco/testDebugUnitTest.exec')
 }
 
+tasks.register('verifyCoverage', JacocoCoverageVerification) {
+    description = 'Verify line coverage for debug unit tests.'
+    dependsOn 'testDebugUnitTest'
+    def coverageReport = tasks.named('jacoco', JacocoReport)
+    classDirectories.from coverageReport.map { it.classDirectories }
+    executionData.from coverageReport.map { it.executionData }
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                minimum = 0.98
+            }
+        }
+    }
+}
+
 afterEvaluate {
     publishing {
         publications {

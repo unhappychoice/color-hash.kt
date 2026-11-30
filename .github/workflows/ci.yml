@@ -43,8 +43,8 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Run Tests
-        run: ./gradlew test
+      - name: Run tests and verify coverage
+        run: ./gradlew test :lib:verifyCoverage
 
       - name: Create coverage report
         run: ./gradlew jacoco
