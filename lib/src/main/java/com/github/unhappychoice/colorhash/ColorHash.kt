@@ -41,11 +41,12 @@ class ColorHash(
     fun toColor() = toRGB().toColor()
 
     private fun bkdrHash(string: String): Long {
-        return (string + 'x').fold(0L) { acc, value ->
-            when {
-                acc > MAX_SAFE_LONG -> acc / SEED2
-                else -> acc * SEED + value.code.toLong()
-            }
-        }
+        val hash = string.fold(0L, ::hashStep)
+        return hashStep(hash, 'x')
+    }
+
+    private fun hashStep(acc: Long, value: Char): Long = when {
+        acc > MAX_SAFE_LONG -> acc / SEED2
+        else -> acc * SEED + value.code.toLong()
     }
 }
