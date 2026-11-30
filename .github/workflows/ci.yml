@@ -7,27 +7,7 @@ on:
     branches: [master]
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
-
-      - name: Build
-        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
-
   test:
-    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -48,6 +28,9 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Build
+        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
+
       - name: Run tests and verify coverage
         run: ./gradlew test :lib:verifyCoverage
 
@@ -62,7 +45,7 @@ jobs:
           grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
           slug: ${{ github.repository }}
