@@ -24,15 +24,21 @@ val color2 = "some hash string".toColor()
 
 ## Installation
 
+Add JitPack to the `dependencyResolutionManagement.repositories` block in your project's `settings.gradle`:
+
 ```groovy
-allprojects {
+dependencyResolutionManagement {
     repositories {
         maven { url "https://jitpack.io" }
     }
 }
+```
 
+Add the dependency to your Android app module's `build.gradle` (for example, `app/build.gradle`). Replace `<version>` with a published release version.
+
+```groovy
 dependencies {
-    compile 'com.github.unhappychoice:color-hash.kt:$version'
+    implementation 'com.github.unhappychoice:color-hash.kt:<version>'
 }
 ```
 
