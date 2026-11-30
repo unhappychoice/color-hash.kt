@@ -1,6 +1,7 @@
 package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -14,6 +15,28 @@ class ColorHashTest {
         assertEquals(listOf(0.35, 0.5, 0.65), colorHash.saturation)
         assertEquals(0, colorHash.minHue)
         assertEquals(360, colorHash.maxHue)
+    }
+
+    @Test
+    fun colorHash_sharesDefaultPaletteAcrossInstancesAndProperties() {
+        val first = ColorHash("first")
+        val second = ColorHash("second")
+
+        assertSame(first.lightness, first.saturation)
+        assertSame(first.lightness, second.lightness)
+        assertSame(first.lightness, second.saturation)
+    }
+
+    @Test
+    fun colorHash_rejectsMutationOfDefaultPalettes() {
+        val colorHash = ColorHash("")
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.lightness as MutableList<Double>)[0] = 0.1
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.saturation as MutableList<Double>)[0] = 0.2
+        }
     }
 
     @Test
@@ -60,6 +83,7 @@ class ColorHashTest {
         assertEquals(expected, colorHash.toHSL())
 
         lightness[0] = 0.4
+        lightness[1] = 0.55
         saturation.removeAt(1)
 
         assertEquals(expected, colorHash.toHSL())
@@ -69,8 +93,8 @@ class ColorHashTest {
     }
 
     @Test
-    fun colorHash_shouldExposeUnmodifiablePalettes() {
-        val colorHash = ColorHash("")
+    fun colorHash_rejectsMutationOfExplicitPalettes() {
+        val colorHash = ColorHash("", mutableListOf(0.35), mutableListOf(0.65))
         val original = colorHash.toHSL()
 
         assertThrows(UnsupportedOperationException::class.java) {
