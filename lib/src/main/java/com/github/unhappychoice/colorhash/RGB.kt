@@ -3,16 +3,17 @@ package com.github.unhappychoice.colorhash
 import android.graphics.Color
 
 data class RGB(val red: Int, val green: Int, val blue: Int) {
-    fun toHex(): String {
-        return "#" + listOf(red, green, blue)
-                .reversed()
-                .map {
-                    when {
-                        it < 16 -> "0${Integer.toHexString(it.toInt())}"
-                        else -> Integer.toHexString(it.toInt())
-                    }
-                }.reduce { s, acc -> acc + s }
+    fun toHex(): String = buildString(7) {
+        append('#')
+        appendHexChannel(red)
+        appendHexChannel(green)
+        appendHexChannel(blue)
     }
 
     fun toColor(): Int = Color.rgb(red, green, blue)
+
+    private fun StringBuilder.appendHexChannel(channel: Int) {
+        if (channel < 16) append('0')
+        append(Integer.toHexString(channel))
+    }
 }
