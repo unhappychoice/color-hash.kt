@@ -50,6 +50,24 @@ class ColorHashTest {
     }
 
     @Test
+    fun conversions_useCurrentPalettesAfterFirstConversion() {
+        val lightness = mutableListOf(0.35, 0.5, 0.65)
+        val saturation = mutableListOf(0.35, 0.5, 0.65)
+        val colorHash = ColorHash("aaaaaaaa", lightness, saturation)
+        val hue = (113 / 1000f * 360).toDouble()
+        assertEquals(HSL(hue, 0.65, 0.65), colorHash.toHSL())
+
+        lightness.subList(1, lightness.size).clear()
+        saturation[2] = 0.8
+        val expected = HSL(hue, 0.8, 0.35)
+        assertEquals(expected.toRGB(), colorHash.toRGB())
+        assertEquals(expected.toRGB().toHex(), colorHash.toHexString())
+
+        saturation.subList(1, saturation.size).clear()
+        assertEquals(HSL(hue, 0.35, 0.35), colorHash.toHSL())
+    }
+
+    @Test
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
         assertEquals("#c5b587", hex)
