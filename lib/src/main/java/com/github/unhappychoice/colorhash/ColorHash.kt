@@ -1,14 +1,15 @@
 package com.github.unhappychoice.colorhash
 
 import android.graphics.Color
+import java.util.Collections
 import kotlin.math.pow
 
 fun String.toColor() = ColorHash(this).toColor()
 
 class ColorHash(
         val string: String,
-        val lightness: List<Double> = listOf(0.35, 0.5, 0.65),
-        val saturation: List<Double> =  listOf(0.35, 0.5, 0.65),
+        val lightness: List<Double> = DEFAULT_PALETTE,
+        val saturation: List<Double> = DEFAULT_PALETTE,
         val minHue: Int = 0,
         val maxHue: Int = 360
 ) {
@@ -16,6 +17,8 @@ class ColorHash(
         val SEED = 131L
         val SEED2 = 137L
         val MAX_SAFE_LONG = 65745979961613L
+        private val DEFAULT_PALETTE: List<Double> =
+            Collections.unmodifiableList(listOf(0.35, 0.5, 0.65))
     }
 
     fun toHSL(): HSL {
