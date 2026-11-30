@@ -37,7 +37,7 @@ dependencies {
 ```
 
 ## License
-see [License](./LICENSE)
+See [LICENSE](./LICENSE).
 
 ## Author
 

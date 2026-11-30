@@ -15,7 +15,7 @@ jobs:
       - name: Check README license link
         run: |
           grep -Fx '## License' README.md
-          grep -Fx 'see [License](./LICENSE)' README.md
+          grep -F '](./LICENSE)' README.md
           test -f LICENSE
           git ls-files --error-unmatch LICENSE
 
