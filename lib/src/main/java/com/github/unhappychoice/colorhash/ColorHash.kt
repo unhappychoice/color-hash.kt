@@ -1,5 +1,8 @@
 package com.github.unhappychoice.colorhash
 
+import android.graphics.Color
+import kotlin.math.pow
+
 fun String.toColor() = ColorHash(this).toColor()
 
 class ColorHash(
@@ -34,6 +37,23 @@ class ColorHash(
     fun toRGB() = toHSL().toRGB()
     fun toHexString() = toRGB().toHex()
     fun toColor() = toRGB().toColor()
+
+    /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
+    fun toColorPair(): ColorPair {
+        val rgb = toRGB()
+        val luminance = 0.2126 * linearize(rgb.red) +
+                0.7152 * linearize(rgb.green) +
+                0.0722 * linearize(rgb.blue)
+        val blackContrast = (luminance + 0.05) / 0.05
+        val whiteContrast = 1.05 / (luminance + 0.05)
+        val foreground = if (blackContrast >= whiteContrast) Color.BLACK else Color.WHITE
+        return ColorPair(rgb.toColor(), foreground)
+    }
+
+    private fun linearize(channel: Int): Double {
+        val srgb = channel / 255.0
+        return if (srgb <= 0.04045) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
+    }
 
     private fun bkdrHash(string: String): Long {
         val hash = string.fold(0L, ::hashStep)
