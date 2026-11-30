@@ -18,9 +18,22 @@ class ColorHashTest {
 
     @Test
     fun toHSL_shouldReturnHashColorBasedOnDefaultLightnessAndSaturation() {
-        val hsl = ColorHash("").toHSL()
-        assertEquals(0.35, hsl.saturation, 0.001)
-        assertEquals(0.35, hsl.lightness, 0.001)
+        assertEquals(HSL((120 / 1000f * 360).toDouble(), 0.35, 0.35), ColorHash("").toHSL())
+    }
+
+    @Test
+    fun toHSL_preservesHashForNonAsciiInput() {
+        assertEquals(HSL((218 / 1000f * 360).toDouble(), 0.5, 0.5), ColorHash("色🌈").toHSL())
+    }
+
+    @Test
+    fun toHSL_includesCharacterWhenAccumulatorIsReducedDuringTraversal() {
+        assertEquals(HSL((170 / 1000f * 360).toDouble(), 0.5, 0.35), ColorHash("aaaaaaaa").toHSL())
+    }
+
+    @Test
+    fun toHSL_includesSuffixWhenAccumulatorIsReducedOnFinalStep() {
+        assertEquals(HSL((113 / 1000f * 360).toDouble(), 0.65, 0.65), ColorHash("aaaaaaa").toHSL())
     }
 
     @Test
