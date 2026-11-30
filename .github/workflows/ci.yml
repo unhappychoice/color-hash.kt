@@ -51,6 +51,9 @@ jobs:
       - name: Run tests and verify coverage
         run: ./gradlew test :lib:verifyCoverage
 
+      - name: Verify release dependencies
+        run: sh tests/release-dependencies.sh
+
       - name: Create coverage report
         run: |
           ./gradlew :lib:jacoco
