@@ -17,7 +17,7 @@ class ColorHash(
     }
 
     fun toHSL(): HSL {
-        var hash = bkdrHash(string)
+        var hash = rawHash
 
         val hue = (hash % HUE_BUCKET_COUNT).toDouble() / HUE_BUCKET_COUNT *
                 (maxHue.toDouble() - minHue) + minHue
@@ -36,6 +36,8 @@ class ColorHash(
     fun toRGB() = toHSL().toRGB()
     fun toHexString() = toRGB().toHex()
     fun toColor() = toRGB().toColor()
+
+    private val rawHash by lazy { bkdrHash(string) }
 
     private fun bkdrHash(string: String): Long {
         val hash = string.fold(0L, ::hashStep)
