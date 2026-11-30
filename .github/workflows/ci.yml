@@ -29,6 +29,9 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     env:
       JACOCO_XML_REPORT: lib/build/reports/jacoco/jacoco/jacoco.xml
     steps:
@@ -61,5 +64,8 @@ jobs:
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          use_oidc: true
+          slug: ${{ github.repository }}
           files: ${{ env.JACOCO_XML_REPORT }}
+          disable_search: true
+          fail_ci_if_error: true
