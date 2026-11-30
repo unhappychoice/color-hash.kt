@@ -24,7 +24,7 @@ jobs:
           cache-provider: basic
 
       - name: Build
-        run: ./gradlew assembleDebugUnitTest
+        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 
   test:
     needs: build
