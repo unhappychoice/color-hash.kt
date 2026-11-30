@@ -14,9 +14,9 @@ val color = ColorHash(
     "some string", // string which you want to use as hash
     listOf(0.35, 0.5, 0.65), // lightness list
     listOf(0.35, 0.5, 0.65), // saturation list
-    minHue: Int = 0,
-    maxHue: Int = 360
-).toColor() // returns Android Color class
+    minHue = 0,
+    maxHue = 360
+).toColor() // returns a packed Android color Int
 
 // or just use
 val color2 = "some hash string".toColor()
