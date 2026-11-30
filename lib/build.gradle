@@ -72,14 +72,30 @@ task jacoco(type: JacocoReport, dependsOn: "testDebugUnitTest") {
                                 dir: './build/intermediates/javac/debug/compileDebugJavaWithJavac/classes',
                                 excludes: ['**/R.class', '**/R$*.class', '**/BuildConfig.class', '**/Manifest*.*', '**/*$inlined$*.*']
                         ) + fileTree(
-                                dir: './build/tmp/kotlin-classes/debug',
+                                dir: './build/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes',
                                 excludes: ['**/R.class', '**/R$*.class', '**/BuildConfig.class', '**/Manifest*.*', '**/*$inlined$*.*']
                         )
                 )
         )
     }
-    sourceDirectories.from files('src/main/kotlin')
+    sourceDirectories.from { android.sourceSets.main.java.srcDirs }
     executionData.from files('build/jacoco/testDebugUnitTest.exec')
+}
+
+tasks.register('verifyCoverage', JacocoCoverageVerification) {
+    description = 'Verify line coverage for debug unit tests.'
+    dependsOn 'testDebugUnitTest'
+    def coverageReport = tasks.named('jacoco', JacocoReport)
+    classDirectories.from coverageReport.map { it.classDirectories }
+    executionData.from coverageReport.map { it.executionData }
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                minimum = 0.98
+            }
+        }
+    }
 }
 
 afterEvaluate {
