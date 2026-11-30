@@ -17,22 +17,22 @@ class ColorHashTest {
 
     @Test
     fun toHSL_shouldReturnHashColorBasedOnDefaultLightnessAndSaturation() {
-        assertEquals(HSL((120 / 1000f * 360).toDouble(), 0.35, 0.35), ColorHash("").toHSL())
+        assertEquals(HSL(120 / 359.0 * 360, 0.35, 0.35), ColorHash("").toHSL())
     }
 
     @Test
     fun toHSL_preservesHashForNonAsciiInput() {
-        assertEquals(HSL((218 / 1000f * 360).toDouble(), 0.5, 0.5), ColorHash("色🌈").toHSL())
+        assertEquals(HSL(218 / 359.0 * 360, 0.5, 0.5), ColorHash("色🌈").toHSL())
     }
 
     @Test
     fun toHSL_preservesHashWhenAccumulatorIsReducedDuringTraversal() {
-        assertEquals(HSL((113 / 1000f * 360).toDouble(), 0.65, 0.65), ColorHash("aaaaaaaa").toHSL())
+        assertEquals(HSL(113 / 359.0 * 360, 0.65, 0.65), ColorHash("aaaaaaaa").toHSL())
     }
 
     @Test
     fun toHSL_preservesHashWhenAccumulatorIsReducedOnFinalStep() {
-        assertEquals(HSL((200 / 1000f * 360).toDouble(), 0.35, 0.35), ColorHash("aaaaaaa").toHSL())
+        assertEquals(HSL(200 / 359.0 * 360, 0.35, 0.35), ColorHash("aaaaaaa").toHSL())
     }
 
     @Test
@@ -73,5 +73,13 @@ class ColorHashTest {
     fun toRGB_shouldReturnRGB() {
         val rgb = ColorHash("hex color").toRGB()
         assertEquals(RGB(135, 197, 138), rgb)
+    }
+
+    @Test
+    fun toRGB_shouldWrapHueFromWideCustomRange() {
+        val colorHash = ColorHash("bk", maxHue = 720)
+        val hsl = colorHash.toHSL()
+        assertEquals(717.994, hsl.hue, 0.001)
+        assertEquals(hsl.copy(hue = hsl.hue - 360).toRGB(), colorHash.toRGB())
     }
 }
