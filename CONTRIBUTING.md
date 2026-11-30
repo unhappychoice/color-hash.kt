@@ -12,7 +12,7 @@ Run commands from the repository root. The Gradle wrapper uses the version pinne
 
 ```sh
 ./gradlew assembleDebugUnitTest
-./gradlew test
+./gradlew test :lib:verifyCoverage
 ./gradlew jacoco
 ```
 
