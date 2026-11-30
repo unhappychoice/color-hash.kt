@@ -50,6 +50,18 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHSL_shouldSelectNonFirstEntriesFromCustomPalettes() {
+        val hsl = ColorHash(
+            "a",
+            lightness = listOf(0.2, 0.4, 0.6),
+            saturation = listOf(0.3, 0.7)
+        ).toHSL()
+
+        assertEquals(0.7, hsl.saturation, 0.001)
+        assertEquals(0.6, hsl.lightness, 0.001)
+    }
+
+    @Test
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
         assertEquals("#c5b587", hex)
