@@ -7,47 +7,37 @@ on:
     branches: [master]
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      JACOCO_XML_REPORT: lib/build/reports/jacoco/jacoco/jacoco.xml
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
 
       - name: Build
-        run: ./gradlew assembleDebugUnitTest
-
-  test:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
+        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 
       - name: Run tests and verify coverage
         run: ./gradlew test :lib:verifyCoverage
 
       - name: Create coverage report
-        run: ./gradlew jacoco
+        run: |
+          ./gradlew :lib:jacoco
+          test -s "$JACOCO_XML_REPORT"
 
       - name: Verify annotated coverage source
         run: |
@@ -55,7 +45,10 @@ jobs:
           grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: lib/build/reports/jacoco/jacoco/jacocoTestReport.xml
+          use_oidc: true
+          slug: ${{ github.repository }}
+          files: ${{ env.JACOCO_XML_REPORT }}
+          disable_search: true
+          fail_ci_if_error: true

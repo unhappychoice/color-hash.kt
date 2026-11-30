@@ -51,18 +51,21 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_shouldUsePaletteSnapshotsFromConstruction() {
-        val lightness = mutableListOf(0.35, 0.5)
-        val saturation = mutableListOf(0.65, 0.5)
-        val colorHash = ColorHash("", lightness = lightness, saturation = saturation)
-        val original = colorHash.toHSL()
+    fun conversions_usePaletteSnapshotsAfterComputingHash() {
+        val lightness = mutableListOf(0.35, 0.5, 0.65)
+        val saturation = mutableListOf(0.35, 0.5, 0.65)
+        val colorHash = ColorHash("色🌈", lightness, saturation)
+        val hue = (218 / 1000f * 360).toDouble()
+        val expected = HSL(hue, 0.5, 0.5)
+        assertEquals(expected, colorHash.toHSL())
 
-        lightness[0] = 0.2
-        saturation[0] = 0.9
+        lightness[0] = 0.4
+        saturation.removeAt(1)
 
-        assertEquals(original, colorHash.toHSL())
-        val updated = ColorHash("", lightness = lightness, saturation = saturation).toHSL()
-        assertEquals(original.copy(lightness = 0.2, saturation = 0.9), updated)
+        assertEquals(expected, colorHash.toHSL())
+        assertEquals(expected.toRGB(), colorHash.toRGB())
+        assertEquals(expected.toRGB().toHex(), colorHash.toHexString())
+        assertEquals(HSL(hue, 0.65, 0.4), ColorHash("色🌈", lightness, saturation).toHSL())
     }
 
     @Test
