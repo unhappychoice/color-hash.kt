@@ -82,4 +82,16 @@ class ColorHashTest {
         assertEquals(717.994, hsl.hue, 0.001)
         assertEquals(hsl.copy(hue = hsl.hue - 360).toRGB(), colorHash.toRGB())
     }
+
+    @Test
+    fun toRGB_shouldWrapNegativeHue() {
+        val hsl = HSL(-60.0, 1.0, 0.5)
+        assertEquals(RGB(255, 0, 255), hsl.toRGB())
+        assertEquals(hsl.copy(hue = 300.0).toRGB(), hsl.toRGB())
+    }
+
+    @Test
+    fun toRGB_shouldWrapFullTurnHue() {
+        assertEquals(RGB(255, 0, 0), HSL(360.0, 1.0, 0.5).toRGB())
+    }
 }
