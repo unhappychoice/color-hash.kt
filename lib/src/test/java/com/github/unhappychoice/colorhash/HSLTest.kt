@@ -6,6 +6,25 @@ import org.junit.Test
 class HSLTest {
 
     @Test
+    fun toRGB_shouldRoundHalfIntensityUpInEveryHueSector() {
+        mapOf(
+            30.0 to RGB(255, 128, 0),
+            90.0 to RGB(128, 255, 0),
+            150.0 to RGB(0, 255, 128),
+            210.0 to RGB(0, 128, 255),
+            270.0 to RGB(128, 0, 255),
+            330.0 to RGB(255, 0, 128)
+        ).forEach { (hue, expected) ->
+            assertEquals("Hue $hue", expected, HSL(hue, 1.0, 0.5).toRGB())
+        }
+    }
+
+    @Test
+    fun toRGB_shouldFormatRoundedHalfIntensityAsHex() {
+        assertEquals("#00ff80", HSL(150.0, 1.0, 0.5).toRGB().toHex())
+    }
+
+    @Test
     fun toRGB_shouldReturnCorrectRGB_case1() {
         val rgb = HSL(0.0, 1.0, 0.5).toRGB()
         assertEquals(RGB(255, 0, 0), rgb)
