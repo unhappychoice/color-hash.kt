@@ -16,4 +16,10 @@ class RGBTest {
         val hex = RGB(1, 15, 16).toHex()
         assertEquals("#010f10", hex)
     }
+
+    @Test
+    fun toHex_shouldPreservePaddingAndFullWidthForOutOfRangeChannels() {
+        val hex = RGB(-1, 256, 10).toHex()
+        assertEquals("#0ffffffff1000a", hex)
+    }
 }
