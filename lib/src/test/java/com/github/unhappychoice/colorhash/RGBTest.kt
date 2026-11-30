@@ -1,9 +1,35 @@
 package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class RGBTest {
+
+    @Test
+    fun constructor_shouldRejectOutOfRangeChannels() {
+        listOf(-1, 256).forEach { value ->
+            assertInvalidChannel("red", value) { RGB(value, 0, 0) }
+            assertInvalidChannel("green", value) { RGB(0, value, 0) }
+            assertInvalidChannel("blue", value) { RGB(0, 0, value) }
+        }
+    }
+
+    @Test
+    fun copy_shouldRejectOutOfRangeChannels() {
+        val rgb = RGB(0, 0, 0)
+        listOf(-1, 256).forEach { value ->
+            assertInvalidChannel("red", value) { rgb.copy(red = value) }
+            assertInvalidChannel("green", value) { rgb.copy(green = value) }
+            assertInvalidChannel("blue", value) { rgb.copy(blue = value) }
+        }
+    }
+
+    @Test
+    fun toHex_shouldReturn6DigitsForChannelBoundaries() {
+        assertEquals("#000000", RGB(0, 0, 0).toHex())
+        assertEquals("#ffffff", RGB(255, 255, 255).toHex())
+    }
 
     @Test
     fun toHex_shouldReturnHexForRGB() {
@@ -15,5 +41,10 @@ class RGBTest {
     fun toHex_shouldReturn6DigitsHexForSmallRGBValues() {
         val hex = RGB(1, 15, 16).toHex()
         assertEquals("#010f10", hex)
+    }
+
+    private fun assertInvalidChannel(channel: String, value: Int, create: () -> RGB) {
+        val error = assertThrows(IllegalArgumentException::class.java) { create() }
+        assertEquals("$channel must be in 0..255: $value", error.message)
     }
 }

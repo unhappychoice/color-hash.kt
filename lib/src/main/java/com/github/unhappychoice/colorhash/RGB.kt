@@ -3,6 +3,12 @@ package com.github.unhappychoice.colorhash
 import android.graphics.Color
 
 data class RGB(val red: Int, val green: Int, val blue: Int) {
+    init {
+        require(red in 0..255) { "red must be in 0..255: $red" }
+        require(green in 0..255) { "green must be in 0..255: $green" }
+        require(blue in 0..255) { "blue must be in 0..255: $blue" }
+    }
+
     fun toHex(): String {
         return "#" + listOf(red, green, blue)
                 .reversed()

@@ -36,6 +36,11 @@ class ColorTest {
         assert(color == Color.rgb(100, 100, 100))
     }
 
+    @Test fun RGB_toColor_shouldPackChannelBoundaries() {
+        assertEquals(0xff000000.toInt(), RGB(0, 0, 0).toColor())
+        assertEquals(0xffffffff.toInt(), RGB(255, 255, 255).toColor())
+    }
+
     @Test fun HSL_toColor_should_return_android_color() {
         val color = HSL(100.0, 100.0, 100.0).toColor()
         assert(color == Color.HSVToColor(floatArrayOf(100.0f,100.0f, 100.0f)))
