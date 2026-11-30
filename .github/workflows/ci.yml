@@ -10,16 +10,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Build
         run: ./gradlew assembleDebugUnitTest
@@ -30,24 +32,31 @@ jobs:
     env:
       JACOCO_XML_REPORT: lib/build/reports/jacoco/jacoco/jacoco.xml
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
-      - name: Run Tests
-        run: ./gradlew test
+      - name: Run tests and verify coverage
+        run: ./gradlew test :lib:verifyCoverage
 
       - name: Create coverage report
         run: |
           ./gradlew :lib:jacoco
           test -s "$JACOCO_XML_REPORT"
+
+      - name: Verify annotated coverage source
+        run: |
+          report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
+          grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
