@@ -37,7 +37,12 @@ class ColorTest {
     }
 
     @Test fun HSL_toColor_should_return_android_color() {
-        val color = HSL(100.0, 100.0, 100.0).toColor()
-        assert(color == Color.HSVToColor(floatArrayOf(100.0f,100.0f, 100.0f)))
+        val color = HSL(0.0, 1.0, 0.5).toColor()
+        assertEquals(Color.rgb(255, 0, 0), color)
+    }
+
+    @Test fun HSL_toColor_should_match_conversion_through_RGB() {
+        val hsl = HSL(120.0, 1.0, 0.75)
+        assertEquals(hsl.toRGB().toColor(), hsl.toColor())
     }
 }
