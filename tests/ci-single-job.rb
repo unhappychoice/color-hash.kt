@@ -24,3 +24,10 @@ tracked_commands = commands.select { |command| expected.any? { |pattern| pattern
 abort 'Expected each CI setup, assembly, test, and coverage step once and in order' unless
   tracked_commands.size == expected.size &&
   expected.zip(tracked_commands).all? { |pattern, command| pattern.match?(command) }
+
+guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
+documented_checks = guide[/^## Run the checks\n\n```sh\n(.*?)^```$/m, 1]
+report_path = job.fetch('env').fetch('JACOCO_XML_REPORT')
+local_checks = ["JACOCO_XML_REPORT=#{report_path}", *steps.filter_map { |step| step['run'] }]
+abort 'Expected the contributor guide to match the CI build, test, and coverage commands' unless
+  documented_checks&.strip == local_checks.map(&:strip).join("\n")

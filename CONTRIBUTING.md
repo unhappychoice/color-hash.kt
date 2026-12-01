@@ -11,12 +11,16 @@ Run commands from the repository root. The Gradle wrapper uses the version pinne
 ## Run the checks
 
 ```sh
-./gradlew assembleDebugUnitTest
+JACOCO_XML_REPORT=lib/build/reports/jacoco/jacoco/jacoco.xml
+./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 ./gradlew test :lib:verifyCoverage
-./gradlew jacoco
+./gradlew :lib:jacoco
+test -s "$JACOCO_XML_REPORT"
+report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
+grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 ```
 
-These are the build, unit test, and coverage tasks used in [CI](.github/workflows/ci.yml). Open `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
+Run the commands in order and stop if any command fails. They build the unit and instrumentation tests, run the unit tests, and verify coverage as in [CI](.github/workflows/ci.yml). The report checks require a nonempty JaCoCo XML file and coverage annotations in the HTML source report for `ColorHash.kt`. Open `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
 ## Open a pull request
 
