@@ -26,6 +26,12 @@ class ColorTest {
         assert(color == Color.rgb(185, 224, 108))
     }
 
+    @Test fun stringToColor_matchesDefaultColorHash() {
+        listOf("", "color hash", "色🌈").forEach { input ->
+            assertEquals("Packed color for [$input]", ColorHash(input).toColor(), input.toColor())
+        }
+    }
+
     @Test fun ColorHash_toColor_should_return_android_color() {
         val color = ColorHash("color hash").toColor()
         assert(color == Color.rgb(185, 224, 108))
