@@ -21,6 +21,20 @@ class ColorTest {
         assertEquals(255, Color.alpha(color))
     }
 
+    @Test fun colorHashToColor_usesFixedHueAndSingleValuePalettes() {
+        listOf("", "color hash").forEach { input ->
+            val color = ColorHash(
+                input,
+                lightness = listOf(0.5),
+                saturation = listOf(1.0),
+                minHue = 120,
+                maxHue = 120
+            ).toColor()
+
+            assertEquals("Packed color for [$input]", Color.rgb(0, 255, 0), color)
+        }
+    }
+
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
         assert(color == Color.rgb(185, 224, 108))
