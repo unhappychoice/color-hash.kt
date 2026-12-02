@@ -51,6 +51,8 @@ dependencies {
 }
 ```
 
+See the [API reference](docs/api-reference.md) for constructor options and output formats.
+
 ## License
 See [LICENSE](./LICENSE).
 
