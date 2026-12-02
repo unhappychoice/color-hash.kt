@@ -118,6 +118,15 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHexString_shouldPadSmallChannelsAndPreserveWideChannels() {
+        val dim = ColorHash("", lightness = listOf(0.04), saturation = listOf(0.0))
+        val wide = ColorHash("", lightness = listOf(2.0), saturation = listOf(0.0))
+
+        assertEquals("#0a0a0a", dim.toHexString())
+        assertEquals("#1fe1fe1fe", wide.toHexString())
+    }
+
+    @Test
     fun toRGB_shouldReturnRGB() {
         val rgb = ColorHash("hex color").toRGB()
         assertEquals(RGB(197, 181, 135), rgb)
