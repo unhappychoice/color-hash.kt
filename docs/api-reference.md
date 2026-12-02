@@ -1,0 +1,35 @@
+# API reference
+
+Import `com.github.unhappychoice.colorhash.ColorHash` to derive a color from a string. With the same input and options, a given library version produces the same color.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+
+val color = ColorHash("hex color")
+val hex = color.toHexString() // #89ac53
+```
+
+## Constructor options
+
+| Parameter | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `string` | `String` | Required | Input to hash. |
+| `lightness` | `List<Double>` | `listOf(0.35, 0.5, 0.65)` | Lightness values the hash can select from. |
+| `saturation` | `List<Double>` | `listOf(0.35, 0.5, 0.65)` | Saturation values the hash can select from. |
+| `minHue` | `Int` | `0` | Starting hue in degrees. |
+| `maxHue` | `Int` | `360` | Upper bound used to scale the hue in degrees. |
+
+Use non-empty lightness and saturation lists with values between `0.0` and `1.0`. Use a single value to fix either component. Set both hue bounds to the same value to fix the hue.
+
+## Output formats
+
+| Method | Return type | Result |
+| --- | --- | --- |
+| `toHSL()` | `HSL` | Hue in degrees, saturation, and lightness. |
+| `toRGB()` | `RGB` | Red, green, and blue as integer channels. |
+| `toHexString()` | `String` | Lowercase `#rrggbb` string. |
+| `toColor()` | `Int` | Opaque Android color packed as an integer. |
+
+Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor()`, which applies the default constructor options.
+
+See [Architecture](architecture.md) for the implementation and where to start contributing.

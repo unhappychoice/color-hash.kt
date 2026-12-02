@@ -2,6 +2,8 @@ package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ColorHashTest {
@@ -14,6 +16,38 @@ class ColorHashTest {
         assertEquals(listOf(0.35, 0.5, 0.65), colorHash.saturation)
         assertEquals(0, colorHash.minHue)
         assertEquals(360, colorHash.maxHue)
+    }
+
+    @Test
+    fun colorHash_sharesDefaultPaletteAcrossInstancesAndProperties() {
+        val first = ColorHash("first")
+        val second = ColorHash("second")
+
+        assertSame(first.lightness, first.saturation)
+        assertSame(first.lightness, second.lightness)
+        assertSame(first.lightness, second.saturation)
+    }
+
+    @Test
+    fun colorHash_rejectsMutationOfDefaultPalettes() {
+        val colorHash = ColorHash("")
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.lightness as MutableList<Double>)[0] = 0.1
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.saturation as MutableList<Double>)[0] = 0.2
+        }
+    }
+
+    @Test
+    fun colorHash_retainsExplicitPalettes() {
+        val lightness = mutableListOf(0.1)
+        val saturation = mutableListOf(0.2)
+        val colorHash = ColorHash("", lightness, saturation)
+
+        assertSame(lightness, colorHash.lightness)
+        assertSame(saturation, colorHash.saturation)
     }
 
     @Test
@@ -62,6 +96,18 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHSL_shouldSelectNonFirstEntriesFromCustomPalettes() {
+        val hsl = ColorHash(
+            "a",
+            lightness = listOf(0.2, 0.4, 0.6),
+            saturation = listOf(0.3, 0.7)
+        ).toHSL()
+
+        assertEquals(0.7, hsl.saturation, 0.001)
+        assertEquals(0.6, hsl.lightness, 0.001)
+    }
+
+    @Test
     fun conversions_useCurrentPalettesAfterComputingHash() {
         val lightness = mutableListOf(0.35, 0.5, 0.65)
         val saturation = mutableListOf(0.35, 0.5, 0.65)
@@ -81,6 +127,15 @@ class ColorHashTest {
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
         assertEquals("#89ac53", hex)
+    }
+
+    @Test
+    fun toHexString_shouldPreservePaddingAndFullWidthWithCustomPalettes() {
+        val padded = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
+        val wide = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
+
+        assertEquals("#050505", padded.toHexString())
+        assertEquals("#17f17f17f", wide.toHexString())
     }
 
     @Test

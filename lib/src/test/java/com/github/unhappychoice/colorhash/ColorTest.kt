@@ -21,9 +21,29 @@ class ColorTest {
         assertEquals(255, Color.alpha(color))
     }
 
+    @Test fun colorHashToColor_usesFixedHueAndSingleValuePalettes() {
+        listOf("", "color hash").forEach { input ->
+            val color = ColorHash(
+                input,
+                lightness = listOf(0.5),
+                saturation = listOf(1.0),
+                minHue = 120,
+                maxHue = 120
+            ).toColor()
+
+            assertEquals("Packed color for [$input]", Color.rgb(0, 255, 0), color)
+        }
+    }
+
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
         assert(color == Color.rgb(120, 67, 58))
+    }
+
+    @Test fun stringToColor_matchesDefaultColorHash() {
+        listOf("", "color hash", "色🌈").forEach { input ->
+            assertEquals("Packed color for [$input]", ColorHash(input).toColor(), input.toColor())
+        }
     }
 
     @Test fun ColorHash_toColor_should_return_android_color() {
@@ -37,7 +57,12 @@ class ColorTest {
     }
 
     @Test fun HSL_toColor_should_return_android_color() {
-        val color = HSL(100.0, 100.0, 100.0).toColor()
-        assert(color == Color.HSVToColor(floatArrayOf(100.0f,100.0f, 100.0f)))
+        val color = HSL(0.0, 1.0, 0.5).toColor()
+        assertEquals(Color.rgb(255, 0, 0), color)
+    }
+
+    @Test fun HSL_toColor_should_match_conversion_through_RGB() {
+        val hsl = HSL(120.0, 1.0, 0.75)
+        assertEquals(hsl.toRGB().toColor(), hsl.toColor())
     }
 }
