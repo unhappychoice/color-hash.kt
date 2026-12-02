@@ -118,12 +118,12 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHexString_shouldPadSmallChannelsAndPreserveWideChannels() {
-        val dim = ColorHash("", lightness = listOf(0.04), saturation = listOf(0.0))
-        val wide = ColorHash("", lightness = listOf(2.0), saturation = listOf(0.0))
+    fun toHexString_shouldPreservePaddingAndFullWidthWithCustomPalettes() {
+        val padded = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
+        val wide = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
 
-        assertEquals("#0a0a0a", dim.toHexString())
-        assertEquals("#1fe1fe1fe", wide.toHexString())
+        assertEquals("#050505", padded.toHexString())
+        assertEquals("#17f17f17f", wide.toHexString())
     }
 
     @Test

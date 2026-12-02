@@ -21,7 +21,7 @@ class RGBTest {
     fun toHex_shouldFormatEveryByteAsTwoLowercaseDigits() {
         (0..255).forEach { channel ->
             val digits = Integer.toHexString(channel).padStart(2, '0')
-            assertEquals("Channel $channel", "#$digits$digits$digits", RGB(channel, channel, channel).toHex())
+            assertEquals("#${digits.repeat(3)}", RGB(channel, channel, channel).toHex())
         }
     }
 

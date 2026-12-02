@@ -15,7 +15,7 @@ data class RGB(val red: Int, val green: Int, val blue: Int) {
     private fun StringBuilder.appendHexChannel(channel: Int) {
         if (channel in 0..255) {
             append(HEX_DIGITS[channel ushr 4])
-            append(HEX_DIGITS[channel and 0xf])
+            append(HEX_DIGITS[channel and 0x0f])
         } else {
             if (channel < 0) append('0')
             append(Integer.toHexString(channel))
