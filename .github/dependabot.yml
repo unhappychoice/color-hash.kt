@@ -11,3 +11,7 @@ updates:
   - dependency-name: pl.allegro.tech.build.axion-release
     versions:
     - 1.13.0
+- package-ecosystem: github-actions
+  directory: "/"
+  schedule:
+    interval: weekly
