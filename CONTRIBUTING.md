@@ -17,11 +17,14 @@ Run these commands in order and stop if any command fails.
 ./gradlew test :lib:verifyCoverage
 ./gradlew :lib:jacoco
 test -s lib/build/reports/jacoco/jacoco/jacoco.xml
+for class in ColorHash HSL RGB; do
+  grep -Fq "<class name=\"com/github/unhappychoice/colorhash/$class\"" lib/build/reports/jacoco/jacoco/jacoco.xml || exit 1
+done
 report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
 grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 ```
 
-These commands build the unit and instrumentation tests, run the unit tests and coverage verification, and check that the coverage XML is nonempty and the `ColorHash.kt` HTML report contains coverage annotations, as in [CI](.github/workflows/ci.yml). Open `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
+These commands build the unit and instrumentation tests, run the unit tests and coverage verification, and check that the coverage XML contains the production classes and the `ColorHash.kt` HTML report contains coverage annotations, as in [CI](.github/workflows/ci.yml). Open `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
 ## Open a pull request
 
