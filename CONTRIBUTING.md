@@ -14,6 +14,7 @@ Run these commands in order and stop if any command fails.
 
 ```sh
 ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
+./gradlew :lib:lintDebug
 ./gradlew test :lib:verifyCoverage
 ./gradlew :lib:jacoco
 test -s lib/build/reports/jacoco/jacoco/jacoco.xml
@@ -24,7 +25,9 @@ report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/C
 grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 ```
 
-These commands build the unit and instrumentation tests, run the unit tests and coverage verification, and check that the coverage XML contains the production classes and the `ColorHash.kt` HTML report contains coverage annotations, as in [CI](.github/workflows/ci.yml). Open `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
+These commands build the unit and instrumentation tests, run Android lint and the unit tests, and verify coverage, as in [CI](.github/workflows/ci.yml).
+
+Android lint treats warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
 ## Open a pull request
 
