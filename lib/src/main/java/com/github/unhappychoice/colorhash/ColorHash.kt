@@ -2,54 +2,64 @@ package com.github.unhappychoice.colorhash
 
 import java.util.Collections
 
-fun String.toColor() = ColorHash(this).toColor()
+fun String.toColor() = hashToHSL(
+    bkdrHash(this),
+    DEFAULT_PALETTE,
+    DEFAULT_PALETTE,
+    DEFAULT_MIN_HUE,
+    DEFAULT_MAX_HUE
+).toColor()
 
 class ColorHash(
         val string: String,
         val lightness: List<Double> = DEFAULT_PALETTE,
         val saturation: List<Double> = DEFAULT_PALETTE,
-        val minHue: Int = 0,
-        val maxHue: Int = 360
+        val minHue: Int = DEFAULT_MIN_HUE,
+        val maxHue: Int = DEFAULT_MAX_HUE
 ) {
     companion object {
-        private const val HUE_BUCKET_COUNT = 359
         val SEED = 131L
         val SEED2 = 137L
         val MAX_SAFE_LONG = 65745979961613L
-        private val DEFAULT_PALETTE: List<Double> =
-            Collections.unmodifiableList(listOf(0.35, 0.5, 0.65))
     }
 
-    fun toHSL(): HSL {
-        var hash = rawHash
-
-        val hue = (hash % HUE_BUCKET_COUNT).toDouble() / HUE_BUCKET_COUNT *
-                (maxHue.toDouble() - minHue) + minHue
-
-        hash = (hash / 360).toLong()
-
-        val sat = this.saturation[(hash % this.saturation.size).toInt()]
-
-        hash = (hash / saturation.size).toLong()
-
-        val light = this.lightness[(hash % this.lightness.size).toInt()]
-
-        return HSL(hue, sat, light)
-    }
+    fun toHSL(): HSL = hashToHSL(rawHash, lightness, saturation, minHue, maxHue)
 
     fun toRGB() = toHSL().toRGB()
     fun toHexString() = toRGB().toHex()
     fun toColor() = toRGB().toColor()
 
     private val rawHash by lazy { bkdrHash(string) }
+}
 
-    private fun bkdrHash(string: String): Long {
-        val hash = string.fold(0L, ::hashStep)
-        return hashStep(hash, 'x')
-    }
+private val DEFAULT_PALETTE: List<Double> =
+    Collections.unmodifiableList(listOf(0.35, 0.5, 0.65))
+private const val DEFAULT_MIN_HUE = 0
+private const val DEFAULT_MAX_HUE = 360
+private const val HUE_BUCKET_COUNT = 359
 
-    private fun hashStep(acc: Long, value: Char): Long = when {
-        acc > MAX_SAFE_LONG -> acc / SEED2
-        else -> acc * SEED + value.code.toLong()
-    }
+private fun hashToHSL(
+    rawHash: Long,
+    lightness: List<Double>,
+    saturation: List<Double>,
+    minHue: Int,
+    maxHue: Int
+): HSL {
+    val hue = (rawHash % HUE_BUCKET_COUNT).toDouble() / HUE_BUCKET_COUNT *
+        (maxHue.toDouble() - minHue) + minHue
+    val saturationHash = rawHash / 360
+    val sat = saturation[(saturationHash % saturation.size).toInt()]
+    val lightnessHash = saturationHash / saturation.size
+    val light = lightness[(lightnessHash % lightness.size).toInt()]
+    return HSL(hue, sat, light)
+}
+
+private fun bkdrHash(string: String): Long {
+    val hash = string.fold(0L, ::hashStep)
+    return hashStep(hash, 'x')
+}
+
+private fun hashStep(acc: Long, value: Char): Long = when {
+    acc > ColorHash.MAX_SAFE_LONG -> acc / ColorHash.SEED2
+    else -> acc * ColorHash.SEED + value.code.toLong()
 }
