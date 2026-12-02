@@ -31,3 +31,5 @@ Use non-empty lightness and saturation lists with values between `0.0` and `1.0`
 | `toColor()` | `Int` | Opaque Android color packed as an integer. |
 
 Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor()`, which applies the default constructor options.
+
+See [Architecture](architecture.md) for the implementation and where to start contributing.
