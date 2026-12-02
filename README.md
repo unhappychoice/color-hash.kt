@@ -10,6 +10,9 @@ https://github.com/zenozeng/color-hash implementation by Kotlin/Android
 ## Usage
 
 ```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.toColor
+
 val color = ColorHash(
     "some string", // string which you want to use as hash
     listOf(0.35, 0.5, 0.65), // lightness list
