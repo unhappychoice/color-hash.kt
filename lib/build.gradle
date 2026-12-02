@@ -21,6 +21,10 @@ android {
     namespace 'com.github.unhappychoice.colorhash'
     compileSdk 35
 
+    lint {
+        warningsAsErrors = true
+    }
+
     defaultConfig {
         minSdk 21
         versionCode 1
