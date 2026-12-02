@@ -43,6 +43,14 @@ class RGBTest {
         assertEquals("#010f10", hex)
     }
 
+    @Test
+    fun toHex_shouldFormatEveryByteAsTwoLowercaseDigits() {
+        (0..255).forEach { channel ->
+            val digits = Integer.toHexString(channel).padStart(2, '0')
+            assertEquals("#${digits.repeat(3)}", RGB(channel, channel, channel).toHex())
+        }
+    }
+
     private fun assertInvalidChannel(channel: String, value: Int, create: () -> RGB) {
         val error = assertThrows(IllegalArgumentException::class.java) { create() }
         assertEquals("$channel must be in 0..255: $value", error.message)
