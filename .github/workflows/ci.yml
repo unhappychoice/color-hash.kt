@@ -31,6 +31,9 @@ jobs:
       - name: Build
         run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 
+      - name: Run Android lint
+        run: ./gradlew :lib:lintDebug
+
       - name: Run tests and verify coverage
         run: ./gradlew test :lib:verifyCoverage
 
@@ -39,8 +42,11 @@ jobs:
           ./gradlew :lib:jacoco
           test -s "$JACOCO_XML_REPORT"
 
-      - name: Verify annotated coverage source
+      - name: Verify production classes and source annotations
         run: |
+          for class in ColorHash HSL RGB; do
+            grep -Fq "<class name=\"com/github/unhappychoice/colorhash/$class\"" "$JACOCO_XML_REPORT" || exit 1
+          done
           report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
           grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 
