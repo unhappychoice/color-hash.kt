@@ -26,7 +26,11 @@ class ColorHash(
         val MAX_SAFE_LONG = 65745979961613L
     }
 
-    fun toHSL(): HSL = hashToHSL(rawHash, lightness, saturation, minHue, maxHue)
+    fun toHSL(): HSL {
+        require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
+        require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
+        return hashToHSL(rawHash, lightness, saturation, minHue, maxHue)
+    }
 
     fun toRGB() = toHSL().toRGB()
     fun toHexString() = toRGB().toHex()

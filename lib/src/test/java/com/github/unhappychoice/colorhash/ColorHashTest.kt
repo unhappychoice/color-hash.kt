@@ -3,6 +3,7 @@ package com.github.unhappychoice.colorhash
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColorHashTest {
@@ -15,6 +16,22 @@ class ColorHashTest {
         assertEquals(listOf(0.35, 0.5, 0.65), colorHash.saturation)
         assertEquals(0, colorHash.minHue)
         assertEquals(360, colorHash.maxHue)
+    }
+
+    @Test
+    fun toHSL_shouldRejectEmptySaturation() {
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ColorHash("example", saturation = emptyList()).toHSL()
+        }
+        assertTrue(error.message.orEmpty().contains("saturation"))
+    }
+
+    @Test
+    fun toHSL_shouldRejectEmptyLightness() {
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            ColorHash("example", lightness = emptyList()).toHSL()
+        }
+        assertTrue(error.message.orEmpty().contains("lightness"))
     }
 
     @Test
@@ -68,9 +85,9 @@ class ColorHashTest {
 
     @Test
     fun toHSL_shouldReturnHashColorBasedOnGivenLightnessArrayAndSaturationArray() {
-        val hsl = ColorHash("", listOf(0.9, 1.0), listOf(0.9, 1.0)).toHSL()
+        val hsl = ColorHash("a", listOf(0.8, 1.0), listOf(0.7, 0.9)).toHSL()
         assertEquals(0.9, hsl.saturation, 0.001)
-        assertEquals(0.9, hsl.lightness, 0.001)
+        assertEquals(1.0, hsl.lightness, 0.001)
     }
 
     @Test
