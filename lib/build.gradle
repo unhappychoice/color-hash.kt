@@ -1,3 +1,6 @@
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.ScopedArtifacts
+
 plugins {
     id 'com.android.library'
     id 'pl.allegro.tech.build.axion-release' version '1.21.5'
@@ -17,6 +20,10 @@ scmVersion {
 android {
     namespace 'com.github.unhappychoice.colorhash'
     compileSdk 35
+
+    lint {
+        warningsAsErrors = true
+    }
 
     defaultConfig {
         minSdk 21
@@ -60,22 +67,55 @@ tasks.withType(Test) {
     jacoco.excludes = ['jdk.internal.*']
 }
 
+abstract class CollectCoverageClasses extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ListProperty<RegularFile> getClassJars()
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ListProperty<Directory> getClassFolders()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @javax.inject.Inject
+    abstract FileSystemOperations getFileSystemOperations()
+
+    @javax.inject.Inject
+    abstract ArchiveOperations getArchiveOperations()
+
+    @TaskAction
+    void collectClasses() {
+        def jarTrees = classJars.get().collect { archiveOperations.zipTree(it.asFile) }
+        fileSystemOperations.sync {
+            from classFolders.get(), jarTrees
+            include '**/*.class'
+            exclude '**/R.class', '**/R$*.class', '**/BuildConfig.class', '**/Manifest*.*', '**/*$inlined$*.*'
+            into outputDirectory.get().asFile
+        }
+    }
+}
+
+def coverageClasses = tasks.register('collectDebugCoverageClasses', CollectCoverageClasses) {
+    outputDirectory.set(layout.buildDirectory.dir('jacoco/debug-classes'))
+}
+def coverageClassDirectory = coverageClasses.flatMap { it.outputDirectory }
+
+androidComponents {
+    onVariants(selector().withName('debug')) { variant ->
+        variant.artifacts.forScope(ScopedArtifacts.Scope.PROJECT)
+                .use(coverageClasses)
+                .toGet(ScopedArtifact.CLASSES.INSTANCE, { it.classJars }, { it.classFolders })
+    }
+}
+
 task jacoco(type: JacocoReport, dependsOn: "testDebugUnitTest") {
     description = "Generate Jacoco coverage reports after running tests."
+    classDirectories.from coverageClassDirectory
     reports {
         xml.required = true
         html.required = true
-        classDirectories.setFrom(
-                files(
-                        fileTree(
-                                dir: './build/intermediates/javac/debug/compileDebugJavaWithJavac/classes',
-                                excludes: ['**/R.class', '**/R$*.class', '**/BuildConfig.class', '**/Manifest*.*', '**/*$inlined$*.*']
-                        ) + fileTree(
-                                dir: './build/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes',
-                                excludes: ['**/R.class', '**/R$*.class', '**/BuildConfig.class', '**/Manifest*.*', '**/*$inlined$*.*']
-                        )
-                )
-        )
     }
     sourceDirectories.from { android.sourceSets.main.java.srcDirs }
     executionData.from files('build/jacoco/testDebugUnitTest.exec')
@@ -85,7 +125,7 @@ tasks.register('verifyCoverage', JacocoCoverageVerification) {
     description = 'Verify line coverage for debug unit tests.'
     dependsOn 'testDebugUnitTest'
     def coverageReport = tasks.named('jacoco', JacocoReport)
-    classDirectories.from coverageReport.map { it.classDirectories }
+    classDirectories.from coverageClassDirectory
     executionData.from coverageReport.map { it.executionData }
     violationRules {
         rule {
