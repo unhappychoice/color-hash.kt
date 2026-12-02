@@ -74,6 +74,18 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHSL_shouldSelectNonFirstEntriesFromCustomPalettes() {
+        val hsl = ColorHash(
+            "a",
+            lightness = listOf(0.2, 0.4, 0.6),
+            saturation = listOf(0.3, 0.7)
+        ).toHSL()
+
+        assertEquals(0.7, hsl.saturation, 0.001)
+        assertEquals(0.6, hsl.lightness, 0.001)
+    }
+
+    @Test
     fun conversions_usePaletteSnapshotsAfterComputingHash() {
         val lightness = mutableListOf(0.35, 0.5, 0.65)
         val saturation = mutableListOf(0.35, 0.5, 0.65)
@@ -90,6 +102,18 @@ class ColorHashTest {
         assertEquals(expected.toRGB(), colorHash.toRGB())
         assertEquals(expected.toRGB().toHex(), colorHash.toHexString())
         assertEquals(HSL(hue, 0.65, 0.4), ColorHash("色🌈", lightness, saturation).toHSL())
+    }
+
+    @Test
+    fun toHSL_usesPalettesCapturedBeforeFirstConversion() {
+        val lightness = mutableListOf(0.2)
+        val saturation = mutableListOf(0.3)
+        val colorHash = ColorHash("", lightness, saturation)
+
+        lightness.clear()
+        saturation.clear()
+
+        assertEquals(HSL((120 / 1000f * 360).toDouble(), 0.3, 0.2), colorHash.toHSL())
     }
 
     @Test
@@ -110,6 +134,15 @@ class ColorHashTest {
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
         assertEquals("#c5b587", hex)
+    }
+
+    @Test
+    fun toHexString_shouldPreservePaddingAndFullWidthWithCustomPalettes() {
+        val padded = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
+        val wide = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
+
+        assertEquals("#050505", padded.toHexString())
+        assertEquals("#17f17f17f", wide.toHexString())
     }
 
     @Test

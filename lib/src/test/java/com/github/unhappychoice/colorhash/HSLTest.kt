@@ -6,6 +6,20 @@ import org.junit.Test
 class HSLTest {
 
     @Test
+    fun toRGB_shouldUseOnlyLightnessWhenSaturationIsZero() {
+        mapOf(
+            0.0 to RGB(0, 0, 0),
+            0.25 to RGB(64, 64, 64),
+            0.75 to RGB(191, 191, 191),
+            1.0 to RGB(255, 255, 255)
+        ).forEach { (lightness, expected) ->
+            listOf(0.0, 120.0, 240.0).forEach { hue ->
+                assertEquals("Hue $hue, lightness $lightness", expected, HSL(hue, 0.0, lightness).toRGB())
+            }
+        }
+    }
+
+    @Test
     fun toRGB_shouldReturnCorrectRGB_case1() {
         val rgb = HSL(0.0, 1.0, 0.5).toRGB()
         assertEquals(RGB(255, 0, 0), rgb)
