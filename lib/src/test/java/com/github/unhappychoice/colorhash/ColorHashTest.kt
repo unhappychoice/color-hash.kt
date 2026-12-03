@@ -3,7 +3,6 @@ package com.github.unhappychoice.colorhash
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColorHashTest {
@@ -19,19 +18,19 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_shouldRejectEmptySaturation() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            ColorHash("example", saturation = emptyList()).toHSL()
+    fun conversions_shouldReportWhichPaletteIsEmpty() {
+        mapOf(
+            "saturation" to ColorHash("example", saturation = emptyList()),
+            "lightness" to ColorHash("example", lightness = emptyList())
+        ).forEach { (palette, colorHash) ->
+            listOf(colorHash::toHSL, colorHash::toRGB, colorHash::toHexString, colorHash::toColor)
+                .forEach { convert ->
+                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                        convert()
+                    }
+                    assertEquals(convert.name, "$palette must contain at least one entry", error.message)
+                }
         }
-        assertTrue(error.message.orEmpty().contains("saturation"))
-    }
-
-    @Test
-    fun toHSL_shouldRejectEmptyLightness() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            ColorHash("example", lightness = emptyList()).toHSL()
-        }
-        assertTrue(error.message.orEmpty().contains("lightness"))
     }
 
     @Test
