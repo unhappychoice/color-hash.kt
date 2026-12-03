@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.ScopedArtifact
 import com.android.build.api.variant.ScopedArtifacts
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
     id 'com.android.library'
@@ -110,23 +111,28 @@ androidComponents {
     }
 }
 
-task jacoco(type: JacocoReport, dependsOn: "testDebugUnitTest") {
+def debugUnitTest = 'testDebugUnitTest'
+def debugExecutionData = providers.provider {
+    tasks.named(debugUnitTest, Test).get().extensions.getByType(JacocoTaskExtension).destinationFile
+}
+
+tasks.register('jacoco', JacocoReport) {
     description = "Generate Jacoco coverage reports after running tests."
+    dependsOn debugUnitTest
     classDirectories.from coverageClassDirectory
     reports {
         xml.required = true
         html.required = true
     }
     sourceDirectories.from { android.sourceSets.main.java.srcDirs }
-    executionData.from files('build/jacoco/testDebugUnitTest.exec')
+    executionData.from debugExecutionData
 }
 
 tasks.register('verifyCoverage', JacocoCoverageVerification) {
     description = 'Verify line coverage for debug unit tests.'
-    dependsOn 'testDebugUnitTest'
-    def coverageReport = tasks.named('jacoco', JacocoReport)
+    dependsOn debugUnitTest
     classDirectories.from coverageClassDirectory
-    executionData.from coverageReport.map { it.executionData }
+    executionData.from debugExecutionData
     violationRules {
         rule {
             limit {
