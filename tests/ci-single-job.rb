@@ -13,6 +13,7 @@ expected = [
   %r{\Aactions/checkout@},
   %r{\Aactions/setup-java@},
   %r{\Agradle/actions/setup-gradle@},
+  %r{\A\./tests/jitpack-content-filter\.sh\z},
   %r{\A\./gradlew assembleDebugUnitTest\b},
   %r{\A\./gradlew :lib:lintDebug\b},
   %r{\A\./gradlew test :lib:verifyCoverage\b},
@@ -22,7 +23,7 @@ expected = [
 commands = steps.map { |step| step['uses'] || step.fetch('run') }
 tracked_commands = commands.select { |command| expected.any? { |pattern| pattern.match?(command) } }
 
-abort 'Expected each CI setup, assembly, lint, test, and coverage step once and in order' unless
+abort 'Expected each CI setup, JitPack filter, assembly, lint, test, and coverage step once and in order' unless
   tracked_commands.size == expected.size &&
   expected.zip(tracked_commands).all? { |pattern, command| pattern.match?(command) }
 
