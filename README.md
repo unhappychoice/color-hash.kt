@@ -34,7 +34,12 @@ Add JitPack to the `dependencyResolutionManagement.repositories` block in your p
 ```groovy
 dependencyResolutionManagement {
     repositories {
-        maven { url "https://jitpack.io" }
+        maven {
+            url "https://jitpack.io"
+            content {
+                includeModule("com.github.unhappychoice", "color-hash.kt")
+            }
+        }
     }
 }
 ```
