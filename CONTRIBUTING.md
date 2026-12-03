@@ -13,9 +13,11 @@ Run commands from the repository root. The Gradle wrapper uses the version pinne
 Run these commands in order and stop if any command fails.
 
 ```sh
+./tests/jitpack-content-filter.sh
 ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 ./gradlew :lib:lintDebug
 ./gradlew test :lib:verifyCoverage
+sh tests/release-dependencies.sh
 ./gradlew :lib:jacoco
 test -s lib/build/reports/jacoco/jacoco/jacoco.xml
 for class in ColorHash HSL RGB; do
@@ -23,9 +25,12 @@ for class in ColorHash HSL RGB; do
 done
 report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
 grep -Eq 'class="(fc|pc|nc)( |")' "$report"
+sh tests/coverage-execution-data.sh
 ```
 
-These commands build the unit and instrumentation tests, run Android lint and the unit tests, and verify coverage, as in [CI](.github/workflows/ci.yml).
+These commands verify the README's JitPack repository filter, build the unit and instrumentation tests, run Android lint and the unit tests, and verify coverage, as in [CI](.github/workflows/ci.yml).
+
+The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the POM and Gradle runtime variants retain `kotlin-stdlib`.
 
 Android lint treats warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
