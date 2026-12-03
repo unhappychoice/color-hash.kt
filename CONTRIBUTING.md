@@ -25,6 +25,7 @@ for class in ColorHash HSL RGB; do
 done
 report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
 grep -Eq 'class="(fc|pc|nc)( |")' "$report"
+sh tests/coverage-execution-data.sh
 ```
 
 These commands verify the README's JitPack repository filter, build the unit and instrumentation tests, run Android lint and the unit tests, and verify coverage, as in [CI](.github/workflows/ci.yml).
