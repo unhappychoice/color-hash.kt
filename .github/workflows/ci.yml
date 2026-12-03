@@ -28,6 +28,9 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Verify README JitPack repository filter
+        run: ./tests/jitpack-content-filter.sh
+
       - name: Build
         run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 
