@@ -12,11 +12,14 @@ fun String.toColor() = hashToHSL(
 
 class ColorHash(
         val string: String,
-        val lightness: List<Double> = DEFAULT_PALETTE,
-        val saturation: List<Double> = DEFAULT_PALETTE,
+        lightness: List<Double> = DEFAULT_PALETTE,
+        saturation: List<Double> = DEFAULT_PALETTE,
         val minHue: Int = DEFAULT_MIN_HUE,
         val maxHue: Int = DEFAULT_MAX_HUE
 ) {
+    val lightness: List<Double> = snapshotPalette(lightness)
+    val saturation: List<Double> = snapshotPalette(saturation)
+
     companion object {
         val SEED = 131L
         val SEED2 = 137L
@@ -32,6 +35,9 @@ class ColorHash(
     fun toRGB() = toHSL().toRGB()
     fun toHexString() = toRGB().toHex()
     fun toColor() = toRGB().toColor()
+
+    private fun snapshotPalette(palette: List<Double>): List<Double> =
+        if (palette === DEFAULT_PALETTE) palette else Collections.unmodifiableList(ArrayList(palette))
 
     private val rawHash by lazy { bkdrHash(string) }
 }
