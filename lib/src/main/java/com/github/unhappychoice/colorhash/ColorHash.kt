@@ -33,6 +33,12 @@ class ColorHash(
     }
 
     fun toRGB() = toHSL().toRGB()
+
+    fun toRGB(palette: List<RGB>): RGB {
+        require(palette.isNotEmpty()) { "palette must contain at least one entry" }
+        return palette[(rawHash % palette.size).toInt()]
+    }
+
     fun toHexString() = toRGB().toHex()
     fun toColor() = toRGB().toColor()
 
