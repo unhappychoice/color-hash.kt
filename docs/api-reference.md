@@ -6,7 +6,7 @@ Import `com.github.unhappychoice.colorhash.ColorHash` to derive a color from a s
 import com.github.unhappychoice.colorhash.ColorHash
 
 val color = ColorHash("hex color")
-val hex = color.toHexString() // #c5b587
+val hex = color.toHexString() // #87c58a
 ```
 
 ## Constructor options

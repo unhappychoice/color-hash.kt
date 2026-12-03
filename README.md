@@ -9,7 +9,7 @@ https://github.com/zenozeng/color-hash implementation by Kotlin/Android
 
 ## Usage
 
-![Color swatch for the string “hex color” with default options (#c5b587)](docs/color-swatch.svg)
+![Color swatch for the string “hex color” with default options (#87c58a)](docs/color-swatch.svg)
 
 ```kotlin
 val color = ColorHash(
