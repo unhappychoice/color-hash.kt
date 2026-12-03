@@ -44,6 +44,13 @@ class HSLTest {
     }
 
     @Test
+    fun toRGB_shouldNormalizeHueAcrossMultipleTurns() {
+        listOf(120.0, 840.0, -600.0).forEach { hue ->
+            assertEquals("Hue $hue", RGB(0, 255, 0), HSL(hue, 1.0, 0.5).toRGB())
+        }
+    }
+
+    @Test
     fun toRGB_shouldWrapChannelHueAtBothEnds() {
         val red = RGB(255, 128, 128)
         assertEquals(red, HSL(0.0, 1.0, 0.75).toRGB())

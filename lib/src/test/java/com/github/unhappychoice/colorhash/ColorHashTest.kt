@@ -135,6 +135,19 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHexString_shouldNormalizeFixedHue() {
+        val colorHash = ColorHash(
+            "",
+            lightness = listOf(0.5),
+            saturation = listOf(1.0),
+            minHue = 840,
+            maxHue = 840
+        )
+
+        assertEquals("#00ff00", colorHash.toHexString())
+    }
+
+    @Test
     fun toHexString_shouldPreservePaddingAndFullWidthWithCustomPalettes() {
         val padded = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
         val wide = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))

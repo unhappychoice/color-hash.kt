@@ -2,7 +2,7 @@ package com.github.unhappychoice.colorhash
 
 data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
     fun toRGB(): RGB {
-        val h = hue / 360f
+        val h = hue.mod(360.0) / 360.0
 
         val q = when {
             (lightness < 0.5) -> lightness * (1f + saturation)
