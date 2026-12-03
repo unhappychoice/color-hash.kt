@@ -16,6 +16,7 @@ Run these commands in order and stop if any command fails.
 ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 ./gradlew :lib:lintDebug
 ./gradlew test :lib:verifyCoverage
+sh tests/release-dependencies.sh
 ./gradlew :lib:jacoco
 test -s lib/build/reports/jacoco/jacoco/jacoco.xml
 for class in ColorHash HSL RGB; do
