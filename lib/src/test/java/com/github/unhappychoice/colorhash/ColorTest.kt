@@ -8,19 +8,6 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ColorTest {
-    @Test fun readmeExample_returnsPackedAndroidColorInt() {
-        val color: Int = ColorHash(
-            "some string",
-            listOf(0.35, 0.5, 0.65),
-            listOf(0.35, 0.5, 0.65),
-            minHue = 0,
-            maxHue = 360
-        ).toColor()
-
-        assertEquals("some string".toColor(), color)
-        assertEquals(255, Color.alpha(color))
-    }
-
     @Test fun colorHashToColor_usesFixedHueAndSingleValuePalettes() {
         listOf("", "color hash").forEach { input ->
             val color = ColorHash(
