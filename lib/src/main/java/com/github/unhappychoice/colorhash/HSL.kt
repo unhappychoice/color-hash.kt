@@ -2,8 +2,7 @@ package com.github.unhappychoice.colorhash
 
 data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
     fun toRGB(): RGB {
-        val h = hue.mod(360.0) / 360.0
-
+        val normalizedHue = hue.mod(360.0)
         val q = when {
             (lightness < 0.5) -> lightness * (1f + saturation)
             else -> lightness + saturation - lightness * saturation
@@ -12,9 +11,9 @@ data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
         val p = 2f * lightness - q
 
         return RGB(
-            channel(h + 1f / 3f, p, q),
-            channel(h, p, q),
-            channel(h - 1f / 3f, p, q)
+            channel(normalizedHue + 120.0, p, q),
+            channel(normalizedHue, p, q),
+            channel(normalizedHue - 120.0, p, q)
         )
     }
 
@@ -22,15 +21,15 @@ data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
 
     private fun channel(hue: Double, p: Double, q: Double): Int {
         val wrappedHue = when {
-            hue < 0 -> hue + 1
-            hue > 1 -> hue - 1
+            hue < 0.0 -> hue + 360.0
+            hue > 360.0 -> hue - 360.0
             else -> hue
         }
 
         val value = when {
-            wrappedHue < 1f / 6f -> p + (q - p) * 6.0 * wrappedHue
-            wrappedHue < 0.5 -> q
-            wrappedHue < 2f / 3f -> p + (q - p) * 6.0 * (2f / 3f - wrappedHue)
+            wrappedHue < 60.0 -> p + (q - p) * (wrappedHue / 60.0)
+            wrappedHue < 180.0 -> q
+            wrappedHue < 240.0 -> p + (q - p) * ((240.0 - wrappedHue) / 60.0)
             else -> p
         }
         return Math.max(0, Math.round(value * 255).toInt())

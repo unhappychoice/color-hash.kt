@@ -57,16 +57,6 @@ class ColorHashTest {
     }
 
     @Test
-    fun colorHash_retainsExplicitPalettes() {
-        val lightness = mutableListOf(0.1)
-        val saturation = mutableListOf(0.2)
-        val colorHash = ColorHash("", lightness, saturation)
-
-        assertSame(lightness, colorHash.lightness)
-        assertSame(saturation, colorHash.saturation)
-    }
-
-    @Test
     fun toHSL_shouldReturnHashColorBasedOnDefaultLightnessAndSaturation() {
         assertEquals(HSL((120 / 1000f * 360).toDouble(), 0.35, 0.35), ColorHash("").toHSL())
     }
@@ -113,19 +103,48 @@ class ColorHashTest {
     }
 
     @Test
-    fun conversions_useCurrentPalettesAfterComputingHash() {
+    fun conversions_usePaletteSnapshotsAfterComputingHash() {
         val lightness = mutableListOf(0.35, 0.5, 0.65)
         val saturation = mutableListOf(0.35, 0.5, 0.65)
         val colorHash = ColorHash("色🌈", lightness, saturation)
         val hue = (218 / 1000f * 360).toDouble()
-        assertEquals(HSL(hue, 0.5, 0.5), colorHash.toHSL())
+        val expected = HSL(hue, 0.5, 0.5)
+        assertEquals(expected, colorHash.toHSL())
 
         lightness[0] = 0.4
+        lightness[1] = 0.55
         saturation.removeAt(1)
-        val expected = HSL(hue, 0.65, 0.4)
+
         assertEquals(expected, colorHash.toHSL())
         assertEquals(expected.toRGB(), colorHash.toRGB())
         assertEquals(expected.toRGB().toHex(), colorHash.toHexString())
+        assertEquals(HSL(hue, 0.65, 0.4), ColorHash("色🌈", lightness, saturation).toHSL())
+    }
+
+    @Test
+    fun toHSL_usesPalettesCapturedBeforeFirstConversion() {
+        val lightness = mutableListOf(0.2)
+        val saturation = mutableListOf(0.3)
+        val colorHash = ColorHash("", lightness, saturation)
+
+        lightness.clear()
+        saturation.clear()
+
+        assertEquals(HSL((120 / 1000f * 360).toDouble(), 0.3, 0.2), colorHash.toHSL())
+    }
+
+    @Test
+    fun colorHash_rejectsMutationOfExplicitPalettes() {
+        val colorHash = ColorHash("", mutableListOf(0.35), mutableListOf(0.65))
+        val original = colorHash.toHSL()
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.lightness as MutableList<Double>)[0] = 0.2
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (colorHash.saturation as MutableList<Double>)[0] = 0.9
+        }
+        assertEquals(original, colorHash.toHSL())
     }
 
     @Test
