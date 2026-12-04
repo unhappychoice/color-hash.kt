@@ -19,7 +19,7 @@ scmVersion {
 }
 
 android {
-    namespace 'com.github.unhappychoice.colorhash'
+    namespace = 'com.github.unhappychoice.colorhash'
     compileSdk 35
 
     lint {
