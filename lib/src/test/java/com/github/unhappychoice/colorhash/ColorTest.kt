@@ -27,9 +27,20 @@ class ColorTest {
         assert(color == Color.rgb(120, 67, 58))
     }
 
-    @Test fun stringToColor_matchesDefaultColorHash() {
-        listOf("", "color hash", "色🌈").forEach { input ->
-            assertEquals("Packed color for [$input]", ColorHash(input).toColor(), input.toColor())
+    @Test fun stringToColor_matchesDefaultConversionResults() {
+        mapOf(
+            "" to RGB(120, 103, 58),
+            "color hash" to RGB(120, 67, 58),
+            "hex color" to RGB(137, 172, 83),
+            "色🌈" to RGB(152, 191, 64)
+        ).forEach { (input, rgb) ->
+            val expected = Color.rgb(rgb.red, rgb.green, rgb.blue)
+            val hash = ColorHash(input)
+            assertEquals("RGB for [$input]", rgb, hash.toRGB())
+            assertEquals("HSL color for [$input]", expected, hash.toHSL().toColor())
+            assertEquals("RGB color for [$input]", expected, rgb.toColor())
+            assertEquals("ColorHash color for [$input]", expected, hash.toColor())
+            assertEquals("Shortcut color for [$input]", expected, input.toColor())
         }
     }
 
@@ -39,8 +50,8 @@ class ColorTest {
     }
 
     @Test fun toColorPair_usesBlackTextOnLightBackground() {
-        val hash = ColorHash("color hash", lightness = listOf(0.75))
-        assertEquals(ColorPair(hash.toColor(), Color.BLACK), hash.toColorPair())
+        val hash = ColorHash("color hash", lightness = listOf(0.8), saturation = listOf(0.0))
+        assertEquals(ColorPair(Color.rgb(204, 204, 204), Color.BLACK), hash.toColorPair())
     }
 
     @Test fun toColorPair_usesWhiteTextOnDarkBackground() {
@@ -54,6 +65,18 @@ class ColorTest {
 
         assertEquals(ColorPair(Color.rgb(117, 117, 117), Color.WHITE), below.toColorPair())
         assertEquals(ColorPair(Color.rgb(118, 118, 118), Color.BLACK), above.toColorPair())
+    }
+
+    @Test fun toColorPair_weightsRgbChannelsWhenChoosingTextColor() {
+        listOf(
+            0 to ColorPair(Color.rgb(255, 0, 0), Color.BLACK),
+            120 to ColorPair(Color.rgb(0, 255, 0), Color.BLACK),
+            240 to ColorPair(Color.rgb(0, 0, 255), Color.WHITE)
+        ).forEach { (hue, expected) ->
+            val hash = ColorHash("", listOf(0.5), listOf(1.0), minHue = hue, maxHue = hue)
+
+            assertEquals("Color pair for hue $hue", expected, hash.toColorPair())
+        }
     }
 
     @Test fun RGB_toColor_should_return_android_color() {

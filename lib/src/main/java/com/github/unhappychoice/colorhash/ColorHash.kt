@@ -4,13 +4,17 @@ import android.graphics.Color
 import java.util.Collections
 import kotlin.math.pow
 
-fun String.toColor() = hashToHSL(
+fun String.toColor() = withHashHSL(
     bkdrHash(this),
     DEFAULT_PALETTE,
     DEFAULT_PALETTE,
     DEFAULT_MIN_HUE,
     DEFAULT_MAX_HUE
-).toColor()
+) { hue, saturation, lightness ->
+    withRGBChannels(hue, saturation, lightness) { red, green, blue ->
+        Color.rgb(red, green, blue)
+    }
+}
 
 class ColorHash(
         val string: String,
@@ -33,7 +37,7 @@ class ColorHash(
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
         require(saturation.all { it.isFinite() }) { "saturation must contain only finite values" }
         require(lightness.all { it.isFinite() }) { "lightness must contain only finite values" }
-        return hashToHSL(rawHash, lightness, saturation, minHue, maxHue)
+        return withHashHSL(rawHash, lightness, saturation, minHue, maxHue, ::HSL)
     }
 
     fun toRGB() = toHSL().toRGB()
@@ -64,7 +68,8 @@ class ColorHash(
     }
 
     private fun snapshotPalette(palette: List<Double>): List<Double> =
-        if (palette === DEFAULT_PALETTE) palette else Collections.unmodifiableList(ArrayList(palette))
+        if (palette === DEFAULT_PALETTE || palette is PreparedPalette) palette
+        else Collections.unmodifiableList(ArrayList(palette))
 
     private val rawHash by lazy { bkdrHash(string) }
 }
@@ -74,19 +79,20 @@ private val DEFAULT_PALETTE: List<Double> =
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 
-private fun hashToHSL(
+private inline fun <T> withHashHSL(
     rawHash: Long,
     lightness: List<Double>,
     saturation: List<Double>,
     minHue: Int,
-    maxHue: Int
-): HSL {
+    maxHue: Int,
+    convert: (Double, Double, Double) -> T
+): T {
     val hue = ((rawHash % 359) / 1000f) * (maxHue - minHue) + minHue
     val saturationHash = rawHash / 360
     val sat = saturation[(saturationHash % saturation.size).toInt()]
     val lightnessHash = saturationHash / saturation.size
     val light = lightness[(lightnessHash % lightness.size).toInt()]
-    return HSL(hue.toDouble(), sat, light)
+    return convert(hue.toDouble(), sat, light)
 }
 
 private fun bkdrHash(string: String): Long {
