@@ -29,6 +29,8 @@ class ColorHash(
     fun toHSL(): HSL {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
+        require(saturation.all { it in 0.0..1.0 }) { "saturation entries must be between 0.0 and 1.0" }
+        require(lightness.all { it in 0.0..1.0 }) { "lightness entries must be between 0.0 and 1.0" }
         return hashToHSL(rawHash, lightness, saturation, minHue, maxHue)
     }
 
