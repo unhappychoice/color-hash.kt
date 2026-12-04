@@ -153,12 +153,17 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHexString_shouldPreservePaddingAndFullWidthWithCustomPalettes() {
-        val padded = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
-        val wide = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
+    fun toHexString_shouldPreservePaddingWithCustomPalettes() {
+        val colorHash = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
 
-        assertEquals("#050505", padded.toHexString())
-        assertEquals("#17f17f17f", wide.toHexString())
+        assertEquals("#050505", colorHash.toHexString())
+    }
+
+    @Test
+    fun toHexString_shouldRejectOutOfRangeRGBFromCustomPalettes() {
+        val colorHash = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
+
+        assertThrows(IllegalArgumentException::class.java) { colorHash.toHexString() }
     }
 
     @Test
