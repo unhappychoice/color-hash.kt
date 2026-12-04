@@ -34,6 +34,25 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHexString_shouldRejectNonFiniteEntriesInEitherPalette() {
+        listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { invalid ->
+            // The empty string selects index zero in both palettes.
+            listOf(listOf(invalid), listOf(0.5, invalid)).forEach { entries ->
+                mapOf(
+                    "lightness" to ColorHash("", lightness = entries),
+                    "saturation" to ColorHash("", saturation = entries)
+                ).forEach { (palette, colorHash) ->
+                    val context = "$palette = $entries"
+                    val error = assertThrows(context, IllegalArgumentException::class.java) {
+                        colorHash.toHexString()
+                    }
+                    assertEquals(context, "$palette must contain only finite values", error.message)
+                }
+            }
+        }
+    }
+
+    @Test
     fun colorHash_sharesDefaultPaletteAcrossInstancesAndProperties() {
         val first = ColorHash("first")
         val second = ColorHash("second")
