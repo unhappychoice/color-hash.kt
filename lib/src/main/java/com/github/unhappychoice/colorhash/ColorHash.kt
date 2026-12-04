@@ -1,6 +1,8 @@
 package com.github.unhappychoice.colorhash
 
+import android.graphics.Color
 import java.util.Collections
+import kotlin.math.pow
 
 fun String.toColor() = hashToHSL(
     bkdrHash(this),
@@ -29,12 +31,37 @@ class ColorHash(
     fun toHSL(): HSL {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
+        require(saturation.all { it.isFinite() }) { "saturation must contain only finite values" }
+        require(lightness.all { it.isFinite() }) { "lightness must contain only finite values" }
         return hashToHSL(rawHash, lightness, saturation, minHue, maxHue)
     }
 
     fun toRGB() = toHSL().toRGB()
+
+    fun toRGB(palette: List<RGB>): RGB {
+        require(palette.isNotEmpty()) { "palette must contain at least one entry" }
+        return palette[(rawHash % palette.size).toInt()]
+    }
+
     fun toHexString() = toRGB().toHex()
     fun toColor() = toRGB().toColor()
+
+    /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
+    fun toColorPair(): ColorPair {
+        val rgb = toRGB()
+        val luminance = 0.2126 * linearize(rgb.red) +
+                0.7152 * linearize(rgb.green) +
+                0.0722 * linearize(rgb.blue)
+        val blackContrast = (luminance + 0.05) / 0.05
+        val whiteContrast = 1.05 / (luminance + 0.05)
+        val foreground = if (blackContrast >= whiteContrast) Color.BLACK else Color.WHITE
+        return ColorPair(rgb.toColor(), foreground)
+    }
+
+    private fun linearize(channel: Int): Double {
+        val srgb = channel / 255.0
+        return if (srgb <= 0.04045) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
+    }
 
     private fun snapshotPalette(palette: List<Double>): List<Double> =
         if (palette === DEFAULT_PALETTE) palette else Collections.unmodifiableList(ArrayList(palette))
@@ -69,7 +96,7 @@ private fun bkdrHash(string: String): Long {
     return hashStep(hash, 'x')
 }
 
-private fun hashStep(acc: Long, value: Char): Long = when {
-    acc > ColorHash.MAX_SAFE_LONG -> acc / ColorHash.SEED2
-    else -> acc * ColorHash.SEED + value.code.toLong()
+private fun hashStep(acc: Long, value: Char): Long {
+    val reduced = if (acc > ColorHash.MAX_SAFE_LONG) acc / ColorHash.SEED2 else acc
+    return reduced * ColorHash.SEED + value.code.toLong()
 }

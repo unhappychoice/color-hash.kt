@@ -9,9 +9,12 @@ https://github.com/zenozeng/color-hash implementation by Kotlin/Android
 
 ## Usage
 
-![Color swatch for the string “hex color” with default options (#87c58a)](docs/color-swatch.svg)
+![Color swatch for the string “hex color” with default options (#535cac)](docs/color-swatch.svg)
 
 ```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.toColor
+
 val color = ColorHash(
     "some string", // string which you want to use as hash
     listOf(0.35, 0.5, 0.65), // lightness list
@@ -22,6 +25,15 @@ val color = ColorHash(
 
 // or just use
 val color2 = "some hash string".toColor()
+```
+
+For an initials avatar, call `toColorPair()` to get the background and the text color as opaque Android color ints. It picks the higher-contrast color from black and white, choosing black on ties.
+
+```kotlin
+val colors = ColorHash("ada@example.com").toColorPair()
+avatar.text = "AL"
+avatar.setBackgroundColor(colors.background)
+avatar.setTextColor(colors.foreground)
 ```
 
 ## Installation

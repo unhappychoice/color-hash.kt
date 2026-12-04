@@ -6,7 +6,7 @@ Import `com.github.unhappychoice.colorhash.ColorHash` to derive a color from a s
 import com.github.unhappychoice.colorhash.ColorHash
 
 val color = ColorHash("hex color")
-val hex = color.toHexString() // #87c58a
+val hex = color.toHexString() // #535cac
 ```
 
 ## Constructor options
@@ -31,5 +31,21 @@ Use non-empty lightness and saturation lists with values between `0.0` and `1.0`
 | `toColor()` | `Int` | Opaque Android color packed as an integer. |
 
 Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor()`, which applies the default constructor options.
+
+## Fixed RGB palettes
+
+Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method uses the string hash modulo the palette size, independently of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.RGB
+
+val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
+val swatch = ColorHash("account-42").toRGB(palette)
+val hex = swatch.toHex()
+val color = swatch.toColor()
+```
+
+The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
 
 See [Architecture](architecture.md) for the implementation and where to start contributing.

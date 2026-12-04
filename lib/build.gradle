@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.ScopedArtifact
 import com.android.build.api.variant.ScopedArtifacts
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
     id 'com.android.library'
@@ -67,6 +68,33 @@ tasks.withType(Test) {
     jacoco.excludes = ['jdk.internal.*']
 }
 
+abstract class GenerateReadmeExample extends DefaultTask {
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getReadme()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void generate() {
+        def usage = readme.get().asFile.getText('UTF-8') =~ /(?ms)^## Usage\h*\R(.*?)(?=^## |\z)/
+        def snippet = usage.find() ? usage.group(1) =~ /(?ms)^```kotlin\h*\R(.+?)^```\h*$/ : null
+        if (!snippet?.find()) {
+            throw new GradleException('Expected a fenced Kotlin snippet under Usage in README.md')
+        }
+
+        def source = outputDirectory.file('ReadmeExample.kt').get().asFile
+        source.parentFile.mkdirs()
+        source.setText("package com.github.unhappychoice.example\n\n" + snippet.group(1), 'UTF-8')
+    }
+}
+
+def readmeExample = tasks.register('generateReadmeExample', GenerateReadmeExample) {
+    readme.set(rootProject.layout.projectDirectory.file('README.md'))
+    outputDirectory.set(layout.buildDirectory.dir('generated/readmeExample'))
+}
+
 abstract class CollectCoverageClasses extends DefaultTask {
     @InputFiles
     @PathSensitive(PathSensitivity.RELATIVE)
@@ -103,6 +131,9 @@ def coverageClasses = tasks.register('collectDebugCoverageClasses', CollectCover
 def coverageClassDirectory = coverageClasses.flatMap { it.outputDirectory }
 
 androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.unitTest?.sources?.kotlin?.addGeneratedSourceDirectory(readmeExample, { it.outputDirectory })
+    }
     onVariants(selector().withName('debug')) { variant ->
         variant.artifacts.forScope(ScopedArtifacts.Scope.PROJECT)
                 .use(coverageClasses)
@@ -110,23 +141,28 @@ androidComponents {
     }
 }
 
-task jacoco(type: JacocoReport, dependsOn: "testDebugUnitTest") {
+def debugUnitTest = 'testDebugUnitTest'
+def debugExecutionData = providers.provider {
+    tasks.named(debugUnitTest, Test).get().extensions.getByType(JacocoTaskExtension).destinationFile
+}
+
+tasks.register('jacoco', JacocoReport) {
     description = "Generate Jacoco coverage reports after running tests."
+    dependsOn debugUnitTest
     classDirectories.from coverageClassDirectory
     reports {
         xml.required = true
         html.required = true
     }
     sourceDirectories.from { android.sourceSets.main.java.srcDirs }
-    executionData.from files('build/jacoco/testDebugUnitTest.exec')
+    executionData.from debugExecutionData
 }
 
 tasks.register('verifyCoverage', JacocoCoverageVerification) {
     description = 'Verify line coverage for debug unit tests.'
-    dependsOn 'testDebugUnitTest'
-    def coverageReport = tasks.named('jacoco', JacocoReport)
+    dependsOn debugUnitTest
     classDirectories.from coverageClassDirectory
-    executionData.from coverageReport.map { it.executionData }
+    executionData.from debugExecutionData
     violationRules {
         rule {
             limit {

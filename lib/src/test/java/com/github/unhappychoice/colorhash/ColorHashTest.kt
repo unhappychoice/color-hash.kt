@@ -1,9 +1,9 @@
 package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColorHashTest {
@@ -19,19 +19,38 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_shouldRejectEmptySaturation() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            ColorHash("example", saturation = emptyList()).toHSL()
+    fun conversions_shouldReportWhichPaletteIsEmpty() {
+        mapOf(
+            "saturation" to ColorHash("example", saturation = emptyList()),
+            "lightness" to ColorHash("example", lightness = emptyList())
+        ).forEach { (palette, colorHash) ->
+            listOf(colorHash::toHSL, colorHash::toRGB, colorHash::toHexString, colorHash::toColor)
+                .forEach { convert ->
+                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                        convert()
+                    }
+                    assertEquals(convert.name, "$palette must contain at least one entry", error.message)
+                }
         }
-        assertTrue(error.message.orEmpty().contains("saturation"))
     }
 
     @Test
-    fun toHSL_shouldRejectEmptyLightness() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            ColorHash("example", lightness = emptyList()).toHSL()
+    fun toHexString_shouldRejectNonFiniteEntriesInEitherPalette() {
+        listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { invalid ->
+            // The empty string selects index zero in both palettes.
+            listOf(listOf(invalid), listOf(0.5, invalid)).forEach { entries ->
+                mapOf(
+                    "lightness" to ColorHash("", lightness = entries),
+                    "saturation" to ColorHash("", saturation = entries)
+                ).forEach { (palette, colorHash) ->
+                    val context = "$palette = $entries"
+                    val error = assertThrows(context, IllegalArgumentException::class.java) {
+                        colorHash.toHexString()
+                    }
+                    assertEquals(context, "$palette must contain only finite values", error.message)
+                }
+            }
         }
-        assertTrue(error.message.orEmpty().contains("lightness"))
     }
 
     @Test
@@ -67,13 +86,13 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_preservesHashWhenAccumulatorIsReducedDuringTraversal() {
-        assertEquals(HSL(113 / 359.0 * 360, 0.65, 0.65), ColorHash("aaaaaaaa").toHSL())
+    fun toHSL_includesCharacterWhenAccumulatorIsReducedDuringTraversal() {
+        assertEquals(HSL(170 / 359.0 * 360, 0.5, 0.35), ColorHash("aaaaaaaa").toHSL())
     }
 
     @Test
-    fun toHSL_preservesHashWhenAccumulatorIsReducedOnFinalStep() {
-        assertEquals(HSL(200 / 359.0 * 360, 0.35, 0.35), ColorHash("aaaaaaa").toHSL())
+    fun toHSL_includesSuffixWhenAccumulatorIsReducedOnFinalStep() {
+        assertEquals(HSL(113 / 359.0 * 360, 0.65, 0.65), ColorHash("aaaaaaa").toHSL())
     }
 
     @Test
@@ -102,6 +121,17 @@ class ColorHashTest {
     fun toHSL_shouldSpreadHueBucketsAcrossCustomRange() {
         assertEquals(90.501, ColorHash("nw", minHue = 90, maxHue = 270).toHSL().hue, 0.001)
         assertEquals(269.499, ColorHash("bk", minHue = 90, maxHue = 270).toHSL().hue, 0.001)
+    }
+
+    @Test
+    fun toHSL_shouldIncludeCharacterAfterHashExceedsThreshold() {
+        assertNotEquals(ColorHash("abcdefgA").toHSL(), ColorHash("abcdefgz").toHSL())
+    }
+
+    @Test
+    fun toHSL_shouldReturnSameColorForSameInput() {
+        val input = "abcdefgA"
+        assertEquals(ColorHash(input).toHSL(), ColorHash(input).toHSL())
     }
 
     @Test
@@ -164,22 +194,27 @@ class ColorHashTest {
     @Test
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
-        assertEquals("#87c58a", hex)
+        assertEquals("#535cac", hex)
     }
 
     @Test
-    fun toHexString_shouldPreservePaddingAndFullWidthWithCustomPalettes() {
-        val padded = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
-        val wide = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
+    fun toHexString_shouldPreservePaddingWithCustomPalettes() {
+        val colorHash = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
 
-        assertEquals("#050505", padded.toHexString())
-        assertEquals("#17f17f17f", wide.toHexString())
+        assertEquals("#050505", colorHash.toHexString())
+    }
+
+    @Test
+    fun toHexString_shouldRejectOutOfRangeRGBFromCustomPalettes() {
+        val colorHash = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
+
+        assertThrows(IllegalArgumentException::class.java) { colorHash.toHexString() }
     }
 
     @Test
     fun toRGB_shouldReturnRGB() {
         val rgb = ColorHash("hex color").toRGB()
-        assertEquals(RGB(135, 197, 138), rgb)
+        assertEquals(RGB(83, 92, 172), rgb)
     }
 
     @Test
