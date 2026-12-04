@@ -24,7 +24,7 @@ class ColorTest {
 
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
-        assert(color == Color.rgb(185, 224, 108))
+        assert(color == Color.rgb(120, 67, 58))
     }
 
     @Test fun stringToColor_matchesDefaultColorHash() {
@@ -35,12 +35,35 @@ class ColorTest {
 
     @Test fun ColorHash_toColor_should_return_android_color() {
         val color = ColorHash("color hash").toColor()
-        assert(color == Color.rgb(185, 224, 108))
+        assert(color == Color.rgb(120, 67, 58))
+    }
+
+    @Test fun toColorPair_usesBlackTextOnLightBackground() {
+        val hash = ColorHash("color hash", lightness = listOf(0.9), saturation = listOf(0.0))
+        assertEquals(ColorPair(hash.toColor(), Color.BLACK), hash.toColorPair())
+    }
+
+    @Test fun toColorPair_usesWhiteTextOnDarkBackground() {
+        val hash = ColorHash("color hash", lightness = listOf(0.01), saturation = listOf(0.5))
+        assertEquals(ColorPair(hash.toColor(), Color.WHITE), hash.toColorPair())
+    }
+
+    @Test fun toColorPair_switchesTextColorAtTheContrastCrossover() {
+        val below = ColorHash("avatar", lightness = listOf(117 / 255.0), saturation = listOf(0.0))
+        val above = ColorHash("avatar", lightness = listOf(118 / 255.0), saturation = listOf(0.0))
+
+        assertEquals(ColorPair(Color.rgb(117, 117, 117), Color.WHITE), below.toColorPair())
+        assertEquals(ColorPair(Color.rgb(118, 118, 118), Color.BLACK), above.toColorPair())
     }
 
     @Test fun RGB_toColor_should_return_android_color() {
         val color = RGB(100, 100, 100).toColor()
         assert(color == Color.rgb(100, 100, 100))
+    }
+
+    @Test fun RGB_toColor_shouldPackChannelBoundaries() {
+        assertEquals(0xff000000.toInt(), RGB(0, 0, 0).toColor())
+        assertEquals(0xffffffff.toInt(), RGB(255, 255, 255).toColor())
     }
 
     @Test fun HSL_toColor_should_return_android_color() {
