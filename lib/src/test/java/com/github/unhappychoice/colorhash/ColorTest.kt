@@ -67,6 +67,18 @@ class ColorTest {
         assertEquals(ColorPair(Color.rgb(118, 118, 118), Color.BLACK), above.toColorPair())
     }
 
+    @Test fun toColorPair_weightsRgbChannelsWhenChoosingTextColor() {
+        listOf(
+            0 to ColorPair(Color.rgb(255, 0, 0), Color.BLACK),
+            120 to ColorPair(Color.rgb(0, 255, 0), Color.BLACK),
+            240 to ColorPair(Color.rgb(0, 0, 255), Color.WHITE)
+        ).forEach { (hue, expected) ->
+            val hash = ColorHash("", listOf(0.5), listOf(1.0), minHue = hue, maxHue = hue)
+
+            assertEquals("Color pair for hue $hue", expected, hash.toColorPair())
+        }
+    }
+
     @Test fun RGB_toColor_should_return_android_color() {
         val color = RGB(100, 100, 100).toColor()
         assert(color == Color.rgb(100, 100, 100))
