@@ -80,6 +80,7 @@ private val DEFAULT_PALETTE: List<Double> =
     Collections.unmodifiableList(listOf(0.35, 0.5, 0.65))
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
+private const val HUE_BUCKET_COUNT = 359
 
 private inline fun <T> withHashHSL(
     rawHash: Long,
@@ -89,12 +90,13 @@ private inline fun <T> withHashHSL(
     maxHue: Int,
     convert: (Double, Double, Double) -> T
 ): T {
-    val hue = ((rawHash % 359) / 1000f) * (maxHue - minHue) + minHue
+    val hue = (rawHash % HUE_BUCKET_COUNT).toDouble() / HUE_BUCKET_COUNT *
+        (maxHue.toDouble() - minHue) + minHue
     val saturationHash = rawHash / 360
     val sat = saturation[(saturationHash % saturation.size).toInt()]
     val lightnessHash = saturationHash / saturation.size
     val light = lightness[(lightnessHash % lightness.size).toInt()]
-    return convert(hue.toDouble(), sat, light)
+    return convert(hue, sat, light)
 }
 
 private fun bkdrHash(string: String): Long {

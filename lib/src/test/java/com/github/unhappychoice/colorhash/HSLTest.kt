@@ -25,6 +25,13 @@ class HSLTest {
     }
 
     @Test
+    fun toRGB_shouldRoundHalfIntensityUpAfterWrappingMultipleTurns() {
+        val expected = RGB(0, 255, 128)
+        assertEquals(expected, HSL(870.0, 1.0, 0.5).toRGB())
+        assertEquals(expected, HSL(-570.0, 1.0, 0.5).toRGB())
+    }
+
+    @Test
     fun toRGB_shouldUseOnlyLightnessWhenSaturationIsZero() {
         mapOf(
             0.0 to RGB(0, 0, 0),

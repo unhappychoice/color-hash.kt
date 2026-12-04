@@ -18,10 +18,12 @@ internal inline fun <T> withRGBChannels(
     }
     val p = 2f * lightness - q
 
+    val wrappedHue = hue.mod(360.0)
+
     return convert(
-        channel(hue + 120.0, p, q),
-        channel(hue, p, q),
-        channel(hue - 120.0, p, q)
+        channel(wrappedHue + 120.0, p, q),
+        channel(wrappedHue, p, q),
+        channel(wrappedHue - 120.0, p, q)
     )
 }
 
