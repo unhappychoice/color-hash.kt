@@ -27,9 +27,20 @@ class ColorTest {
         assert(color == Color.rgb(120, 67, 58))
     }
 
-    @Test fun stringToColor_matchesDefaultColorHash() {
-        listOf("", "color hash", "色🌈").forEach { input ->
-            assertEquals("Packed color for [$input]", ColorHash(input).toColor(), input.toColor())
+    @Test fun stringToColor_matchesDefaultConversionResults() {
+        mapOf(
+            "" to RGB(120, 103, 58),
+            "color hash" to RGB(120, 67, 58),
+            "hex color" to RGB(137, 172, 83),
+            "色🌈" to RGB(152, 191, 64)
+        ).forEach { (input, rgb) ->
+            val expected = Color.rgb(rgb.red, rgb.green, rgb.blue)
+            val hash = ColorHash(input)
+            assertEquals("RGB for [$input]", rgb, hash.toRGB())
+            assertEquals("HSL color for [$input]", expected, hash.toHSL().toColor())
+            assertEquals("RGB color for [$input]", expected, rgb.toColor())
+            assertEquals("ColorHash color for [$input]", expected, hash.toColor())
+            assertEquals("Shortcut color for [$input]", expected, input.toColor())
         }
     }
 
