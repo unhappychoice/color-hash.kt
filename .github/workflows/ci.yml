@@ -56,6 +56,9 @@ jobs:
           report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
           grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 
+      - name: Verify coverage with a relocated build directory
+        run: sh tests/coverage-execution-data.sh
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
