@@ -4,14 +4,19 @@ Use `color-hash.kt` to derive a background color from a stable string, such as a
 
 ## Install from JitPack
 
-Add JitPack to the repositories used to resolve dependencies in your project's `settings.gradle`. Keep the repositories your project already uses.
+Add JitPack to the repositories used to resolve dependencies in your project's `settings.gradle`. Keep the repositories your project already uses. The content filter limits JitPack to `com.github.unhappychoice:color-hash.kt`.
 
 ```groovy
 dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url "https://jitpack.io" }
+        maven {
+            url "https://jitpack.io"
+            content {
+                includeModule("com.github.unhappychoice", "color-hash.kt")
+            }
+        }
     }
 }
 ```
