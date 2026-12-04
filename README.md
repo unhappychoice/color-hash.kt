@@ -61,7 +61,7 @@ dependencies {
 }
 ```
 
-See the [API reference](docs/api-reference.md) for constructor options and output formats.
+See [Getting started](docs/getting-started.md) for a complete Android view example or the [API reference](docs/api-reference.md) for constructor options and output formats.
 
 ## License
 See [LICENSE](./LICENSE).
