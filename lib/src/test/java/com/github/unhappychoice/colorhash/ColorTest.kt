@@ -39,8 +39,8 @@ class ColorTest {
     }
 
     @Test fun toColorPair_usesBlackTextOnLightBackground() {
-        val hash = ColorHash("color hash")
-        assertEquals(ColorPair(hash.toColor(), Color.BLACK), hash.toColorPair())
+        val hash = ColorHash("color hash", lightness = listOf(0.9), saturation = listOf(0.0))
+        assertEquals(ColorPair(Color.rgb(230, 230, 230), Color.BLACK), hash.toColorPair())
     }
 
     @Test fun toColorPair_usesWhiteTextOnDarkBackground() {
