@@ -37,6 +37,8 @@ class ColorHash(
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
         require(saturation.all { it.isFinite() }) { "saturation must contain only finite values" }
         require(lightness.all { it.isFinite() }) { "lightness must contain only finite values" }
+        require(saturation.all { it in 0.0..1.0 }) { "saturation entries must be between 0.0 and 1.0" }
+        require(lightness.all { it in 0.0..1.0 }) { "lightness entries must be between 0.0 and 1.0" }
         return withHashHSL(rawHash, lightness, saturation, minHue, maxHue, ::HSL)
     }
 

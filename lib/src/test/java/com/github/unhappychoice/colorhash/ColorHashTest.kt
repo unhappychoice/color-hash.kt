@@ -215,17 +215,36 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHexString_shouldPreservePaddingWithCustomPalettes() {
-        val colorHash = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
+    fun toHexString_shouldPreservePaddingAndRejectOutOfRangeLightness() {
+        val padded = ColorHash("", lightness = listOf(0.02), saturation = listOf(0.0))
+        val invalid = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
 
-        assertEquals("#050505", colorHash.toHexString())
+        assertEquals("#050505", padded.toHexString())
+        assertThrows(IllegalArgumentException::class.java) { invalid.toHexString() }
     }
 
     @Test
-    fun toHexString_shouldRejectOutOfRangeRGBFromCustomPalettes() {
-        val colorHash = ColorHash("", lightness = listOf(1.5), saturation = listOf(0.0))
+    fun toHSL_rejectsOutOfRangeEntriesEvenWhenTheHashSkipsThem() {
+        // The empty string selects index zero in both palettes.
+        listOf(-0.5, 1.5).forEach { value ->
+            val palette = listOf(0.5, value)
+            mapOf(
+                "lightness" to ColorHash("", lightness = palette),
+                "saturation" to ColorHash("", saturation = palette)
+            ).forEach { (name, colorHash) ->
+                val error = assertThrows(IllegalArgumentException::class.java) { colorHash.toHSL() }
+                assertEquals("$name entries must be between 0.0 and 1.0", error.message)
+            }
+        }
+    }
 
-        assertThrows(IllegalArgumentException::class.java) { colorHash.toHexString() }
+    @Test
+    fun toHSL_acceptsBothEndpointsInBothPalettes() {
+        val hue = (120 / 1000f * 360).toDouble()
+        listOf(0.0, 1.0).forEach { endpoint ->
+            val palette = listOf(endpoint)
+            assertEquals(HSL(hue, endpoint, endpoint), ColorHash("", palette, palette).toHSL())
+        }
     }
 
     @Test
