@@ -68,7 +68,8 @@ class ColorHash(
     }
 
     private fun snapshotPalette(palette: List<Double>): List<Double> =
-        if (palette === DEFAULT_PALETTE) palette else Collections.unmodifiableList(ArrayList(palette))
+        if (palette === DEFAULT_PALETTE || palette is PreparedPalette) palette
+        else Collections.unmodifiableList(ArrayList(palette))
 
     private val rawHash by lazy { bkdrHash(string) }
 }
