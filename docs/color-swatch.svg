@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="280" height="76" viewBox="0 0 280 76" role="img" aria-labelledby="title">
-  <title id="title">ColorHash output for “hex color”: #c5b587</title>
+  <title id="title">ColorHash output for “hex color”: #89ac53</title>
   <rect x="1" y="1" width="278" height="74" rx="8" fill="#ffffff" stroke="#d0d7de"/>
-  <rect x="13" y="13" width="50" height="50" rx="5" fill="#c5b587"/>
+  <rect x="13" y="13" width="50" height="50" rx="5" fill="#89ac53"/>
   <text x="77" y="33" fill="#24292f" font-family="monospace" font-size="15">ColorHash("hex color")</text>
-  <text x="77" y="54" fill="#24292f" font-family="monospace" font-size="14">#c5b587</text>
+  <text x="77" y="54" fill="#24292f" font-family="monospace" font-size="14">#89ac53</text>
 </svg>
