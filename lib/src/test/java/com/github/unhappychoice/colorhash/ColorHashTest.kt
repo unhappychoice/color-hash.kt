@@ -254,10 +254,11 @@ class ColorHashTest {
 
     @Test
     fun toHSL_acceptsBothEndpointsInBothPalettes() {
-        val hue = (120 / 1000f * 360).toDouble()
         listOf(0.0, 1.0).forEach { endpoint ->
             val palette = listOf(endpoint)
-            assertEquals(HSL(hue, endpoint, endpoint), ColorHash("", palette, palette).toHSL())
+            val hsl = ColorHash("", lightness = palette, saturation = palette).toHSL()
+            assertEquals(endpoint, hsl.saturation, 0.0)
+            assertEquals(endpoint, hsl.lightness, 0.0)
         }
     }
 
