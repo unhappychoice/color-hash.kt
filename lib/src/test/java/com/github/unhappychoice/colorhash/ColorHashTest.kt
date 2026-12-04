@@ -44,6 +44,37 @@ class ColorHashTest {
     }
 
     @Test
+    fun colorHash_reusesPreparedPalettesAcrossIds() {
+        val lightness = PreparedPalette(listOf(0.2, 0.4, 0.6))
+        val saturation = PreparedPalette(listOf(0.3, 0.7))
+
+        listOf("", "a", "色🌈").forEach { id ->
+            val colorHash = ColorHash(id, lightness, saturation)
+
+            assertSame(lightness, colorHash.lightness)
+            assertSame(saturation, colorHash.saturation)
+            assertEquals(
+                ColorHash(id, listOf(0.2, 0.4, 0.6), listOf(0.3, 0.7)).toHexString(),
+                colorHash.toHexString()
+            )
+        }
+    }
+
+    @Test
+    fun colorHash_usesPreparedPalettesAfterSourceMutation() {
+        val lightness = mutableListOf(0.2, 0.4, 0.6)
+        val saturation = mutableListOf(0.3, 0.7)
+        val preparedLightness = PreparedPalette(lightness)
+        val preparedSaturation = PreparedPalette(saturation)
+        val expected = ColorHash("a", lightness, saturation).toHSL()
+
+        lightness.clear()
+        saturation[1] = 0.1
+
+        assertEquals(expected, ColorHash("a", preparedLightness, preparedSaturation).toHSL())
+    }
+
+    @Test
     fun colorHash_rejectsMutationOfDefaultPalettes() {
         val colorHash = ColorHash("")
 

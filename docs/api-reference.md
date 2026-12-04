@@ -21,6 +21,21 @@ val hex = color.toHexString() // #c5b587
 
 Use non-empty lightness and saturation lists with values between `0.0` and `1.0`. Use a single value to fix either component. Set both hue bounds to the same value to fix the hue.
 
+### Reuse custom palettes
+
+Use `PreparedPalette` to copy a custom list once and share its immutable snapshot across hashes. Changes to the source list after preparation have no effect. `ColorHash` still copies ordinary custom lists passed directly to its constructor.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.PreparedPalette
+
+val lightness = PreparedPalette(listOf(0.2, 0.4, 0.6))
+val saturation = PreparedPalette(listOf(0.3, 0.7))
+val colors = listOf("id-1", "id-2").map { id ->
+    ColorHash(id, lightness, saturation).toColor()
+}
+```
+
 ## Output formats
 
 | Method | Return type | Result |
