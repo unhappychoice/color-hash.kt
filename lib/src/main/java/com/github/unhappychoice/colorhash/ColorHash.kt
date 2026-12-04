@@ -31,6 +31,8 @@ class ColorHash(
     fun toHSL(): HSL {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
+        require(saturation.all { it.isFinite() }) { "saturation must contain only finite values" }
+        require(lightness.all { it.isFinite() }) { "lightness must contain only finite values" }
         return hashToHSL(rawHash, lightness, saturation, minHue, maxHue)
     }
 
