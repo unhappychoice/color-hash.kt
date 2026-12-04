@@ -27,6 +27,15 @@ val color = ColorHash(
 val color2 = "some hash string".toColor()
 ```
 
+For an initials avatar, call `toColorPair()` to get the background and the text color as opaque Android color ints. It picks the higher-contrast color from black and white, choosing black on ties.
+
+```kotlin
+val colors = ColorHash("ada@example.com").toColorPair()
+avatar.text = "AL"
+avatar.setBackgroundColor(colors.background)
+avatar.setTextColor(colors.foreground)
+```
+
 ## Installation
 
 Add JitPack to the `dependencyResolutionManagement.repositories` block in your project's `settings.gradle`:
