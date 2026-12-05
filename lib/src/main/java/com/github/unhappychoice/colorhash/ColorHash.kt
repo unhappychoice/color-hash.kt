@@ -35,10 +35,10 @@ class ColorHash(
     fun toHSL(): HSL {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
-        require(saturation.all { it.isFinite() }) { "saturation must contain only finite values" }
-        require(lightness.all { it.isFinite() }) { "lightness must contain only finite values" }
-        require(saturation.all { it in 0.0..1.0 }) { "saturation entries must be between 0.0 and 1.0" }
-        require(lightness.all { it in 0.0..1.0 }) { "lightness entries must be between 0.0 and 1.0" }
+        require(saturation.hasOnlyFiniteValues()) { "saturation must contain only finite values" }
+        require(lightness.hasOnlyFiniteValues()) { "lightness must contain only finite values" }
+        require(saturation.hasOnlyUnitIntervalValues()) { "saturation entries must be between 0.0 and 1.0" }
+        require(lightness.hasOnlyUnitIntervalValues()) { "lightness entries must be between 0.0 and 1.0" }
         return withHashHSL(rawHash, lightness, saturation, minHue, maxHue, ::HSL)
     }
 
@@ -81,6 +81,12 @@ private val DEFAULT_PALETTE: List<Double> =
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 private const val HUE_BUCKET_COUNT = 359
+
+private fun List<Double>.hasOnlyFiniteValues(): Boolean =
+    (this as? PreparedPalette)?.hasOnlyFiniteValues ?: all { it.isFinite() }
+
+private fun List<Double>.hasOnlyUnitIntervalValues(): Boolean =
+    (this as? PreparedPalette)?.hasOnlyUnitIntervalValues ?: all { it in 0.0..1.0 }
 
 private inline fun <T> withHashHSL(
     rawHash: Long,
