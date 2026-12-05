@@ -2,11 +2,13 @@
 
 Import `com.github.unhappychoice.colorhash.ColorHash` to derive a color from a string. With the same input and options, a given library version produces the same color.
 
+Examples target version `0.2.0`, as installed in the [Getting started guide](getting-started.md). The sections on [prepared palettes](#reuse-custom-palettes) and [fixed RGB palettes](#fixed-rgb-palettes) specify the newer source revision they require.
+
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 
 val color = ColorHash("hex color")
-val hex = color.toHexString() // #535cac
+val hex = color.toHexString() // #c5b587
 ```
 
 ## Constructor options
@@ -22,6 +24,8 @@ val hex = color.toHexString() // #535cac
 Use non-empty lightness and saturation lists with values between `0.0` and `1.0`. Use a single value to fix either component. Set both hue bounds to the same value to fix the hue.
 
 ### Reuse custom palettes
+
+This example requires `PreparedPalette`, available in [source revision `a199800`][newer-source]. With `0.2.0`, pass ordinary `List<Double>` values directly as the `lightness` and `saturation` constructor arguments.
 
 Use `PreparedPalette` to copy a custom list once and share its immutable snapshot across hashes. Changes to the source list after preparation have no effect. `ColorHash` still copies ordinary custom lists passed directly to its constructor.
 
@@ -49,6 +53,8 @@ Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor(
 
 ## Fixed RGB palettes
 
+This example requires `toRGB(palette)`, available in [source revision `a199800`][newer-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
+
 Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method uses the string hash modulo the palette size, independently of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
 
 ```kotlin
@@ -64,3 +70,5 @@ val color = swatch.toColor()
 The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
 
 See [Architecture](architecture.md) for the implementation and where to start contributing.
+
+[newer-source]: https://github.com/unhappychoice/color-hash.kt/tree/a1998007b54857c888c655992ecd8b1ef19b6a2b
