@@ -63,4 +63,17 @@ val color = swatch.toColor()
 
 The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
 
+Use `PreparedRGBPalette` to copy the swatches once and reuse the immutable snapshot across IDs. Preparation takes O(n) time and space. Selecting a swatch takes O(1) once the string hash is available, even when the source is a linked list. Subsequent edits to the source have no effect on the snapshot. Passing an ordinary list directly to `toRGB(palette)` uses its current contents on every call.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.PreparedRGBPalette
+import com.github.unhappychoice.colorhash.RGB
+
+val palette = PreparedRGBPalette(listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53)))
+val swatches = listOf("account-42", "account-43").map { id ->
+    ColorHash(id).toRGB(palette)
+}
+```
+
 See [Architecture](architecture.md) for the implementation and where to start contributing.
