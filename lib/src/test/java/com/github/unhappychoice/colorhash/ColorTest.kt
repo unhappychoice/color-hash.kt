@@ -98,4 +98,10 @@ class ColorTest {
         val hsl = HSL(120.0, 1.0, 0.75)
         assertEquals(hsl.toRGB().toColor(), hsl.toColor())
     }
+
+    @Test fun HSL_toColor_shouldWrapHueAcrossMultipleTurns() {
+        val expected = Color.rgb(0, 255, 128)
+        assertEquals(expected, HSL(870.0, 1.0, 0.5).toColor())
+        assertEquals(expected, HSL(-570.0, 1.0, 0.5).toColor())
+    }
 }

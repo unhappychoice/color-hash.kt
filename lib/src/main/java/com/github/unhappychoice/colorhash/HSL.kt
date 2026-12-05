@@ -12,6 +12,8 @@ internal inline fun <T> withRGBChannels(
     lightness: Double,
     convert: (Int, Int, Int) -> T
 ): T {
+    require(hue.isFinite()) { "hue must be finite: $hue" }
+
     val q = when {
         lightness < 0.5 -> lightness * (1f + saturation)
         else -> lightness + saturation - lightness * saturation
