@@ -63,6 +63,8 @@ dependencies {
 
 See [Getting started](docs/getting-started.md) for a complete Android view example or the [API reference](docs/api-reference.md) for constructor options and output formats.
 
+See [FAQ and troubleshooting](docs/faq.md) for Gradle resolution and color behavior.
+
 ## License
 See [LICENSE](./LICENSE).
 
