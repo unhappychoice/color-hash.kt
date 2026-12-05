@@ -32,7 +32,7 @@ These commands verify the README's JitPack repository filter, build the unit and
 
 The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the POM and Gradle runtime variants retain `kotlin-stdlib`.
 
-Android lint treats warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
+Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
 ## Open a pull request
 
