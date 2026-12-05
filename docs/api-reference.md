@@ -49,7 +49,7 @@ Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor(
 
 ## Fixed RGB palettes
 
-Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method uses the string hash modulo the palette size, independently of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
+Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method XORs the string hash with itself shifted right by seven bits (zero-filled), then takes the result modulo the palette size. Selection is independent of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
