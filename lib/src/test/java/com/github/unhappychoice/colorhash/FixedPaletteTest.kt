@@ -17,7 +17,8 @@ class FixedPaletteTest {
 
     @Test
     fun toRGB_usesPaletteOrderIndependentlyOfHSLOptions() {
-        val hash = ColorHash("a", lightness = emptyList(), saturation = emptyList(), minHue = 180)
+        val invalid = PreparedPalette(listOf(Double.NaN))
+        val hash = ColorHash("a", lightness = invalid, saturation = invalid, minHue = 180)
 
         assertSame(palette[2], hash.toRGB(palette))
         assertSame(palette[0], hash.toRGB(palette.reversed()))
