@@ -84,6 +84,7 @@ class ColorHashTest {
         val empty = PreparedPalette(emptyList())
         val nonFinite = PreparedPalette(listOf(1.5, Double.NaN))
         val outOfRange = PreparedPalette(listOf(0.5, 1.5))
+        val belowRange = PreparedPalette(listOf(0.5, -0.1))
         val valid = PreparedPalette(listOf(0.5))
         val cases = listOf(
             Triple(empty, empty, "saturation must contain at least one entry"),
@@ -91,6 +92,7 @@ class ColorHashTest {
             Triple(nonFinite, nonFinite, "saturation must contain only finite values"),
             Triple(nonFinite, outOfRange, "lightness must contain only finite values"),
             Triple(outOfRange, outOfRange, "saturation entries must be between 0.0 and 1.0"),
+            Triple(valid, belowRange, "saturation entries must be between 0.0 and 1.0"),
             Triple(outOfRange, valid, "lightness entries must be between 0.0 and 1.0")
         )
 
