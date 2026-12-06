@@ -180,6 +180,21 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHSL_interpolatesDescendingHueEndpointsDirectly() {
+        assertEquals(299.331, ColorHash("nw", minHue = 300, maxHue = 60).toHSL().hue, 0.001)
+        assertEquals(60.669, ColorHash("bk", minHue = 300, maxHue = 60).toHSL().hue, 0.001)
+    }
+
+    @Test
+    fun toRGB_wrapsHueAfterInterpolationAcrossZero() {
+        val hash = ColorHash("bk", minHue = 300, maxHue = 420)
+        val hsl = hash.toHSL()
+
+        assertEquals(419.666, hsl.hue, 0.001)
+        assertEquals(hsl.copy(hue = hsl.hue - 360).toRGB(), hash.toRGB())
+    }
+
+    @Test
     fun toHSL_shouldIncludeCharacterAfterHashExceedsThreshold() {
         assertNotEquals(ColorHash("abcdefgA").toHSL(), ColorHash("abcdefgz").toHSL())
     }
