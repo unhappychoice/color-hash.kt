@@ -18,10 +18,16 @@ val hex = color.toHexString() // #c5b587
 | `string` | `String` | Required | Input to hash. |
 | `lightness` | `List<Double>` | `listOf(0.35, 0.5, 0.65)` | Lightness values the hash can select from. |
 | `saturation` | `List<Double>` | `listOf(0.35, 0.5, 0.65)` | Saturation values the hash can select from. |
-| `minHue` | `Int` | `0` | Starting hue in degrees. |
-| `maxHue` | `Int` | `360` | Upper bound used to scale the hue in degrees. |
+| `minHue` | `Int` | `0` | Start of hue interpolation in degrees. |
+| `maxHue` | `Int` | `360` | End of hue interpolation in degrees. |
 
-Use non-empty lightness and saturation lists with values between `0.0` and `1.0`. Use a single value to fix either component. Set both hue bounds to the same value to fix the hue.
+Use non-empty lightness and saturation lists with values between `0.0` and `1.0`. Use a single value to fix either component. Set both hue endpoints to the same value to fix the hue.
+
+### Hue ranges that cross zero
+
+The hash is interpolated linearly from `minHue` toward `maxHue`. With `minHue = 300, maxHue = 60`, the hue decreases from 300° toward 60° through 180°.
+
+To follow the increasing arc from 300° through 0° toward 60°, use `minHue = 300, maxHue = 420` (60° + 360°). `toHSL()` returns the interpolated hue as-is, so it can be 360° or higher. RGB conversion wraps the hue modulo 360°, so 360° becomes 0° and 390° becomes 30°.
 
 ### Reuse custom palettes
 
@@ -44,7 +50,7 @@ val colors = listOf("id-1", "id-2").map { id ->
 
 | Method | Return type | Result |
 | --- | --- | --- |
-| `toHSL()` | `HSL` | Hue in degrees, saturation, and lightness. |
+| `toHSL()` | `HSL` | Unwrapped hue in degrees, saturation, and lightness. |
 | `toRGB()` | `RGB` | Red, green, and blue as integer channels. |
 | `toHexString()` | `String` | Lowercase `#rrggbb` string. |
 | `toColor()` | `Int` | Opaque Android color packed as an integer. |
