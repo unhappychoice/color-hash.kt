@@ -62,7 +62,7 @@ Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor(
 
 This example requires `toRGB(palette)`, available in [source revision `a199800`][newer-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
 
-Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method uses the string hash modulo the palette size, independently of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
+Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method XORs the string hash with itself shifted right by seven bits (zero-filled), then takes the result modulo the palette size. Selection is independent of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -72,10 +72,9 @@ val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
 val swatch = ColorHash("account-42").toRGB(palette)
 val hex = swatch.toHex()
 val color = swatch.toColor()
-val colors = swatch.toColorPair()
 ```
 
-Call `RGB.toColorPair()` to keep the exact swatch as the background and apply the same text contrast rule as `ColorHash.toColorPair()`.
+In the current source, call `swatch.toColorPair()` to keep the exact swatch as the background and apply the same text contrast rule as `ColorHash.toColorPair()`.
 
 The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
 

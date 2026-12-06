@@ -3,6 +3,7 @@ package com.github.unhappychoice.colorhash
 import java.util.LinkedList
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FixedPaletteTest {
@@ -14,7 +15,7 @@ class FixedPaletteTest {
         val prepared = PreparedRGBPalette(source)
         val hash = ColorHash("a")
 
-        repeat(2) { assertSame(source[4_275], hash.toRGB(prepared)) }
+        repeat(2) { assertSame(source[4_375], hash.toRGB(prepared)) }
         listOf("", "b", "色🌈").map { ColorHash(it) }.forEach { otherHash ->
             assertSame(otherHash.toRGB(source), otherHash.toRGB(prepared))
         }
@@ -26,20 +27,35 @@ class FixedPaletteTest {
         val prepared = PreparedRGBPalette(source)
         val hash = ColorHash("a")
 
-        assertSame(palette[2], hash.toRGB(source))
-        source[2] = palette[0]
         assertSame(palette[0], hash.toRGB(source))
+        source[0] = palette[2]
+        assertSame(palette[2], hash.toRGB(source))
         source.removeLast()
         assertSame(palette[1], hash.toRGB(source))
-        assertSame(palette[2], hash.toRGB(prepared))
+        assertSame(palette[0], hash.toRGB(prepared))
     }
 
     @Test
     fun toRGB_selectsExactSwatchesRegardlessOfLookupOrder() {
-        val expected = listOf("" to palette[0], "b" to palette[1], "a" to palette[2], "色🌈" to palette[2])
+        val expected = listOf("" to palette[0], "b" to palette[1], "a" to palette[0], "色🌈" to palette[0])
 
         expected.forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
         expected.reversed().forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
+    }
+
+    @Test
+    fun toRGB_reachesMultipleSwatchesForMultiplesOf131RegardlessOfLookupOrder() {
+        val ids = listOf("", "a", "b", "色🌈")
+
+        listOf(131, 262).forEach { size ->
+            val swatches = List(size) { RGB(it % 256, it / 256, 0) }
+            val selected = ids.associateWith { ColorHash(it).toRGB(swatches) }
+
+            assertTrue("Expected more than two swatches for palette size $size", selected.values.toSet().size > 2)
+            ids.reversed().forEach { id ->
+                assertSame(selected.getValue(id), ColorHash(id).toRGB(swatches))
+            }
+        }
     }
 
     @Test
@@ -48,8 +64,8 @@ class FixedPaletteTest {
         listOf(invalid, PreparedPalette(invalid)).forEach { entries ->
             val hash = ColorHash("a", lightness = entries, saturation = entries, minHue = 180)
 
-            assertSame(palette[2], hash.toRGB(palette))
-            assertSame(palette[0], hash.toRGB(palette.reversed()))
+            assertSame(palette[0], hash.toRGB(palette))
+            assertSame(palette[2], hash.toRGB(palette.reversed()))
         }
     }
 

@@ -45,7 +45,9 @@ class ColorHash(
 
     fun toRGB(palette: List<RGB>): RGB {
         require(palette.isNotEmpty()) { "palette must contain at least one entry" }
-        return palette[(rawHash % palette.size).toInt()]
+        val hash = rawHash
+        val mixedHash = hash xor (hash ushr 7)
+        return palette[(mixedHash % palette.size).toInt()]
     }
 
     fun toHexString() = toRGB().toHex()
