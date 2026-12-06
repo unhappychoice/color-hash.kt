@@ -31,6 +31,9 @@ jobs:
       - name: Verify README JitPack repository filter
         run: ./tests/jitpack-content-filter.sh
 
+      - name: Check source formatting
+        run: ./gradlew spotlessCheck
+
       - name: Build
         run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 

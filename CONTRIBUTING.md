@@ -14,6 +14,7 @@ Run these commands in order and stop if any command fails.
 
 ```sh
 ./tests/jitpack-content-filter.sh
+./gradlew spotlessCheck
 ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
 ./gradlew :lib:lintDebug
 ./gradlew test :lib:verifyCoverage
@@ -28,7 +29,9 @@ grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 sh tests/coverage-execution-data.sh
 ```
 
-These commands verify the README's JitPack repository filter, build the unit and instrumentation tests, run Android lint and the unit tests, and verify coverage, as in [CI](.github/workflows/ci.yml).
+These commands verify the README's JitPack repository filter, check source formatting, build the unit and instrumentation tests, run Android lint and the unit tests, and verify coverage, as in [CI](.github/workflows/ci.yml).
+
+Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
 
 The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the POM and Gradle runtime variants retain `kotlin-stdlib`.
 
