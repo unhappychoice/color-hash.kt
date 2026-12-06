@@ -1,9 +1,19 @@
 package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class HSLTest {
+
+    @Test
+    fun conversions_shouldRejectInvalidSaturationAndLightness() {
+        val invalidValues = listOf(Double.NaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, -0.5, 1.5)
+        invalidValues.forEach { value ->
+            assertInvalidComponent("saturation", value, HSL(0.0, value, 0.5))
+            assertInvalidComponent("lightness", value, HSL(0.0, 1.0, value))
+        }
+    }
 
     @Test
     fun toRGB_shouldRoundHalfIntensityUpInEveryHueSector() {
@@ -74,5 +84,11 @@ class HSLTest {
         val red = RGB(255, 128, 128)
         assertEquals(red, HSL(0.0, 1.0, 0.75).toRGB())
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
+    }
+
+    private fun assertInvalidComponent(component: String, value: Double, hsl: HSL) {
+        val expected = "$component must be between 0.0 and 1.0: $value"
+        assertEquals(expected, assertThrows(IllegalArgumentException::class.java) { hsl.toRGB() }.message)
+        assertEquals(expected, assertThrows(IllegalArgumentException::class.java) { hsl.toColor() }.message)
     }
 }

@@ -12,6 +12,9 @@ internal inline fun <T> withRGBChannels(
     lightness: Double,
     convert: (Int, Int, Int) -> T
 ): T {
+    require(saturation in 0.0..1.0) { "saturation must be between 0.0 and 1.0: $saturation" }
+    require(lightness in 0.0..1.0) { "lightness must be between 0.0 and 1.0: $lightness" }
+
     val q = when {
         lightness < 0.5 -> lightness * (1f + saturation)
         else -> lightness + saturation - lightness * saturation
