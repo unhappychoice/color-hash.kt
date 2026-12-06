@@ -44,6 +44,7 @@ val colors = listOf("id-1", "id-2").map { id ->
 | `toRGB()` | `RGB` | Red, green, and blue as integer channels. |
 | `toHexString()` | `String` | Lowercase `#rrggbb` string. |
 | `toColor()` | `Int` | Opaque Android color packed as an integer. |
+| `toColorPair()` | `ColorPair` | Packed background and higher-contrast black or white text, with black on ties. |
 
 Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor()`, which applies the default constructor options.
 
@@ -59,7 +60,10 @@ val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
 val swatch = ColorHash("account-42").toRGB(palette)
 val hex = swatch.toHex()
 val color = swatch.toColor()
+val colors = swatch.toColorPair()
 ```
+
+Call `RGB.toColorPair()` to keep the exact swatch as the background and apply the same text contrast rule as `ColorHash.toColorPair()`.
 
 The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
 
