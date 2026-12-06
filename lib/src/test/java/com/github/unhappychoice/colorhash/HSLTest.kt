@@ -16,6 +16,18 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRejectNonFiniteHues() {
+        listOf(HSL::toRGB, HSL::toColor).forEach { convert ->
+            listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { hue ->
+                val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                    convert(HSL(hue, 1.0, 0.5))
+                }
+                assertEquals("hue must be finite: $hue", error.message)
+            }
+        }
+    }
+
+    @Test
     fun toRGB_shouldRoundHalfIntensityUpInEveryHueSector() {
         mapOf(
             30.0 to RGB(255, 128, 0),

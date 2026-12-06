@@ -24,13 +24,31 @@ class ColorHashTest {
             "saturation" to ColorHash("example", saturation = emptyList()),
             "lightness" to ColorHash("example", lightness = emptyList())
         ).forEach { (palette, colorHash) ->
-            listOf(colorHash::toHSL, colorHash::toRGB, colorHash::toHexString, colorHash::toColor)
-                .forEach { convert ->
-                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
-                        convert()
-                    }
-                    assertEquals(convert.name, "$palette must contain at least one entry", error.message)
+            listOf(
+                colorHash::toHSL,
+                colorHash::toRGB,
+                colorHash::toHexString,
+                colorHash::toColor,
+                colorHash::toColorPair
+            ).forEach { convert ->
+                val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                    convert()
                 }
+                assertEquals(convert.name, "$palette must contain at least one entry", error.message)
+            }
+        }
+    }
+
+    @Test
+    fun toColorPair_shouldReportInvalidPaletteEntries() {
+        listOf(
+            ColorHash("example", saturation = listOf(Double.NaN)) to
+                "saturation must contain only finite values",
+            ColorHash("example", lightness = listOf(1.1)) to
+                "lightness entries must be between 0.0 and 1.0"
+        ).forEach { (colorHash, message) ->
+            val error = assertThrows(IllegalArgumentException::class.java) { colorHash.toColorPair() }
+            assertEquals(message, error.message)
         }
     }
 
@@ -80,12 +98,12 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_preservesValidationOrderForSharedPreparedPalettes() {
-        val empty = PreparedPalette(emptyList())
-        val nonFinite = PreparedPalette(listOf(1.5, Double.NaN))
-        val outOfRange = PreparedPalette(listOf(0.5, 1.5))
-        val belowRange = PreparedPalette(listOf(0.5, -0.1))
-        val valid = PreparedPalette(listOf(0.5))
+    fun toHSL_preservesValidationOrderForOrdinaryAndPreparedPalettes() {
+        val empty = emptyList<Double>()
+        val nonFinite = listOf(1.5, Double.NaN)
+        val outOfRange = listOf(0.5, 1.5)
+        val belowRange = listOf(0.5, -0.1)
+        val valid = listOf(0.5)
         val cases = listOf(
             Triple(empty, empty, "saturation must contain at least one entry"),
             Triple(empty, nonFinite, "lightness must contain at least one entry"),
@@ -97,8 +115,10 @@ class ColorHashTest {
         )
 
         cases.forEach { (lightness, saturation, message) ->
-            listOf("first", "second").forEach { id ->
-                val hash = ColorHash(id, lightness, saturation)
+            listOf(
+                ColorHash("first", lightness, saturation),
+                ColorHash("second", PreparedPalette(lightness), PreparedPalette(saturation))
+            ).forEach { hash ->
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toRGB() }.message)
             }
@@ -177,6 +197,21 @@ class ColorHashTest {
     fun toHSL_shouldSpreadHueBucketsAcrossCustomRange() {
         assertEquals(90.501, ColorHash("nw", minHue = 90, maxHue = 270).toHSL().hue, 0.001)
         assertEquals(269.499, ColorHash("bk", minHue = 90, maxHue = 270).toHSL().hue, 0.001)
+    }
+
+    @Test
+    fun toHSL_interpolatesDescendingHueEndpointsDirectly() {
+        assertEquals(299.331, ColorHash("nw", minHue = 300, maxHue = 60).toHSL().hue, 0.001)
+        assertEquals(60.669, ColorHash("bk", minHue = 300, maxHue = 60).toHSL().hue, 0.001)
+    }
+
+    @Test
+    fun toRGB_wrapsHueAfterInterpolationAcrossZero() {
+        val hash = ColorHash("bk", minHue = 300, maxHue = 420)
+        val hsl = hash.toHSL()
+
+        assertEquals(419.666, hsl.hue, 0.001)
+        assertEquals(hsl.copy(hue = hsl.hue - 360).toRGB(), hash.toRGB())
     }
 
     @Test

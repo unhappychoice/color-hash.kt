@@ -79,6 +79,17 @@ class ColorTest {
         }
     }
 
+    @Test fun fixedPaletteSwatchToColorPair_preservesBackgroundAndSelectsTextColor() {
+        val hash = ColorHash("account-42", lightness = listOf(0.0))
+        listOf(
+            RGB(255, 255, 255) to ColorPair(Color.WHITE, Color.BLACK),
+            RGB(0, 0, 0) to ColorPair(Color.BLACK, Color.WHITE),
+            RGB(26, 115, 232) to ColorPair(Color.rgb(26, 115, 232), Color.BLACK)
+        ).forEach { (swatch, expected) ->
+            assertEquals(expected, hash.toRGB(listOf(swatch)).toColorPair())
+        }
+    }
+
     @Test fun RGB_toColor_should_return_android_color() {
         val color = RGB(100, 100, 100).toColor()
         assert(color == Color.rgb(100, 100, 100))
@@ -109,5 +120,11 @@ class ColorTest {
     @Test fun HSL_toColor_should_match_conversion_through_RGB() {
         val hsl = HSL(120.0, 1.0, 0.75)
         assertEquals(hsl.toRGB().toColor(), hsl.toColor())
+    }
+
+    @Test fun HSL_toColor_shouldWrapHueAcrossMultipleTurns() {
+        val expected = Color.rgb(0, 255, 128)
+        assertEquals(expected, HSL(870.0, 1.0, 0.5).toColor())
+        assertEquals(expected, HSL(-570.0, 1.0, 0.5).toColor())
     }
 }

@@ -1,0 +1,11 @@
+package com.github.unhappychoice.colorhash
+
+/** An immutable snapshot of ordered RGB swatches. Copying takes O(n), and indexed access takes O(1). */
+class PreparedRGBPalette(values: List<RGB>) : AbstractList<RGB>(), RandomAccess {
+    override val size: Int
+        get() = snapshot.size
+
+    override fun get(index: Int): RGB = snapshot[index]
+
+    private val snapshot = ArrayList(values)
+}

@@ -2,11 +2,13 @@
 
 Import `com.github.unhappychoice.colorhash.ColorHash` to derive a color from a string. With the same input and options, a given library version produces the same color.
 
+Examples target version `0.2.0`, as installed in the [Getting started guide](getting-started.md). The sections on [prepared palettes](#reuse-custom-palettes) and [fixed RGB palettes](#fixed-rgb-palettes) specify the newer source revision they require.
+
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 
 val color = ColorHash("hex color")
-val hex = color.toHexString() // #535cac
+val hex = color.toHexString() // #c5b587
 ```
 
 ## Constructor options
@@ -16,12 +18,20 @@ val hex = color.toHexString() // #535cac
 | `string` | `String` | Required | Input to hash. |
 | `lightness` | `List<Double>` | `listOf(0.35, 0.5, 0.65)` | Lightness values the hash can select from. |
 | `saturation` | `List<Double>` | `listOf(0.35, 0.5, 0.65)` | Saturation values the hash can select from. |
-| `minHue` | `Int` | `0` | Starting hue in degrees. |
-| `maxHue` | `Int` | `360` | Upper bound used to scale the hue in degrees. |
+| `minHue` | `Int` | `0` | Start of hue interpolation in degrees. |
+| `maxHue` | `Int` | `360` | End of hue interpolation in degrees. |
 
-Use non-empty lightness and saturation lists with values between `0.0` and `1.0`. Use a single value to fix either component. Set both hue bounds to the same value to fix the hue.
+Use non-empty lightness and saturation lists with values between `0.0` and `1.0`. Use a single value to fix either component. Set both hue endpoints to the same value to fix the hue.
+
+### Hue ranges that cross zero
+
+The hash is interpolated linearly from `minHue` toward `maxHue`. With `minHue = 300, maxHue = 60`, the hue decreases from 300° toward 60° through 180°.
+
+To follow the increasing arc from 300° through 0° toward 60°, use `minHue = 300, maxHue = 420` (60° + 360°). `toHSL()` returns the interpolated hue as-is, so it can be 360° or higher. RGB conversion wraps the hue modulo 360°, so 360° becomes 0° and 390° becomes 30°.
 
 ### Reuse custom palettes
+
+This example requires `PreparedPalette`, available in [source revision `a199800`][newer-source]. With `0.2.0`, pass ordinary `List<Double>` values directly as the `lightness` and `saturation` constructor arguments.
 
 Use `PreparedPalette` to copy a custom list once and share its immutable snapshot across hashes. Changes to the source list after preparation have no effect. `ColorHash` still copies ordinary custom lists passed directly to its constructor.
 
@@ -40,14 +50,17 @@ val colors = listOf("id-1", "id-2").map { id ->
 
 | Method | Return type | Result |
 | --- | --- | --- |
-| `toHSL()` | `HSL` | Hue in degrees, saturation, and lightness. |
+| `toHSL()` | `HSL` | Unwrapped hue in degrees, saturation, and lightness. |
 | `toRGB()` | `RGB` | Red, green, and blue as integer channels. |
 | `toHexString()` | `String` | Lowercase `#rrggbb` string. |
 | `toColor()` | `Int` | Opaque Android color packed as an integer. |
+| `toColorPair()` | `ColorPair` | Packed background and higher-contrast black or white text, with black on ties. |
 
 Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor()`, which applies the default constructor options.
 
 ## Fixed RGB palettes
+
+This example requires `toRGB(palette)`, available in [source revision `a199800`][newer-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
 
 Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method uses the string hash modulo the palette size, independently of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
 
@@ -59,8 +72,26 @@ val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
 val swatch = ColorHash("account-42").toRGB(palette)
 val hex = swatch.toHex()
 val color = swatch.toColor()
+val colors = swatch.toColorPair()
 ```
+
+Call `RGB.toColorPair()` to keep the exact swatch as the background and apply the same text contrast rule as `ColorHash.toColorPair()`.
 
 The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
 
+Use `PreparedRGBPalette` to copy the swatches once and reuse the immutable snapshot across IDs. Preparation takes O(n) time and space. Selecting a swatch takes O(1) once the string hash is available, even when the source is a linked list. Subsequent edits to the source have no effect on the snapshot. Passing an ordinary list directly to `toRGB(palette)` uses its current contents on every call.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.PreparedRGBPalette
+import com.github.unhappychoice.colorhash.RGB
+
+val palette = PreparedRGBPalette(listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53)))
+val swatches = listOf("account-42", "account-43").map { id ->
+    ColorHash(id).toRGB(palette)
+}
+```
+
 See [Architecture](architecture.md) for the implementation and where to start contributing.
+
+[newer-source]: https://github.com/unhappychoice/color-hash.kt/tree/a1998007b54857c888c655992ecd8b1ef19b6a2b
