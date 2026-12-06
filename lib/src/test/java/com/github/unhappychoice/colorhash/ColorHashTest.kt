@@ -24,13 +24,31 @@ class ColorHashTest {
             "saturation" to ColorHash("example", saturation = emptyList()),
             "lightness" to ColorHash("example", lightness = emptyList())
         ).forEach { (palette, colorHash) ->
-            listOf(colorHash::toHSL, colorHash::toRGB, colorHash::toHexString, colorHash::toColor)
-                .forEach { convert ->
-                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
-                        convert()
-                    }
-                    assertEquals(convert.name, "$palette must contain at least one entry", error.message)
+            listOf(
+                colorHash::toHSL,
+                colorHash::toRGB,
+                colorHash::toHexString,
+                colorHash::toColor,
+                colorHash::toColorPair
+            ).forEach { convert ->
+                val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                    convert()
                 }
+                assertEquals(convert.name, "$palette must contain at least one entry", error.message)
+            }
+        }
+    }
+
+    @Test
+    fun toColorPair_shouldReportInvalidPaletteEntries() {
+        listOf(
+            ColorHash("example", saturation = listOf(Double.NaN)) to
+                "saturation must contain only finite values",
+            ColorHash("example", lightness = listOf(1.1)) to
+                "lightness entries must be between 0.0 and 1.0"
+        ).forEach { (colorHash, message) ->
+            val error = assertThrows(IllegalArgumentException::class.java) { colorHash.toColorPair() }
+            assertEquals(message, error.message)
         }
     }
 
