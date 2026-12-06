@@ -35,10 +35,10 @@ class ColorHash(
     fun toHSL(): HSL {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
-        require(saturation.hasOnlyFiniteValues()) { "saturation must contain only finite values" }
-        require(lightness.hasOnlyFiniteValues()) { "lightness must contain only finite values" }
-        require(saturation.hasOnlyUnitIntervalValues()) { "saturation entries must be between 0.0 and 1.0" }
-        require(lightness.hasOnlyUnitIntervalValues()) { "lightness entries must be between 0.0 and 1.0" }
+        require(saturationValidation.hasOnlyFiniteValues) { "saturation must contain only finite values" }
+        require(lightnessValidation.hasOnlyFiniteValues) { "lightness must contain only finite values" }
+        require(saturationValidation.hasOnlyUnitIntervalValues) { "saturation entries must be between 0.0 and 1.0" }
+        require(lightnessValidation.hasOnlyUnitIntervalValues) { "lightness entries must be between 0.0 and 1.0" }
         return withHashHSL(rawHash, lightness, saturation, minHue, maxHue, ::HSL)
     }
 
@@ -73,20 +73,23 @@ class ColorHash(
         if (palette === DEFAULT_PALETTE || palette is PreparedPalette) palette
         else Collections.unmodifiableList(ArrayList(palette))
 
+    private val lightnessValidation = this.lightness.paletteValidation()
+    private val saturationValidation = this.saturation.paletteValidation()
     private val rawHash by lazy { bkdrHash(string) }
 }
 
 private val DEFAULT_PALETTE: List<Double> =
     Collections.unmodifiableList(listOf(0.35, 0.5, 0.65))
+private val DEFAULT_PALETTE_VALIDATION = PaletteValidation(DEFAULT_PALETTE)
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 private const val HUE_BUCKET_COUNT = 359
 
-private fun List<Double>.hasOnlyFiniteValues(): Boolean =
-    (this as? PreparedPalette)?.hasOnlyFiniteValues ?: all { it.isFinite() }
-
-private fun List<Double>.hasOnlyUnitIntervalValues(): Boolean =
-    (this as? PreparedPalette)?.hasOnlyUnitIntervalValues ?: all { it in 0.0..1.0 }
+private fun List<Double>.paletteValidation(): PaletteValidation = when {
+    this === DEFAULT_PALETTE -> DEFAULT_PALETTE_VALIDATION
+    this is PreparedPalette -> validation
+    else -> PaletteValidation(this)
+}
 
 private inline fun <T> withHashHSL(
     rawHash: Long,

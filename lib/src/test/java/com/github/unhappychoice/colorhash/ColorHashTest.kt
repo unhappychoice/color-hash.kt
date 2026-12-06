@@ -80,12 +80,12 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_preservesValidationOrderForSharedPreparedPalettes() {
-        val empty = PreparedPalette(emptyList())
-        val nonFinite = PreparedPalette(listOf(1.5, Double.NaN))
-        val outOfRange = PreparedPalette(listOf(0.5, 1.5))
-        val belowRange = PreparedPalette(listOf(0.5, -0.1))
-        val valid = PreparedPalette(listOf(0.5))
+    fun toHSL_preservesValidationOrderForOrdinaryAndPreparedPalettes() {
+        val empty = emptyList<Double>()
+        val nonFinite = listOf(1.5, Double.NaN)
+        val outOfRange = listOf(0.5, 1.5)
+        val belowRange = listOf(0.5, -0.1)
+        val valid = listOf(0.5)
         val cases = listOf(
             Triple(empty, empty, "saturation must contain at least one entry"),
             Triple(empty, nonFinite, "lightness must contain at least one entry"),
@@ -97,8 +97,10 @@ class ColorHashTest {
         )
 
         cases.forEach { (lightness, saturation, message) ->
-            listOf("first", "second").forEach { id ->
-                val hash = ColorHash(id, lightness, saturation)
+            listOf(
+                ColorHash("first", lightness, saturation),
+                ColorHash("second", PreparedPalette(lightness), PreparedPalette(saturation))
+            ).forEach { hash ->
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toRGB() }.message)
             }
