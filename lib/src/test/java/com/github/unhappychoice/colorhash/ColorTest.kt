@@ -105,6 +105,18 @@ class ColorTest {
         assertEquals(Color.rgb(255, 0, 0), color)
     }
 
+    @Test fun hslConversions_shouldAcceptSaturationAndLightnessEndpoints() {
+        mapOf(
+            HSL(0.0, 0.0, 0.5) to RGB(128, 128, 128),
+            HSL(0.0, 1.0, 0.5) to RGB(255, 0, 0),
+            HSL(0.0, 1.0, 0.0) to RGB(0, 0, 0),
+            HSL(0.0, 1.0, 1.0) to RGB(255, 255, 255)
+        ).forEach { (hsl, expected) ->
+            assertEquals(hsl.toString(), expected, hsl.toRGB())
+            assertEquals(hsl.toString(), Color.rgb(expected.red, expected.green, expected.blue), hsl.toColor())
+        }
+    }
+
     @Test fun HSL_toColor_should_match_conversion_through_RGB() {
         val hsl = HSL(120.0, 1.0, 0.75)
         assertEquals(hsl.toRGB().toColor(), hsl.toColor())
