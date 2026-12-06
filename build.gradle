@@ -13,13 +13,21 @@ buildscript {
     }
 }
 
+plugins {
+    id 'com.diffplug.spotless' version '8.12.0'
+}
+
+spotless {
+    format 'sources', {
+        target '*.gradle', 'lib/*.gradle', 'lib/src/**/*.kt'
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
 allprojects {
     repositories {
         mavenCentral()
         google()
     }
-}
-
-tasks.register('clean', Delete) {
-    delete layout.buildDirectory
 }

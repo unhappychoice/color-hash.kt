@@ -44,4 +44,4 @@ fun applyUserColor(view: View, userId: String) {
 
 The extension returns an opaque Android color integer. Within the same library version, passing the same ID with the default options gives the same color each time.
 
-See the [API reference](api-reference.md) to customize the palette or get a hex string, RGB channels, or HSL values.
+See the [API reference](api-reference.md) for `0.2.0` constructor options and output formats, including a hex color example. The reference also marks examples that require a newer source revision.
