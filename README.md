@@ -7,6 +7,12 @@
 
 https://github.com/zenozeng/color-hash implementation by Kotlin/Android
 
+## Features
+
+- Derive a repeatable color from a string, such as a user ID.
+- Customize the hue range and the available saturation and lightness values.
+- Get the result as HSL, RGB, a hex string, or a packed Android color integer.
+
 ## Usage
 
 ![Color swatch for the string “hex color” with default options (#535cac)](docs/color-swatch.svg)
