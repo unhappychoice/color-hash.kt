@@ -98,7 +98,7 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_preservesValidationOrderForOrdinaryAndPreparedPalettes() {
+    fun conversions_preserveValidationOrderForOrdinaryAndPreparedPalettes() {
         val empty = emptyList<Double>()
         val nonFinite = listOf(1.5, Double.NaN)
         val outOfRange = listOf(0.5, 1.5)
@@ -121,6 +121,7 @@ class ColorHashTest {
             ).forEach { hash ->
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toRGB() }.message)
+                assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toColor() }.message)
             }
         }
     }

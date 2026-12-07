@@ -1,10 +1,17 @@
 package com.github.unhappychoice.colorhash
 
+import android.graphics.Color
+
 data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
     fun toRGB(): RGB = withRGBChannels(hue, saturation, lightness, ::RGB)
 
-    fun toColor(): Int = toRGB().toColor()
+    fun toColor(): Int = packHSL(hue, saturation, lightness)
 }
+
+internal fun packHSL(hue: Double, saturation: Double, lightness: Double): Int =
+    withRGBChannels(hue, saturation, lightness) { red, green, blue ->
+        Color.rgb(red, green, blue)
+    }
 
 internal inline fun <T> withRGBChannels(
     hue: Double,
