@@ -100,6 +100,15 @@ class ColorTest {
         assertEquals(0xffffffff.toInt(), RGB(255, 255, 255).toColor())
     }
 
+    @Test fun rgbToColorPair_preservesPackedBackgroundNearContrastCrossover() {
+        listOf(
+            RGB(117, 118, 117) to ColorPair(0xff757675.toInt(), Color.BLACK),
+            RGB(118, 117, 118) to ColorPair(0xff767576.toInt(), Color.WHITE)
+        ).forEach { (rgb, expected) ->
+            assertEquals(rgb.toString(), expected, rgb.toColorPair())
+        }
+    }
+
     @Test fun HSL_toColor_should_return_android_color() {
         val color = HSL(0.0, 1.0, 0.5).toColor()
         assertEquals(Color.rgb(255, 0, 0), color)
