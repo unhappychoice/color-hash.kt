@@ -1,6 +1,7 @@
 package com.github.unhappychoice.colorhash
 
 import java.util.LinkedList
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -78,9 +79,15 @@ class FixedPaletteTest {
     }
 
     @Test
-    fun toRGB_rejectsAnEmptyFixedPalette() {
-        assertThrows(IllegalArgumentException::class.java) {
-            ColorHash("a").toRGB(emptyList())
+    fun toRGB_reportsAnEmptyFixedPalette() {
+        val hash = ColorHash("a")
+        val empty = emptyList<RGB>()
+
+        listOf(empty, PreparedRGBPalette(empty)).forEach { swatches ->
+            val error = assertThrows(IllegalArgumentException::class.java) {
+                hash.toRGB(swatches)
+            }
+            assertEquals("palette must contain at least one entry", error.message)
         }
     }
 }
