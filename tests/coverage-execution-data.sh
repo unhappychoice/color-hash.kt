@@ -31,7 +31,7 @@ if coverage_gradle :lib:testDebugUnitTest --tests '*RGBTest*' :lib:verifyCoverag
     echo "Expected verifyCoverage to fail with partial line coverage." >&2
     exit 1
 fi
-if ! grep -F 'expected minimum is 0.98' "$coverage_workspace/gate.log"; then
+if ! grep -E 'Rule violated for bundle .+: lines covered ratio is .+, but expected minimum is ' "$coverage_workspace/gate.log"; then
     cat "$coverage_workspace/gate.log" >&2
     exit 1
 fi
