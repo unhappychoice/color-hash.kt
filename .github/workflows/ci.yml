@@ -35,7 +35,7 @@ jobs:
         run: ./gradlew spotlessCheck
 
       - name: Build
-        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
+        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
 
       - name: Run Android lint
         run: ./gradlew :lib:lintDebug

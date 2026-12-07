@@ -15,7 +15,7 @@ Run these commands in order and stop if any command fails.
 ```sh
 ./tests/jitpack-content-filter.sh
 ./gradlew spotlessCheck
-./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
+./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
 ./gradlew :lib:lintDebug
 ./gradlew test :lib:verifyCoverage
 sh tests/release-dependencies.sh
@@ -29,7 +29,7 @@ grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 sh tests/coverage-execution-data.sh
 ```
 
-These commands verify the README's JitPack repository filter, check source formatting, build the unit and instrumentation tests, run Android lint and the unit tests, and verify coverage, as in [CI](.github/workflows/ci.yml).
+These commands mirror [CI](.github/workflows/ci.yml). They verify the README's JitPack repository filter and source formatting, build the test artifacts and release AAR, run Android lint and unit tests, and verify coverage.
 
 Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
 
