@@ -30,11 +30,6 @@ data class RGB(val red: Int, val green: Int, val blue: Int) {
         return ColorPair(toColor(), foreground)
     }
 
-    private fun linearize(channel: Int): Double {
-        val srgb = channel / 255.0
-        return if (srgb <= 0.04045) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
-    }
-
     private fun StringBuilder.appendHexChannel(channel: Int) {
         append(HEX_DIGITS[channel ushr 4])
         append(HEX_DIGITS[channel and 0x0f])
@@ -42,3 +37,10 @@ data class RGB(val red: Int, val green: Int, val blue: Int) {
 }
 
 private const val HEX_DIGITS = "0123456789abcdef"
+
+internal fun linearize(channel: Int): Double = LINEAR_SRGB[channel]
+
+private val LINEAR_SRGB = DoubleArray(256) { channel ->
+    val srgb = channel / 255.0
+    if (srgb <= 0.04045) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
+}

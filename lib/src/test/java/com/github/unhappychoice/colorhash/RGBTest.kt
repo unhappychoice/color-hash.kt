@@ -3,8 +3,18 @@ package com.github.unhappychoice.colorhash
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import kotlin.math.pow
 
 class RGBTest {
+
+    @Test
+    fun linearize_shouldMatchSrgbTransferFunctionForEveryChannelValue() {
+        (0..255).forEach { channel ->
+            val srgb = channel / 255.0
+            val expected = if (srgb <= 0.04045) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
+            assertEquals("Channel $channel", expected, linearize(channel), 0.0)
+        }
+    }
 
     @Test
     fun constructor_shouldRejectOutOfRangeChannels() {
