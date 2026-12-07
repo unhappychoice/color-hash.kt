@@ -60,7 +60,7 @@ Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor(
 
 ## Fixed RGB palettes
 
-This example requires `toRGB(palette)`, available in [source revision `a199800`][newer-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
+The list example requires `toRGB(palette)`, available in [source revision `a199800`][newer-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
 
 Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method XORs the string hash with itself shifted right by seven bits (zero-filled), then takes the result modulo the palette size. Selection is independent of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
 
@@ -78,6 +78,10 @@ In the current source, call `swatch.toColorPair()` to keep the exact swatch as t
 
 The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
 
+### Reuse fixed RGB palettes
+
+This example requires `PreparedRGBPalette`, available in [source revision `3fe5bd8`][prepared-rgb-source].
+
 Use `PreparedRGBPalette` to copy the swatches once and reuse the immutable snapshot across IDs. Preparation takes O(n) time and space. Selecting a swatch takes O(1) once the string hash is available, even when the source is a linked list. Subsequent edits to the source have no effect on the snapshot. Passing an ordinary list directly to `toRGB(palette)` uses its current contents on every call.
 
 ```kotlin
@@ -94,3 +98,4 @@ val swatches = listOf("account-42", "account-43").map { id ->
 See [Architecture](architecture.md) for the implementation and where to start contributing.
 
 [newer-source]: https://github.com/unhappychoice/color-hash.kt/tree/a1998007b54857c888c655992ecd8b1ef19b6a2b
+[prepared-rgb-source]: https://github.com/unhappychoice/color-hash.kt/tree/3fe5bd80d36ab85694aeae56dd501154fd926cba
