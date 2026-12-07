@@ -1,6 +1,5 @@
 package com.github.unhappychoice.colorhash
 
-import android.graphics.Color
 import java.util.Collections
 
 fun String.toColor() = withHashHSL(
@@ -8,12 +7,9 @@ fun String.toColor() = withHashHSL(
     DEFAULT_PALETTE,
     DEFAULT_PALETTE,
     DEFAULT_MIN_HUE,
-    DEFAULT_MAX_HUE
-) { hue, saturation, lightness ->
-    withRGBChannels(hue, saturation, lightness) { red, green, blue ->
-        Color.rgb(red, green, blue)
-    }
-}
+    DEFAULT_MAX_HUE,
+    ::packHSL
+)
 
 class ColorHash(
         val string: String,
@@ -31,15 +27,7 @@ class ColorHash(
         val MAX_SAFE_LONG = 65745979961613L
     }
 
-    fun toHSL(): HSL {
-        require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
-        require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
-        require(saturationValidation.hasOnlyFiniteValues) { "saturation must contain only finite values" }
-        require(lightnessValidation.hasOnlyFiniteValues) { "lightness must contain only finite values" }
-        require(saturationValidation.hasOnlyUnitIntervalValues) { "saturation entries must be between 0.0 and 1.0" }
-        require(lightnessValidation.hasOnlyUnitIntervalValues) { "lightness entries must be between 0.0 and 1.0" }
-        return withHashHSL(rawHash, lightness, saturation, minHue, maxHue, ::HSL)
-    }
+    fun toHSL(): HSL = withValidatedHSL(::HSL)
 
     fun toRGB() = toHSL().toRGB()
 
@@ -51,10 +39,20 @@ class ColorHash(
     }
 
     fun toHexString() = toRGB().toHex()
-    fun toColor() = toRGB().toColor()
+    fun toColor(): Int = withValidatedHSL(::packHSL)
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
     fun toColorPair(): ColorPair = toRGB().toColorPair()
+
+    private inline fun <T> withValidatedHSL(convert: (Double, Double, Double) -> T): T {
+        require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
+        require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
+        require(saturationValidation.hasOnlyFiniteValues) { "saturation must contain only finite values" }
+        require(lightnessValidation.hasOnlyFiniteValues) { "lightness must contain only finite values" }
+        require(saturationValidation.hasOnlyUnitIntervalValues) { "saturation entries must be between 0.0 and 1.0" }
+        require(lightnessValidation.hasOnlyUnitIntervalValues) { "lightness entries must be between 0.0 and 1.0" }
+        return withHashHSL(rawHash, lightness, saturation, minHue, maxHue, convert)
+    }
 
     private fun snapshotPalette(palette: List<Double>): List<Double> =
         if (palette === DEFAULT_PALETTE || palette is PreparedPalette) palette

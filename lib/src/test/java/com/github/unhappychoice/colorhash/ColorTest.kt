@@ -22,6 +22,20 @@ class ColorTest {
         }
     }
 
+    @Test fun colorHashToColor_matchesRGBWithCustomPalettesAndHueRanges() {
+        val lightness = listOf(0.2, 0.4, 0.6)
+        val saturation = listOf(0.3, 0.7)
+        listOf(90 to 270, 300 to 60, -720 to 720).forEach { (minHue, maxHue) ->
+            listOf("", "a", "色🌈").forEach { input ->
+                val hash = ColorHash(input, lightness, saturation, minHue, maxHue)
+                val expected = hash.toRGB().toColor()
+                repeat(2) {
+                    assertEquals("Packed color for [$input] in $minHue..$maxHue", expected, hash.toColor())
+                }
+            }
+        }
+    }
+
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
         assertEquals(Color.rgb(120, 82, 58), color)
