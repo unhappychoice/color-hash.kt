@@ -59,12 +59,22 @@ dependencyResolutionManagement {
 }
 ```
 
-Add the dependency to your Android app module's `build.gradle` (for example, `app/build.gradle`). Replace `<version>` with a published release version.
+Add the dependency to your Android app module's `build.gradle` (for example, `app/build.gradle`) and sync Gradle.
 
 ```groovy
 dependencies {
-    implementation 'com.github.unhappychoice:color-hash.kt:<version>'
+    implementation 'com.github.unhappychoice:color-hash.kt:0.2.0'
 }
+```
+
+## Quick start
+
+Add this code to a Kotlin file in your app to turn a string into a hex color with the default options.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+
+val hex = ColorHash("hex color").toHexString() // #c5b587 in 0.2.0
 ```
 
 See [Getting started](docs/getting-started.md) for a complete Android view example or the [API reference](docs/api-reference.md) for constructor options and output formats.
