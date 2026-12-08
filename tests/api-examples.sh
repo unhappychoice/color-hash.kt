@@ -44,8 +44,19 @@ java -jar "$test_dir/release.jar"
 revision=$(sed -n 's|^\[newer-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
 extract_sources "$revision" newer
 extract_example '### Reuse custom palettes' "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
-extract_example '## Fixed RGB palettes' "$api_reference" > "$test_dir/FixedPaletteExample.kt"
 test -s "$test_dir/PreparedPaletteExample.kt"
-test -s "$test_dir/FixedPaletteExample.kt"
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/newer.jar" \
-    "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt" "$test_dir/FixedPaletteExample.kt"
+    "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt"
+
+fixed_revision=$(sed -n 's|^\[fixed-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
+extract_sources "$fixed_revision" fixed
+extract_example '## Fixed RGB palettes' "$api_reference" > "$test_dir/FixedPaletteExample.kt"
+cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
+
+fun main() {
+    check(hex == "#ea4335") { "Expected #ea4335, got $hex" }
+}
+KOTLIN
+"${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/fixed.jar" \
+    "$test_dir/fixed/$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
+java -jar "$test_dir/fixed.jar"

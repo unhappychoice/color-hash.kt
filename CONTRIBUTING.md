@@ -37,7 +37,7 @@ The release dependency check uses Python 3 to verify that the release POM and Gr
 
 Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
-For changes to the API examples, run `sh tests/api-examples.sh` with `ANDROID_HOME` set and `kotlinc` on your path. The script compiles the Markdown snippets against their documented revisions and checks the published version's hex output.
+For changes to the API examples, run `sh tests/api-examples.sh` with `ANDROID_HOME` set and `kotlinc` on your path. The script compiles the Markdown snippets against their documented revisions and checks the hex output of the published-version and fixed RGB palette examples.
 
 ## Open a pull request
 
