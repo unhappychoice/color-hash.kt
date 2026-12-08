@@ -20,20 +20,7 @@ data class RGB(val red: Int, val green: Int, val blue: Int) {
     fun toColor(): Int = Color.rgb(red, green, blue)
 
     /** Returns this background and the higher-contrast text color, preferring black on ties. */
-    fun toColorPair(): ColorPair {
-        val luminance = 0.2126 * linearize(red) +
-                0.7152 * linearize(green) +
-                0.0722 * linearize(blue)
-        val blackContrast = (luminance + 0.05) / 0.05
-        val whiteContrast = 1.05 / (luminance + 0.05)
-        val foreground = if (blackContrast >= whiteContrast) Color.BLACK else Color.WHITE
-        return ColorPair(toColor(), foreground)
-    }
-
-    private fun linearize(channel: Int): Double {
-        val srgb = channel / 255.0
-        return if (srgb <= 0.04045) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
-    }
+    fun toColorPair(): ColorPair = colorPairFromChannels(red, green, blue)
 
     private fun StringBuilder.appendHexChannel(channel: Int) {
         append(HEX_DIGITS[channel ushr 4])
@@ -41,4 +28,21 @@ data class RGB(val red: Int, val green: Int, val blue: Int) {
     }
 }
 
+internal fun colorPairFromChannels(red: Int, green: Int, blue: Int): ColorPair {
+    val luminance = 0.2126 * linearize(red) +
+            0.7152 * linearize(green) +
+            0.0722 * linearize(blue)
+    val blackContrast = (luminance + 0.05) / 0.05
+    val whiteContrast = 1.05 / (luminance + 0.05)
+    val foreground = if (blackContrast >= whiteContrast) Color.BLACK else Color.WHITE
+    return ColorPair(Color.rgb(red, green, blue), foreground)
+}
+
 private const val HEX_DIGITS = "0123456789abcdef"
+
+internal fun linearize(channel: Int): Double = LINEAR_SRGB[channel]
+
+private val LINEAR_SRGB = DoubleArray(256) { channel ->
+    val srgb = channel / 255.0
+    if (srgb <= 0.04045) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
+}

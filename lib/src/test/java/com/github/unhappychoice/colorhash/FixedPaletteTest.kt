@@ -1,6 +1,8 @@
 package com.github.unhappychoice.colorhash
 
 import java.util.LinkedList
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -44,6 +46,19 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun toRGB_selectsExactSwatchesWhenLongInputsRequireHashReduction() {
+        val swatches = List(7) { RGB(it, 0, 0) }
+        val prepared = PreparedRGBPalette(swatches)
+        val expected = listOf("aaaaaaa" to swatches[5], "aaaaaaaa" to swatches[4])
+
+        expected.forEach { (id, swatch) ->
+            val hash = ColorHash(id)
+            assertSame(swatch, hash.toRGB(swatches))
+            assertSame(swatch, hash.toRGB(prepared))
+        }
+    }
+
+    @Test
     fun toRGB_reachesMultipleSwatchesForMultiplesOf131RegardlessOfLookupOrder() {
         val ids = listOf("", "a", "b", "色🌈")
 
@@ -70,17 +85,31 @@ class FixedPaletteTest {
     }
 
     @Test
-    fun toRGB_selectsTheOnlySwatchForDifferentIds() {
+    fun toRGB_selectsTheOnlySwatchWithoutInitializingTheRawHash() {
         val singleSwatch = listOf(palette[1])
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
 
-        assertSame(palette[1], ColorHash("a").toRGB(singleSwatch))
-        assertSame(palette[1], ColorHash("b").toRGB(singleSwatch))
+        listOf(singleSwatch, PreparedRGBPalette(singleSwatch)).forEach { swatches ->
+            listOf("", "a", "a".repeat(100_000)).forEach { id ->
+                val hash = ColorHash(id)
+
+                assertSame(palette[1], hash.toRGB(swatches))
+                assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+            }
+        }
     }
 
     @Test
-    fun toRGB_rejectsAnEmptyFixedPalette() {
-        assertThrows(IllegalArgumentException::class.java) {
-            ColorHash("a").toRGB(emptyList())
+    fun toRGB_reportsAnEmptyFixedPalette() {
+        val hash = ColorHash("a")
+        val empty = emptyList<RGB>()
+
+        listOf(empty, PreparedRGBPalette(empty)).forEach { swatches ->
+            val error = assertThrows(IllegalArgumentException::class.java) {
+                hash.toRGB(swatches)
+            }
+            assertEquals("palette must contain at least one entry", error.message)
         }
     }
 }

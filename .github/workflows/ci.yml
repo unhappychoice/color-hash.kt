@@ -16,6 +16,8 @@ jobs:
       JACOCO_XML_REPORT: lib/build/reports/jacoco/jacoco/jacoco.xml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -28,14 +30,36 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Verify documented CI commands
+        run: ruby tests/ci-single-job.rb
+
       - name: Verify README JitPack repository filter
         run: ./tests/jitpack-content-filter.sh
+
+      - name: Set up Android SDK Platform 35
+        run: |
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
+          fi
+
+      - name: Set up Kotlin compiler
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output kotlin-compiler-2.4.21.zip \
+            https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip
+          echo '7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd  kotlin-compiler-2.4.21.zip' | sha256sum --check
+          unzip -q kotlin-compiler-2.4.21.zip
+          echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
+
+      - name: Verify versioned documentation examples
+        run: sh tests/api-examples.sh
 
       - name: Check source formatting
         run: ./gradlew spotlessCheck
 
       - name: Build
-        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest
+        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
 
       - name: Run Android lint
         run: ./gradlew :lib:lintDebug

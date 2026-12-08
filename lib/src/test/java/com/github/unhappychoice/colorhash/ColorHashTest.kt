@@ -9,6 +9,19 @@ import org.junit.Test
 class ColorHashTest {
 
     @Test
+    fun bkdrHash_distinguishesLeadingNullCharacters() {
+        val inputs = listOf("", "\u0000", "alice", "\u0000alice", "\u0000\u0000alice")
+        assertEquals(inputs.size, inputs.map(::bkdrHash).toSet().size)
+    }
+
+    @Test
+    fun bkdrHash_preservesHashesWithoutLeadingNullCharacters() {
+        assertEquals(120L, bkdrHash(""))
+        assertEquals(3_774_254_249_460L, bkdrHash("alice"))
+        assertEquals(1_664_737L, bkdrHash("a\u0000"))
+    }
+
+    @Test
     fun colorHash_hasDefaultProperties() {
         val colorHash = ColorHash("hash")
         assertEquals("hash", colorHash.string)
@@ -98,7 +111,7 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_preservesValidationOrderForOrdinaryAndPreparedPalettes() {
+    fun conversions_preserveValidationOrderForOrdinaryAndPreparedPalettes() {
         val empty = emptyList<Double>()
         val nonFinite = listOf(1.5, Double.NaN)
         val outOfRange = listOf(0.5, 1.5)
@@ -121,6 +134,9 @@ class ColorHashTest {
             ).forEach { hash ->
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toRGB() }.message)
+                assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toColor() }.message)
+                val pairError = assertThrows(IllegalArgumentException::class.java) { hash.toColorPair() }
+                assertEquals(message, pairError.message)
             }
         }
     }

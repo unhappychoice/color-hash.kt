@@ -22,6 +22,20 @@ class ColorTest {
         }
     }
 
+    @Test fun colorHashToColor_matchesRGBWithCustomPalettesAndHueRanges() {
+        val lightness = listOf(0.2, 0.4, 0.6)
+        val saturation = listOf(0.3, 0.7)
+        listOf(90 to 270, 300 to 60, -720 to 720).forEach { (minHue, maxHue) ->
+            listOf("", "a", "色🌈").forEach { input ->
+                val hash = ColorHash(input, lightness, saturation, minHue, maxHue)
+                val expected = hash.toRGB().toColor()
+                repeat(2) {
+                    assertEquals("Packed color for [$input] in $minHue..$maxHue", expected, hash.toColor())
+                }
+            }
+        }
+    }
+
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
         assertEquals(Color.rgb(120, 82, 58), color)
@@ -47,6 +61,23 @@ class ColorTest {
     @Test fun ColorHash_toColor_should_return_android_color() {
         val color = ColorHash("color hash").toColor()
         assertEquals(Color.rgb(120, 82, 58), color)
+    }
+
+    @Test fun toColorPair_matchesRgbConversionAcrossPalettesAndHueRanges() {
+        val lightness = PreparedPalette(listOf(0.0, 0.6, 1.0))
+        val saturation = PreparedPalette(listOf(0.0, 0.7, 1.0))
+        listOf("", "a", "色🌈").forEach { input ->
+            listOf(
+                ColorHash(input),
+                ColorHash(input, lightness, saturation, minHue = 300, maxHue = 60),
+                ColorHash(input, lightness, saturation, minHue = -720, maxHue = 720)
+            ).forEach { hash ->
+                val expected = hash.toRGB().toColorPair()
+                repeat(2) {
+                    assertEquals("Color pair for [$input] in ${hash.minHue}..${hash.maxHue}", expected, hash.toColorPair())
+                }
+            }
+        }
     }
 
     @Test fun toColorPair_usesBlackTextOnLightBackground() {
@@ -98,6 +129,15 @@ class ColorTest {
     @Test fun RGB_toColor_shouldPackChannelBoundaries() {
         assertEquals(0xff000000.toInt(), RGB(0, 0, 0).toColor())
         assertEquals(0xffffffff.toInt(), RGB(255, 255, 255).toColor())
+    }
+
+    @Test fun rgbToColorPair_preservesPackedBackgroundNearContrastCrossover() {
+        listOf(
+            RGB(117, 118, 117) to ColorPair(0xff757675.toInt(), Color.BLACK),
+            RGB(118, 117, 118) to ColorPair(0xff767576.toInt(), Color.WHITE)
+        ).forEach { (rgb, expected) ->
+            assertEquals(rgb.toString(), expected, rgb.toColorPair())
+        }
     }
 
     @Test fun HSL_toColor_should_return_android_color() {
