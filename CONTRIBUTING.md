@@ -4,7 +4,8 @@
 
 1. Fork and clone the repository, then create a branch from `master`.
 2. Install JDK 21 to match CI and make it the Java version used by Gradle.
-3. Install Android SDK Platform 35. Set `ANDROID_HOME` to your Android SDK directory or set `sdk.dir` in a local `local.properties` file.
+3. Install Android SDK Platform 35 and set `ANDROID_HOME` to your Android SDK directory.
+4. Install Kotlin compiler 2.4.21 and put `kotlinc` on your path. The versioned documentation check needs the release tags and history for the revisions cited in the docs. If you cloned with `--depth`, run `git fetch --unshallow --tags`.
 
 Run commands from the repository root. The Gradle wrapper uses the version pinned in the repository.
 
@@ -14,6 +15,7 @@ Run these commands in order and stop if any command fails.
 
 ```sh
 ./tests/jitpack-content-filter.sh
+sh tests/api-examples.sh
 ./gradlew spotlessCheck
 ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
 ./gradlew :lib:lintDebug
@@ -37,7 +39,7 @@ The release dependency check uses Python 3 to verify that the release POM and Gr
 
 Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
-For changes to the API examples, run `sh tests/api-examples.sh` with `ANDROID_HOME` set and `kotlinc` on your path. The script compiles the Markdown snippets against their documented revisions and checks the published version's hex output.
+CI runs the versioned documentation example check on pull requests. The script compiles the Getting started and API reference snippets against their documented revisions and checks the published version's hex output.
 
 ## Open a pull request
 
