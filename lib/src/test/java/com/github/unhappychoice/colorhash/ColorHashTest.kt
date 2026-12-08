@@ -122,6 +122,8 @@ class ColorHashTest {
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toRGB() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toColor() }.message)
+                val pairError = assertThrows(IllegalArgumentException::class.java) { hash.toColorPair() }
+                assertEquals(message, pairError.message)
             }
         }
     }
