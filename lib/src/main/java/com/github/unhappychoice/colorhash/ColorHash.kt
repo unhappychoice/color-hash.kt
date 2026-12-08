@@ -33,6 +33,7 @@ class ColorHash(
 
     fun toRGB(palette: List<RGB>): RGB {
         require(palette.isNotEmpty()) { "palette must contain at least one entry" }
+        if (palette.size == 1) return palette[0]
         val hash = rawHash
         val mixedHash = hash xor (hash ushr 7)
         return palette[(mixedHash % palette.size).toInt()]
