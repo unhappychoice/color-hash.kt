@@ -30,6 +30,9 @@ jobs:
         with:
           cache-provider: basic
 
+      - name: Verify documented CI commands
+        run: ruby tests/ci-single-job.rb
+
       - name: Verify README JitPack repository filter
         run: ./tests/jitpack-content-filter.sh
 

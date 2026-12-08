@@ -14,6 +14,7 @@ Run commands from the repository root. The Gradle wrapper uses the version pinne
 Run these commands in order and stop if any command fails.
 
 ```sh
+ruby tests/ci-single-job.rb
 ./tests/jitpack-content-filter.sh
 sh tests/api-examples.sh
 ./gradlew spotlessCheck
@@ -31,7 +32,7 @@ grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 sh tests/coverage-execution-data.sh
 ```
 
-These commands mirror [CI](.github/workflows/ci.yml). They verify the README's JitPack repository filter and source formatting, build the test artifacts and release AAR, run Android lint and unit tests, and verify coverage.
+These commands mirror the checks in [CI](.github/workflows/ci.yml). The first command uses Ruby to verify that the local commands match CI. The remaining commands verify the README's JitPack repository filter and source formatting, build the test artifacts and release AAR, run Android lint and unit tests, and verify coverage.
 
 Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
 
@@ -39,7 +40,7 @@ The release dependency check uses Python 3 to verify that the release POM and Gr
 
 Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
-CI runs the versioned documentation example check on pull requests. The script compiles the Getting started and API reference snippets against their documented revisions and checks the published version's hex output.
+The versioned documentation example check runs on pull requests and pushes to `master`. The script compiles the Getting started and API reference snippets against their documented revisions and checks the published version's hex output.
 
 ## Open a pull request
 
