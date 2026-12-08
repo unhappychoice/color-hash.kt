@@ -46,6 +46,19 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun toRGB_selectsExactSwatchesWhenLongInputsRequireHashReduction() {
+        val swatches = List(7) { RGB(it, 0, 0) }
+        val prepared = PreparedRGBPalette(swatches)
+        val expected = listOf("aaaaaaa" to swatches[5], "aaaaaaaa" to swatches[4])
+
+        expected.forEach { (id, swatch) ->
+            val hash = ColorHash(id)
+            assertSame(swatch, hash.toRGB(swatches))
+            assertSame(swatch, hash.toRGB(prepared))
+        }
+    }
+
+    @Test
     fun toRGB_reachesMultipleSwatchesForMultiplesOf131RegardlessOfLookupOrder() {
         val ids = listOf("", "a", "b", "色🌈")
 
