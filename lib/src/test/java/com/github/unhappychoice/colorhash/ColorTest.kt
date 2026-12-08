@@ -63,6 +63,23 @@ class ColorTest {
         assertEquals(Color.rgb(120, 82, 58), color)
     }
 
+    @Test fun toColorPair_matchesRgbConversionAcrossPalettesAndHueRanges() {
+        val lightness = PreparedPalette(listOf(0.0, 0.6, 1.0))
+        val saturation = PreparedPalette(listOf(0.0, 0.7, 1.0))
+        listOf("", "a", "色🌈").forEach { input ->
+            listOf(
+                ColorHash(input),
+                ColorHash(input, lightness, saturation, minHue = 300, maxHue = 60),
+                ColorHash(input, lightness, saturation, minHue = -720, maxHue = 720)
+            ).forEach { hash ->
+                val expected = hash.toRGB().toColorPair()
+                repeat(2) {
+                    assertEquals("Color pair for [$input] in ${hash.minHue}..${hash.maxHue}", expected, hash.toColorPair())
+                }
+            }
+        }
+    }
+
     @Test fun toColorPair_usesBlackTextOnLightBackground() {
         val hash = ColorHash("color hash", lightness = listOf(0.8), saturation = listOf(0.0))
         assertEquals(ColorPair(Color.rgb(204, 204, 204), Color.BLACK), hash.toColorPair())

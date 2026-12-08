@@ -43,7 +43,9 @@ class ColorHash(
     fun toColor(): Int = withValidatedHSL(::packHSL)
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
-    fun toColorPair(): ColorPair = toRGB().toColorPair()
+    fun toColorPair(): ColorPair = withValidatedHSL { hue, saturation, lightness ->
+        withRGBChannels(hue, saturation, lightness, ::colorPairFromChannels)
+    }
 
     private inline fun <T> withValidatedHSL(convert: (Double, Double, Double) -> T): T {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
