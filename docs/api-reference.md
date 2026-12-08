@@ -2,7 +2,7 @@
 
 Import `com.github.unhappychoice.colorhash.ColorHash` to derive a color from a string. With the same input and options, a given library version produces the same color.
 
-Examples target version `0.2.0`, as installed in the [Getting started guide](getting-started.md). The sections on [prepared palettes](#reuse-custom-palettes) and [fixed RGB palettes](#fixed-rgb-palettes) specify the newer source revision they require.
+Examples target version `0.2.0`, as installed in the [Getting started guide](getting-started.md), unless they specify a newer source revision.
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -25,9 +25,15 @@ Use non-empty lightness and saturation lists with values between `0.0` and `1.0`
 
 ### Hue ranges that cross zero
 
-The hash is interpolated linearly from `minHue` toward `maxHue`. With `minHue = 300, maxHue = 60`, the hue decreases from 300° toward 60° through 180°.
+The hash is interpolated linearly from `minHue` toward `maxHue`. In `0.2.0`, the hue bucket ranges from 0 to 358 and is divided by 1000, so the hue moves at most 35.8% of the distance toward `maxHue`. With `minHue = 300, maxHue = 420`, that limits the hue to about 343°.
 
-To follow the increasing arc from 300° through 0° toward 60°, use `minHue = 300, maxHue = 420` (60° + 360°). `toHSL()` returns the interpolated hue as-is, so it can be 360° or higher. RGB conversion wraps the hue modulo 360°, so 360° becomes 0° and 390° becomes 30°.
+In [source revision `a199800`][newer-source], the divisor is 359. Use `minHue = 300, maxHue = 60` to follow the decreasing arc through 180°, or `minHue = 300, maxHue = 420` (60° + 360°) to follow the increasing arc through 0°. `toHSL()` returns the interpolated hue as-is. RGB conversion wraps it modulo 360°.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+
+val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° in a199800
+```
 
 ### Reuse custom palettes
 
@@ -54,7 +60,7 @@ val colors = listOf("id-1", "id-2").map { id ->
 | `toRGB()` | `RGB` | Red, green, and blue as integer channels. |
 | `toHexString()` | `String` | Lowercase `#rrggbb` string. |
 | `toColor()` | `Int` | Opaque Android color packed as an integer. |
-| `toColorPair()` | `ColorPair` | Packed background and higher-contrast black or white text, with black on ties. |
+| `toColorPair()` | `ColorPair` | Packed background and higher-contrast black or white text, with black on ties. Requires [source revision `a199800`][newer-source]. |
 
 Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor()`, which applies the default constructor options.
 

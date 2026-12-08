@@ -33,6 +33,7 @@ class ColorHash(
 
     fun toRGB(palette: List<RGB>): RGB {
         require(palette.isNotEmpty()) { "palette must contain at least one entry" }
+        if (palette.size == 1) return palette[0]
         val hash = rawHash
         val mixedHash = hash xor (hash ushr 7)
         return palette[(mixedHash % palette.size).toInt()]
@@ -42,7 +43,9 @@ class ColorHash(
     fun toColor(): Int = withValidatedHSL(::packHSL)
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
-    fun toColorPair(): ColorPair = toRGB().toColorPair()
+    fun toColorPair(): ColorPair = withValidatedHSL { hue, saturation, lightness ->
+        withRGBChannels(hue, saturation, lightness, ::colorPairFromChannels)
+    }
 
     private inline fun <T> withValidatedHSL(convert: (Double, Double, Double) -> T): T {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
@@ -93,8 +96,9 @@ private inline fun <T> withHashHSL(
     return convert(hue, sat, light)
 }
 
-private fun bkdrHash(string: String): Long {
-    val hash = string.fold(0L, ::hashStep)
+internal fun bkdrHash(string: String): Long {
+    val initialHash = if (string.startsWith('\u0000')) 1L else 0L
+    val hash = string.fold(initialHash, ::hashStep)
     return hashStep(hash, 'x')
 }
 

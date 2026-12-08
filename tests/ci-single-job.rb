@@ -30,7 +30,9 @@ abort 'Expected each CI setup, JitPack filter, formatting, release and test asse
 
 guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
 documented_checks = guide[/^## Run the checks\n[^#]*?^```sh\n(.*?)^```/m, 1]
-ci_checks = steps.filter_map { |step| step['run'] }.join("\n")
+setup_steps = ['Set up Android SDK Platform 35', 'Set up Kotlin compiler']
+ci_checks = steps.reject { |step| setup_steps.include?(step['name']) }
+                 .filter_map { |step| step['run'] }.join("\n")
 ci_checks = ci_checks.gsub('"$JACOCO_XML_REPORT"', job.fetch('env').fetch('JACOCO_XML_REPORT'))
 
 abort 'Expected the documented local checks to match CI' unless

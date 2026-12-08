@@ -33,13 +33,18 @@ val color = ColorHash(
 val color2 = "some hash string".toColor()
 ```
 
-For an initials avatar, call `toColorPair()` to get the background and the text color as opaque Android color ints. It picks the higher-contrast color from black and white, choosing black on ties.
+For an initials avatar, call `toColorPair()` to get the background and the text color as opaque Android color ints. It picks the higher-contrast color from black and white, choosing black on ties. This example requires [source revision `a199800`][avatar-source]. Version `0.2.0` lacks `toColorPair()`.
 
 ```kotlin
-val colors = ColorHash("ada@example.com").toColorPair()
-avatar.text = "AL"
-avatar.setBackgroundColor(colors.background)
-avatar.setTextColor(colors.foreground)
+import android.widget.TextView
+import com.github.unhappychoice.colorhash.ColorHash
+
+fun applyAvatarColors(avatar: TextView) {
+    val colors = ColorHash("ada@example.com").toColorPair()
+    avatar.text = "AL"
+    avatar.setBackgroundColor(colors.background)
+    avatar.setTextColor(colors.foreground)
+}
 ```
 
 ## Installation
@@ -59,12 +64,22 @@ dependencyResolutionManagement {
 }
 ```
 
-Add the dependency to your Android app module's `build.gradle` (for example, `app/build.gradle`). Replace `<version>` with a published release version.
+Add the dependency to your Android app module's `build.gradle` (for example, `app/build.gradle`) and sync Gradle.
 
 ```groovy
 dependencies {
-    implementation 'com.github.unhappychoice:color-hash.kt:<version>'
+    implementation 'com.github.unhappychoice:color-hash.kt:0.2.0'
 }
+```
+
+## Quick start
+
+Add this code to a Kotlin file in your app to turn a string into a hex color with the default options.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+
+val hex = ColorHash("hex color").toHexString() // #c5b587 in 0.2.0
 ```
 
 See [Getting started](docs/getting-started.md) for a complete Android view example or the [API reference](docs/api-reference.md) for constructor options and output formats.
@@ -77,3 +92,5 @@ See [LICENSE](./LICENSE).
 ## Author
 
 [@unhappychoice](https://unhappychoice.com)
+
+[avatar-source]: https://github.com/unhappychoice/color-hash.kt/tree/a1998007b54857c888c655992ecd8b1ef19b6a2b

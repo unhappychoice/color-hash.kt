@@ -4,7 +4,8 @@
 
 1. Fork and clone the repository, then create a branch from `master`.
 2. Install JDK 21 to match CI and make it the Java version used by Gradle.
-3. Install Android SDK Platform 35. Set `ANDROID_HOME` to your Android SDK directory or set `sdk.dir` in a local `local.properties` file.
+3. Install Android SDK Platform 35 and set `ANDROID_HOME` to your Android SDK directory.
+4. Install Kotlin compiler 2.4.21 and put `kotlinc` on your path. The versioned documentation check needs the release tags and history for the revisions cited in the docs. If you cloned with `--depth`, run `git fetch --unshallow --tags`.
 
 Run commands from the repository root. The Gradle wrapper uses the version pinned in the repository.
 
@@ -13,7 +14,9 @@ Run commands from the repository root. The Gradle wrapper uses the version pinne
 Run these commands in order and stop if any command fails.
 
 ```sh
+ruby tests/ci-single-job.rb
 ./tests/jitpack-content-filter.sh
+sh tests/api-examples.sh
 ./gradlew spotlessCheck
 ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
 ./gradlew :lib:lintDebug
@@ -29,7 +32,7 @@ grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 sh tests/coverage-execution-data.sh
 ```
 
-These commands mirror [CI](.github/workflows/ci.yml). They verify the README's JitPack repository filter and source formatting, build the test artifacts and release AAR, run Android lint and unit tests, and verify coverage.
+These commands mirror the checks in [CI](.github/workflows/ci.yml). The first command uses Ruby to verify that the local commands match CI. The remaining commands verify the README's JitPack repository filter and source formatting, build the test artifacts and release AAR, run Android lint and unit tests, and verify coverage.
 
 Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
 
@@ -37,7 +40,7 @@ The release dependency check uses Python 3 to verify that the release POM and Gr
 
 Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
-For changes to the API examples, run `sh tests/api-examples.sh` with `ANDROID_HOME` set and `kotlinc` on your path. The script compiles the Markdown snippets against their documented revisions and checks the hex output of the published-version and fixed RGB palette examples.
+The versioned documentation example check runs on pull requests and pushes to `master`. Run it locally with `sh tests/api-examples.sh` after setting up the SDK and compiler. The script compiles the README, Getting started, and API reference snippets against their documented revisions, checks the published-version and fixed RGB palette hex outputs, and verifies hue wrapping.
 
 ## Open a pull request
 
