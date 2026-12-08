@@ -9,6 +9,19 @@ import org.junit.Test
 class ColorHashTest {
 
     @Test
+    fun bkdrHash_distinguishesLeadingNullCharacters() {
+        val inputs = listOf("", "\u0000", "alice", "\u0000alice", "\u0000\u0000alice")
+        assertEquals(inputs.size, inputs.map(::bkdrHash).toSet().size)
+    }
+
+    @Test
+    fun bkdrHash_preservesHashesWithoutLeadingNullCharacters() {
+        assertEquals(120L, bkdrHash(""))
+        assertEquals(3_774_254_249_460L, bkdrHash("alice"))
+        assertEquals(1_664_737L, bkdrHash("a\u0000"))
+    }
+
+    @Test
     fun colorHash_hasDefaultProperties() {
         val colorHash = ColorHash("hash")
         assertEquals("hash", colorHash.string)

@@ -93,8 +93,9 @@ private inline fun <T> withHashHSL(
     return convert(hue, sat, light)
 }
 
-private fun bkdrHash(string: String): Long {
-    val hash = string.fold(0L, ::hashStep)
+internal fun bkdrHash(string: String): Long {
+    val initialHash = if (string.startsWith('\u0000')) 1L else 0L
+    val hash = string.fold(initialHash, ::hashStep)
     return hashStep(hash, 'x')
 }
 
