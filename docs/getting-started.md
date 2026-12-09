@@ -12,7 +12,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven {
-            url "https://jitpack.io"
+            url = uri("https://jitpack.io")
             content {
                 includeModule("com.github.unhappychoice", "color-hash.kt")
             }
