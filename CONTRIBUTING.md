@@ -11,28 +11,13 @@ Run commands from the repository root. The Gradle wrapper uses the version pinne
 
 ## Run the checks
 
-Run these commands in order and stop if any command fails.
+Run the same checks as [CI](.github/workflows/ci.yml) from the repository root.
 
 ```sh
-ruby tests/ci-single-job.rb
-./tests/jitpack-content-filter.sh
-sh tests/api-examples.sh
-./gradlew spotlessCheck
-./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
-./gradlew :lib:lintDebug
-./gradlew test :lib:verifyCoverage
-sh tests/release-dependencies.sh
-./gradlew :lib:jacoco
-test -s lib/build/reports/jacoco/jacoco/jacoco.xml
-for class in ColorHash HSL RGB; do
-  grep -Fq "<class name=\"com/github/unhappychoice/colorhash/$class\"" lib/build/reports/jacoco/jacoco/jacoco.xml || exit 1
-done
-report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
-grep -Eq 'class="(fc|pc|nc)( |")' "$report"
-sh tests/coverage-execution-data.sh
+./scripts/check.sh
 ```
 
-These commands mirror the checks in [CI](.github/workflows/ci.yml). The first command uses Ruby to verify that the local commands match CI. The remaining commands verify the README's JitPack repository filter and source formatting, build the test artifacts and release AAR, run Android lint and unit tests, and verify coverage.
+The script stops at the first failure. It uses Ruby to verify the CI workflow, checks the README's JitPack repository filter and versioned documentation examples, checks formatting, builds the test artifacts and release AAR, runs Android lint and unit tests, and verifies release dependencies and coverage.
 
 Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
 
