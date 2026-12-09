@@ -11,8 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    env:
-      JACOCO_XML_REPORT: lib/build/reports/jacoco/jacoco/jacoco.xml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,12 +26,6 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
-
-      - name: Verify CI workflow and documented commands
-        run: ruby tests/ci-workflow.rb
-
-      - name: Verify README JitPack repository filter
-        run: ./tests/jitpack-content-filter.sh
 
       - name: Set up Android SDK Platform 35
         run: |
@@ -51,46 +43,15 @@ jobs:
           unzip -q kotlin-compiler-2.4.21.zip
           echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
 
-      - name: Verify versioned documentation examples
-        run: sh tests/api-examples.sh
-
-      - name: Check source formatting
-        run: ./gradlew spotlessCheck
-
-      - name: Build
-        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
-
-      - name: Run Android lint
-        run: ./gradlew :lib:lintDebug
-
-      - name: Run tests and verify coverage
-        run: ./gradlew test :lib:verifyCoverage
-
-      - name: Verify release dependencies
-        run: sh tests/release-dependencies.sh
-
-      - name: Create coverage report
-        run: |
-          ./gradlew :lib:jacoco
-          test -s "$JACOCO_XML_REPORT"
-
-      - name: Verify production classes and source annotations
-        run: |
-          for class in ColorHash HSL RGB; do
-            grep -Fq "<class name=\"com/github/unhappychoice/colorhash/$class\"" "$JACOCO_XML_REPORT" || exit 1
-          done
-          report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
-          grep -Eq 'class="(fc|pc|nc)( |")' "$report"
-
-      - name: Verify coverage with a relocated build directory
-        run: sh tests/coverage-execution-data.sh
+      - name: Run project checks
+        run: ./scripts/check.sh
 
       - name: Store JaCoCo XML report
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jacoco-xml
-          path: ${{ env.JACOCO_XML_REPORT }}
+          path: lib/build/reports/jacoco/jacoco/jacoco.xml
           if-no-files-found: error
           overwrite: true
 

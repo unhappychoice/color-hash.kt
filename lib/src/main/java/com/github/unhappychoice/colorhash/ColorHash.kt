@@ -54,6 +54,9 @@ class ColorHash(
         require(lightnessValidation.hasOnlyFiniteValues) { "lightness must contain only finite values" }
         require(saturationValidation.hasOnlyUnitIntervalValues) { "saturation entries must be between 0.0 and 1.0" }
         require(lightnessValidation.hasOnlyUnitIntervalValues) { "lightness entries must be between 0.0 and 1.0" }
+        if (minHue == maxHue && saturation.size == 1 && lightness.size == 1) {
+            return convert(minHue.toDouble(), saturation[0], lightness[0])
+        }
         return withHashHSL(rawHash, lightness, saturation, minHue, maxHue, convert)
     }
 
