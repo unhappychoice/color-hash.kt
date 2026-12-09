@@ -248,6 +248,15 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHSL_interpolatesAcrossTheFullIntHueRange() {
+        val ascending = ColorHash("nw", minHue = Int.MIN_VALUE, maxHue = Int.MAX_VALUE)
+        val descending = ColorHash("nw", minHue = Int.MAX_VALUE, maxHue = Int.MIN_VALUE)
+
+        assertEquals(-2_135_519_950.799, ascending.toHSL().hue, 0.001)
+        assertEquals(2_135_519_949.799, descending.toHSL().hue, 0.001)
+    }
+
+    @Test
     fun toRGB_wrapsHueAfterInterpolationAcrossZero() {
         val hash = ColorHash("bk", minHue = 300, maxHue = 420)
         val hsl = hash.toHSL()
