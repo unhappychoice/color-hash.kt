@@ -2,23 +2,29 @@ package com.github.unhappychoice.colorhash
 
 import android.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ColorTest {
-    @Test fun colorHashToColor_usesFixedHueAndSingleValuePalettes() {
-        listOf("", "color hash").forEach { input ->
-            val color = ColorHash(
+    @Test fun packedConversions_skipHashingWhenAllHSLComponentsAreFixed() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        listOf("", "a".repeat(100_000)).forEach { input ->
+            val colorHash = ColorHash(
                 input,
                 lightness = listOf(0.5),
                 saturation = listOf(1.0),
                 minHue = 120,
                 maxHue = 120
-            ).toColor()
+            )
+            val background = Color.rgb(0, 255, 0)
 
-            assertEquals("Packed color for [$input]", Color.rgb(0, 255, 0), color)
+            assertEquals(background, colorHash.toColor())
+            assertEquals(ColorPair(background, Color.BLACK), colorHash.toColorPair())
+            assertFalse((rawHashDelegate.get(colorHash) as Lazy<*>).isInitialized())
         }
     }
 
