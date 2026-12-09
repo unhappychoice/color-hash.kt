@@ -14,7 +14,7 @@ Run commands from the repository root. The Gradle wrapper uses the version pinne
 Run these commands in order and stop if any command fails.
 
 ```sh
-ruby tests/ci-single-job.rb
+ruby tests/ci-workflow.rb
 ./tests/jitpack-content-filter.sh
 sh tests/api-examples.sh
 ./gradlew spotlessCheck
@@ -32,7 +32,9 @@ grep -Eq 'class="(fc|pc|nc)( |")' "$report"
 sh tests/coverage-execution-data.sh
 ```
 
-These commands mirror the checks in [CI](.github/workflows/ci.yml). The first command uses Ruby to verify that the local commands match CI. The remaining commands verify the README's JitPack repository filter and source formatting, build the test artifacts and release AAR, run Android lint and unit tests, and verify coverage.
+These commands mirror the checks in [CI](.github/workflows/ci.yml). The first command uses Ruby to verify that the local commands match the CI test job and that Codecov's OIDC permission is confined to the upload job. The remaining commands verify the README's JitPack repository filter and source formatting, build the test artifacts and release AAR, run Android lint and unit tests, and verify coverage.
+
+Pull requests and pushes to `master` run the same build, lint, test, and coverage checks. On a successful push to `master`, CI passes the JaCoCo XML report to a separate job that downloads the artifact and uploads it to Codecov using OIDC.
 
 Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
 

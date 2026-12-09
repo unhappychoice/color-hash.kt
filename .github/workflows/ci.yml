@@ -11,7 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     env:
       JACOCO_XML_REPORT: lib/build/reports/jacoco/jacoco/jacoco.xml
     steps:
@@ -30,8 +29,8 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Verify documented CI commands
-        run: ruby tests/ci-single-job.rb
+      - name: Verify CI workflow and documented commands
+        run: ruby tests/ci-workflow.rb
 
       - name: Verify README JitPack repository filter
         run: ./tests/jitpack-content-filter.sh
@@ -86,11 +85,33 @@ jobs:
       - name: Verify coverage with a relocated build directory
         run: sh tests/coverage-execution-data.sh
 
+      - name: Store JaCoCo XML report
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jacoco-xml
+          path: ${{ env.JACOCO_XML_REPORT }}
+          if-no-files-found: error
+          overwrite: true
+
+  codecov:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Download JaCoCo XML report
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: jacoco-xml
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
           slug: ${{ github.repository }}
-          files: ${{ env.JACOCO_XML_REPORT }}
+          override_commit: ${{ github.sha }}
+          files: jacoco.xml
           disable_search: true
           fail_ci_if_error: true
