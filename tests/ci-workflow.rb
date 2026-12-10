@@ -13,13 +13,14 @@ abort 'Expected read-only contents access in the test job' unless job['permissio
 steps = job.fetch('steps')
 push_to_master = "github.event_name == 'push' && github.ref == 'refs/heads/master'"
 report = 'lib/build/reports/jacoco/jacoco/jacoco.xml'
-artifact = { 'name' => 'jacoco-xml' }
+artifact = { 'name' => File.basename(report) }
 store_report = steps.last
-abort 'Expected the test job to store only the JaCoCo XML on pushes to master' unless
+abort 'Expected the test job to store the unarchived JaCoCo XML by filename on pushes to master' unless
   store_report['uses']&.start_with?('actions/upload-artifact@') &&
   store_report['if'] == push_to_master &&
   store_report['with'] == artifact.merge(
     'path' => report,
+    'archive' => false,
     'if-no-files-found' => 'error',
     'overwrite' => true
   )
