@@ -72,6 +72,22 @@ dependencies {
 }
 ```
 
+### Build from source
+
+Clone this repository and check out the tag or commit you want to use. Set up JDK 21 and Android SDK Platform 35 as described in [Contributing](CONTRIBUTING.md#set-up-your-environment), then run from the repository root.
+
+```sh
+./gradlew :lib:publishToMavenLocal
+```
+
+In your app project's `settings.gradle`, add `mavenLocal()` to `dependencyResolutionManagement.repositories`. Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
+
+```groovy
+dependencies {
+    implementation 'com.github.unhappychoice:color-hash:<version>'
+}
+```
+
 ## Quick start
 
 Add this code to a Kotlin file in your app to turn a string into a hex color with the default options.
