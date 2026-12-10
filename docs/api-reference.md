@@ -39,6 +39,26 @@ import com.github.unhappychoice.colorhash.ColorHash
 val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° in a199800
 ```
 
+### Select from multiple hue ranges
+
+In the current source, pass an ordered, nonempty list of `HueRange` values to `ColorHash.withHueRanges`.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.HueRange
+
+val color = ColorHash.withHueRanges(
+    "account-42",
+    listOf(HueRange(20, 45), HueRange(195, 250))
+).toHexString()
+```
+
+Each list entry has equal weight regardless of its width. The string hash selects the entry and the position within it. The factory copies the ordered list at creation, and reordering the entries before creation can change the chosen color. An empty list throws `IllegalArgumentException`.
+
+Endpoints follow the same interpolation rules as `minHue` and `maxHue`. Use `HueRange(300, 420)` for an increasing arc through zero or equal endpoints for a fixed hue. A one-entry list gives the same result as passing those endpoints to the constructor. The factory accepts the same `lightness` and `saturation` options, and the resulting `ColorHash` supports all output formats.
+
+With multiple ranges, the single-range properties `minHue` and `maxHue` report their defaults (0 and 360). Use `toHSL().hue` to read the generated hue.
+
 ### Reuse custom palettes
 
 In `0.2.0`, `ColorHash` keeps the supplied `lightness` and `saturation` lists and reads them on each conversion. Editing either list can change the colors returned by an existing `ColorHash`. If you plan to edit a list later, pass a copy to the constructor (for example, `saturation = palette.toList()`).

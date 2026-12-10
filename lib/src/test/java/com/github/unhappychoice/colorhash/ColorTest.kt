@@ -3,12 +3,27 @@ package com.github.unhappychoice.colorhash
 import android.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ColorTest {
+    @Test fun multipleHueRanges_wrapHueForAllColorConversions() {
+        val ranges = listOf(HueRange(300, 420), HueRange(120, 120))
+        val hash = ColorHash.withHueRanges("bk", ranges)
+        val hsl = hash.toHSL()
+
+        assertTrue(hsl.hue in 360.0..420.0)
+        val rgb = hsl.copy(hue = hsl.hue - 360).toRGB()
+        assertEquals(rgb, hash.toRGB())
+        assertEquals(rgb.toHex(), hash.toHexString())
+        assertEquals(rgb.toColor(), hash.toColor())
+        assertEquals(rgb.toColorPair(), hash.toColorPair())
+        assertEquals(120.0, ColorHash.withHueRanges("b", ranges).toHSL().hue, 0.0)
+    }
+
     @Test fun packedConversions_skipHashingWhenAllHSLComponentsAreFixed() {
         val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
         rawHashDelegate.isAccessible = true
