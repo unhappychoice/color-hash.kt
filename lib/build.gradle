@@ -9,7 +9,6 @@ plugins {
     id 'jacoco'
 }
 
-version = scmVersion.version
 group = 'com.github.unhappychoice.colorhash'
 
 scmVersion {
@@ -17,6 +16,8 @@ scmVersion {
         prefix = ''
     }
 }
+
+version = scmVersion.version
 
 android {
     namespace = 'com.github.unhappychoice.colorhash'

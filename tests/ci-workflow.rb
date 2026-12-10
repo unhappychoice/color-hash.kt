@@ -1,6 +1,11 @@
 require 'yaml'
 
 workflow = YAML.safe_load_file(File.expand_path('../.github/workflows/ci.yml', __dir__))
+abort 'Expected CI on pull requests, master pushes, and release tags' unless workflow.fetch('on') == {
+  'push' => { 'branches' => ['master'], 'tags' => ['[0-9]+.[0-9]+.[0-9]+'] },
+  'pull_request' => { 'branches' => ['master'] }
+}
+
 jobs = workflow.fetch('jobs')
 abort 'Expected only the test and Codecov jobs' unless jobs.keys.sort == %w[codecov test]
 abort 'Expected permissions to be declared per job' if workflow.key?('permissions')
@@ -11,6 +16,10 @@ abort 'Expected the test job to run on Ubuntu for every CI event' unless
 abort 'Expected read-only contents access in the test job' unless job['permissions'] == { 'contents' => 'read' }
 
 steps = job.fetch('steps')
+check_step = steps.find { |step| step['run'] == './scripts/check.sh' }
+abort 'Expected release version checks to use the pushed tag' unless
+  check_step&.dig('env', 'EXPECTED_RELEASE_VERSION') == "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+
 push_to_master = "github.event_name == 'push' && github.ref == 'refs/heads/master'"
 report = 'lib/build/reports/jacoco/jacoco/jacoco.xml'
 artifact = { 'name' => File.basename(report) }

@@ -1,8 +1,9 @@
 name: CI
 
-on:
+'on':
   push:
     branches: [master]
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
   pull_request:
     branches: [master]
 
@@ -44,6 +45,8 @@ jobs:
           echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
 
       - name: Run project checks
+        env:
+          EXPECTED_RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: ./scripts/check.sh
 
       - name: Store JaCoCo XML report
