@@ -4,6 +4,8 @@ Import `com.github.unhappychoice.colorhash.ColorHash` to derive a color from a s
 
 Examples target version `0.2.0`, as installed in the [Getting started guide](getting-started.md), unless they specify a newer source revision.
 
+<!-- checked-example: hex-color -->
+
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 
@@ -29,6 +31,8 @@ The hash is interpolated linearly from `minHue` toward `maxHue`. In `0.2.0`, the
 
 In [source revision `a199800`][newer-source], the divisor is 359. Use `minHue = 300, maxHue = 60` to follow the decreasing arc through 180°, or `minHue = 300, maxHue = 420` (60° + 360°) to follow the increasing arc through 0°. `toHSL()` returns the interpolated hue as-is. RGB conversion wraps it modulo 360°.
 
+<!-- checked-example: wrapped-hue -->
+
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 
@@ -37,9 +41,11 @@ val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° i
 
 ### Reuse custom palettes
 
-This example requires `PreparedPalette`, available in [source revision `a199800`][newer-source]. With `0.2.0`, pass ordinary `List<Double>` values directly as the `lightness` and `saturation` constructor arguments.
+In `0.2.0`, `ColorHash` keeps the supplied `lightness` and `saturation` lists and reads them on each conversion. Editing either list can change the colors returned by an existing `ColorHash`. If you plan to edit a list later, pass a copy to the constructor (for example, `saturation = palette.toList()`).
 
-Use `PreparedPalette` to copy a custom list once and share its immutable snapshot across hashes. Changes to the source list after preparation have no effect. `ColorHash` still copies ordinary custom lists passed directly to its constructor.
+In [source revision `a199800`][newer-source], the constructor takes snapshots of ordinary custom lists. Later edits to those lists leave the colors returned by an existing `ColorHash` unchanged. In the same revision, use `PreparedPalette` to copy a custom list once and share its immutable snapshot across hashes.
+
+<!-- checked-example: prepared-palette -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -66,9 +72,11 @@ Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor(
 
 ## Fixed RGB palettes
 
-The list example requires `toRGB(palette)`, available in [source revision `73b439f`][fixed-rgb-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
+The list example requires `toRGB(palette)`, available in [source revision `5a794b2`][fixed-rgb-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
 
 Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method XORs the string hash with itself shifted right by seven bits (zero-filled), then takes the result modulo the palette size. Selection is independent of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
+
+<!-- checked-example: fixed-rgb-palette -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -76,31 +84,36 @@ import com.github.unhappychoice.colorhash.RGB
 
 val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
 val swatch = ColorHash("account-42").toRGB(palette)
-val hex = swatch.toHex()
+val hex = swatch.toHex() // #ea4335
 ```
 
-Call `swatch.toColor()` for the packed Android color. Call `swatch.toColorPair()` to keep the exact swatch as the background and apply the same text contrast rule as `ColorHash.toColorPair()`.
+On Android, call `swatch.toColor()` to get the opaque packed color integer.
+
+In the current source, call `swatch.toColorPair()` to keep the exact swatch as the background and apply the same text contrast rule as `ColorHash.toColorPair()`.
 
 The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
 
 ### Reuse fixed RGB palettes
 
-This example requires `PreparedRGBPalette`, available in [source revision `73b439f`][fixed-rgb-source].
+This example requires `PreparedRGBPalette`, available in [source revision `73b439f`][prepared-rgb-source].
 
 Use `PreparedRGBPalette` to copy the swatches once and reuse the immutable snapshot across IDs. Preparation takes O(n) time and space. Selecting a swatch takes O(1) once the string hash is available, even when the source is a linked list. Subsequent edits to the source have no effect on the snapshot. Passing an ordinary list directly to `toRGB(palette)` uses its current contents on every call.
+
+<!-- checked-example: prepared-rgb-palette -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 import com.github.unhappychoice.colorhash.PreparedRGBPalette
 import com.github.unhappychoice.colorhash.RGB
 
-val preparedPalette = PreparedRGBPalette(listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53)))
+val palette = PreparedRGBPalette(listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53)))
 val swatches = listOf("account-42", "account-43").map { id ->
-    ColorHash(id).toRGB(preparedPalette)
+    ColorHash(id).toRGB(palette)
 }
 ```
 
 See [Architecture](architecture.md) for the implementation and where to start contributing.
 
 [newer-source]: https://github.com/unhappychoice/color-hash.kt/tree/a1998007b54857c888c655992ecd8b1ef19b6a2b
-[fixed-rgb-source]: https://github.com/unhappychoice/color-hash.kt/tree/73b439f9babe43bab154f6b79ac848ce2cf8584c
+[fixed-rgb-source]: https://github.com/unhappychoice/color-hash.kt/tree/5a794b24cb0119595bce01f2d2625c97172bc0af
+[prepared-rgb-source]: https://github.com/unhappychoice/color-hash.kt/tree/73b439f9babe43bab154f6b79ac848ce2cf8584c

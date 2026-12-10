@@ -39,7 +39,10 @@ class ColorHash(
         return palette[(mixedHash % palette.size).toInt()]
     }
 
-    fun toHexString() = toRGB().toHex()
+    fun toHexString(): String = withValidatedHSL { hue, saturation, lightness ->
+        withRGBChannels(hue, saturation, lightness, ::hexFromChannels)
+    }
+
     fun toColor(): Int = withValidatedHSL(::packHSL)
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
@@ -54,6 +57,9 @@ class ColorHash(
         require(lightnessValidation.hasOnlyFiniteValues) { "lightness must contain only finite values" }
         require(saturationValidation.hasOnlyUnitIntervalValues) { "saturation entries must be between 0.0 and 1.0" }
         require(lightnessValidation.hasOnlyUnitIntervalValues) { "lightness entries must be between 0.0 and 1.0" }
+        if (minHue == maxHue && saturation.size == 1 && lightness.size == 1) {
+            return convert(minHue.toDouble(), saturation[0], lightness[0])
+        }
         return withHashHSL(rawHash, lightness, saturation, minHue, maxHue, convert)
     }
 
@@ -103,6 +109,6 @@ internal fun bkdrHash(string: String): Long {
 }
 
 private fun hashStep(acc: Long, value: Char): Long {
-    val reduced = if (acc > ColorHash.MAX_SAFE_LONG) acc / ColorHash.SEED2 else acc
+    val reduced = if (acc > ColorHash.MAX_SAFE_LONG) acc % ColorHash.MAX_SAFE_LONG else acc
     return reduced * ColorHash.SEED + value.code.toLong()
 }

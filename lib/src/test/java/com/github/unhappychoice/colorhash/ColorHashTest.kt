@@ -1,9 +1,11 @@
 package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColorHashTest {
@@ -19,6 +21,24 @@ class ColorHashTest {
         assertEquals(120L, bkdrHash(""))
         assertEquals(3_774_254_249_460L, bkdrHash("alice"))
         assertEquals(1_664_737L, bkdrHash("a\u0000"))
+    }
+
+    @Test
+    fun bkdrHash_preservesTrailingDigitsWhenReducingOnFinalStep() {
+        val ids = (0..9).map { "account-$it" }
+        val hashes = ids.map(::bkdrHash)
+
+        assertEquals(ids.size, hashes.toSet().size)
+        assertEquals(hashes, ids.map(::bkdrHash))
+    }
+
+    @Test
+    fun conversions_distinguishSequentialAccountIds() {
+        val hashes = (0..9).map { ColorHash("account-$it") }
+        val palette = List(10) { RGB(it, 0, 0) }
+
+        assertTrue(hashes.map { it.toHSL() }.toSet().size > 1)
+        assertTrue(hashes.map { it.toRGB(palette) }.toSet().size > 1)
     }
 
     @Test
@@ -134,6 +154,7 @@ class ColorHashTest {
             ).forEach { hash ->
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toRGB() }.message)
+                assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHexString() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toColor() }.message)
                 val pairError = assertThrows(IllegalArgumentException::class.java) { hash.toColorPair() }
                 assertEquals(message, pairError.message)
@@ -179,12 +200,37 @@ class ColorHashTest {
 
     @Test
     fun toHSL_includesCharacterWhenAccumulatorIsReducedDuringTraversal() {
-        assertEquals(HSL(170 / 359.0 * 360, 0.5, 0.35), ColorHash("aaaaaaaa").toHSL())
+        assertEquals(HSL(214 / 359.0 * 360, 0.65, 0.65), ColorHash("aaaaaaaa").toHSL())
     }
 
     @Test
     fun toHSL_includesSuffixWhenAccumulatorIsReducedOnFinalStep() {
-        assertEquals(HSL(113 / 359.0 * 360, 0.65, 0.65), ColorHash("aaaaaaa").toHSL())
+        assertEquals(HSL(151 / 359.0 * 360, 0.35, 0.65), ColorHash("aaaaaaa").toHSL())
+    }
+
+    @Test
+    fun conversions_skipHashingWhenAllHSLComponentsAreFixed() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        listOf("", "a".repeat(100_000)).forEach { input ->
+            val colorHash = ColorHash(input, listOf(0.5), listOf(1.0), 120, 120)
+
+            assertEquals(HSL(120.0, 1.0, 0.5), colorHash.toHSL())
+            assertEquals(RGB(0, 255, 0), colorHash.toRGB())
+            assertEquals("#00ff00", colorHash.toHexString())
+            assertFalse((rawHashDelegate.get(colorHash) as Lazy<*>).isInitialized())
+        }
+    }
+
+    @Test
+    fun toHSL_validatesFixedPalettesBeforeConverting() {
+        val invalidSaturation = ColorHash("", listOf(0.5), listOf(Double.NaN), 120, 120)
+        val invalidLightness = ColorHash("", listOf(1.1), listOf(0.5), 120, 120)
+
+        val saturationError = assertThrows(IllegalArgumentException::class.java) { invalidSaturation.toHSL() }
+        val lightnessError = assertThrows(IllegalArgumentException::class.java) { invalidLightness.toHSL() }
+        assertEquals("saturation must contain only finite values", saturationError.message)
+        assertEquals("lightness entries must be between 0.0 and 1.0", lightnessError.message)
     }
 
     @Test
@@ -219,6 +265,15 @@ class ColorHashTest {
     fun toHSL_interpolatesDescendingHueEndpointsDirectly() {
         assertEquals(299.331, ColorHash("nw", minHue = 300, maxHue = 60).toHSL().hue, 0.001)
         assertEquals(60.669, ColorHash("bk", minHue = 300, maxHue = 60).toHSL().hue, 0.001)
+    }
+
+    @Test
+    fun toHSL_interpolatesAcrossTheFullIntHueRange() {
+        val ascending = ColorHash("nw", minHue = Int.MIN_VALUE, maxHue = Int.MAX_VALUE)
+        val descending = ColorHash("nw", minHue = Int.MAX_VALUE, maxHue = Int.MIN_VALUE)
+
+        assertEquals(-2_135_519_950.799, ascending.toHSL().hue, 0.001)
+        assertEquals(2_135_519_949.799, descending.toHSL().hue, 0.001)
     }
 
     @Test
@@ -301,7 +356,20 @@ class ColorHashTest {
     @Test
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
-        assertEquals("#535cac", hex)
+        assertEquals("#78623a", hex)
+    }
+
+    @Test
+    fun toHexString_shouldMatchRgbConversionAcrossHueRanges() {
+        listOf(
+            ColorHash("色🌈"),
+            ColorHash("a", listOf(0.2, 0.4, 0.6), listOf(0.3, 0.7), 300, 60),
+            ColorHash("bk", PreparedPalette(listOf(0.2, 0.6)), PreparedPalette(listOf(0.7)), 300, 420),
+            ColorHash("", listOf(0.5), listOf(1.0), -60, -60)
+        ).forEach { colorHash ->
+            val expected = colorHash.toRGB().toHex()
+            repeat(2) { assertEquals(expected, colorHash.toHexString()) }
+        }
     }
 
     @Test
@@ -341,7 +409,7 @@ class ColorHashTest {
     @Test
     fun toRGB_shouldReturnRGB() {
         val rgb = ColorHash("hex color").toRGB()
-        assertEquals(RGB(83, 92, 172), rgb)
+        assertEquals(RGB(120, 98, 58), rgb)
     }
 
     @Test

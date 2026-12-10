@@ -12,7 +12,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven {
-            url "https://jitpack.io"
+            url = uri("https://jitpack.io")
             content {
                 includeModule("com.github.unhappychoice", "color-hash.kt")
             }
@@ -32,6 +32,8 @@ dependencies {
 ## Color an Android view
 
 Add this function to a Kotlin file in your app, then call it with a view from your layout and a stable ID, such as `"user-42"`.
+
+<!-- checked-example: android-view -->
 
 ```kotlin
 import android.view.View

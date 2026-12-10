@@ -5,7 +5,7 @@
 [![Libraries.io dependency status for GitHub repo](https://img.shields.io/librariesio/github/unhappychoice/color-hash.kt.svg)](https://libraries.io/github/unhappychoice/color-hash.kt)
 ![GitHub](https://img.shields.io/github/license/unhappychoice/color-hash.kt.svg)
 
-https://github.com/zenozeng/color-hash implementation by Kotlin/Android
+A Kotlin port of [color-hash](https://github.com/zenozeng/color-hash) for Android developers who need repeatable colors for strings such as user IDs.
 
 ## Features
 
@@ -15,7 +15,7 @@ https://github.com/zenozeng/color-hash implementation by Kotlin/Android
 
 ## Usage
 
-![Color swatch for the string “hex color” with default options (#535cac)](docs/color-swatch.svg)
+![Color swatch for the string “hex color” with default options (#c5b587)](docs/color-swatch.svg)
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -34,6 +34,8 @@ val color2 = "some hash string".toColor()
 ```
 
 For an initials avatar, call `toColorPair()` to get the background and the text color as opaque Android color ints. It picks the higher-contrast color from black and white, choosing black on ties. This example requires [source revision `a199800`][avatar-source]. Version `0.2.0` lacks `toColorPair()`.
+
+<!-- checked-example: initials-avatar -->
 
 ```kotlin
 import android.widget.TextView
@@ -55,7 +57,7 @@ Add JitPack to the `dependencyResolutionManagement.repositories` block in your p
 dependencyResolutionManagement {
     repositories {
         maven {
-            url "https://jitpack.io"
+            url = uri("https://jitpack.io")
             content {
                 includeModule("com.github.unhappychoice", "color-hash.kt")
             }
@@ -69,6 +71,22 @@ Add the dependency to your Android app module's `build.gradle` (for example, `ap
 ```groovy
 dependencies {
     implementation 'com.github.unhappychoice:color-hash.kt:0.2.0'
+}
+```
+
+### Build from source
+
+Clone this repository and check out the tag or commit you want to use. Set up JDK 21 and Android SDK Platform 35 as described in [Contributing](CONTRIBUTING.md#set-up-your-environment), then run from the repository root.
+
+```sh
+./gradlew :lib:publishToMavenLocal
+```
+
+In your app project's `settings.gradle`, add `mavenLocal()` to `dependencyResolutionManagement.repositories`. Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
+
+```groovy
+dependencies {
+    implementation 'com.github.unhappychoice:color-hash:<version>'
 }
 ```
 
