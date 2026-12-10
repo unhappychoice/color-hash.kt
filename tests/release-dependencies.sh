@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 
 python3 - <<'PY'
 import json
+import os
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -21,6 +22,15 @@ pom_dependencies = {
 }
 
 metadata = json.loads((publication / "module.json").read_text())
+expected_version = os.environ.get("EXPECTED_RELEASE_VERSION")
+if expected_version:
+    for source, version in (
+        ("POM", pom.findtext("m:version", namespaces=namespace)),
+        ("Gradle module metadata", metadata["component"]["version"]),
+    ):
+        if version != expected_version:
+            raise SystemExit(f"{source} version {version!r} does not match tag {expected_version!r}")
+
 module_dependencies = {
     dependency["module"]
     for variant in metadata["variants"]
