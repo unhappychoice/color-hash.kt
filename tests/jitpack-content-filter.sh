@@ -14,7 +14,7 @@ sed -n '/^dependencyResolutionManagement {/,/^}/p' README.md |
 echo "rootProject.name = 'jitpack-filter-test'" >> "$test_dir/settings.gradle"
 
 mkdir -p "$test_dir/empty"
-for module in color-hash.kt unrelated; do
+for module in color-hash.kt color-hashXkt unrelated; do
     module_dir="$test_dir/jitpack/com/github/unhappychoice/$module/0.2.0"
     mkdir -p "$module_dir"
     cat > "$module_dir/$module-0.2.0.pom" <<POM
@@ -32,20 +32,24 @@ done
 cat > "$test_dir/build.gradle" <<'GRADLE'
 configurations {
     colorHash
+    similarName
     unrelated
 }
 
 dependencies {
     colorHash 'com.github.unhappychoice:color-hash.kt:0.2.0'
+    similarName 'com.github.unhappychoice:color-hashXkt:0.2.0'
     unrelated 'com.github.unhappychoice:unrelated:0.2.0'
 }
 
 tasks.register('verifyJitPackFilter') {
     doLast {
         assert configurations.colorHash.singleFile.name == 'color-hash.kt-0.2.0.aar'
-        def excluded = configurations.unrelated.incoming.resolutionResult.root.dependencies
-        assert excluded.size() == 1
-        assert excluded.first() instanceof UnresolvedDependencyResult
+        [configurations.similarName, configurations.unrelated].each { configuration ->
+            def excluded = configuration.incoming.resolutionResult.root.dependencies
+            assert excluded.size() == 1
+            assert excluded.first() instanceof UnresolvedDependencyResult
+        }
     }
 }
 GRADLE
