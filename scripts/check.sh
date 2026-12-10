@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 ruby tests/ci-workflow.rb
 ./tests/jitpack-content-filter.sh
+sh tests/api-example-extraction.sh
 sh tests/api-examples.sh
 ./gradlew spotlessCheck
 ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
