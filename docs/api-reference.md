@@ -37,9 +37,9 @@ val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° i
 
 ### Reuse custom palettes
 
-This example requires `PreparedPalette`, available in [source revision `a199800`][newer-source]. With `0.2.0`, pass ordinary `List<Double>` values directly as the `lightness` and `saturation` constructor arguments.
+In `0.2.0`, `ColorHash` keeps the supplied `lightness` and `saturation` lists and reads them on each conversion. Editing either list can change the colors returned by an existing `ColorHash`. If you plan to edit a list later, pass a copy to the constructor (for example, `saturation = palette.toList()`).
 
-Use `PreparedPalette` to copy a custom list once and share its immutable snapshot across hashes. Changes to the source list after preparation have no effect. `ColorHash` still copies ordinary custom lists passed directly to its constructor.
+In [source revision `a199800`][newer-source], the constructor takes snapshots of ordinary custom lists. Later edits to those lists leave the colors returned by an existing `ColorHash` unchanged. In the same revision, use `PreparedPalette` to copy a custom list once and share its immutable snapshot across hashes.
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
