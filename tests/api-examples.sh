@@ -25,6 +25,7 @@ extract_sources() {
 }
 
 version=$(sed -n "s|.*implementation 'com.github.unhappychoice:color-hash.kt:\([^']*\)'|\1|p" "$getting_started")
+grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
 extract_sources "$version" release
 extract_example '# API reference' "$api_reference" > "$test_dir/HexExample.kt"
 extract_example '## Color an Android view' "$getting_started" > "$test_dir/ViewExample.kt"
@@ -32,6 +33,11 @@ extract_example '### Hue ranges that cross zero' "$api_reference" > "$test_dir/H
 test -s "$test_dir/ViewExample.kt"
 expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\1|p' "$test_dir/HexExample.kt")
 test -n "$expected_hex"
+grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
+grep -Fq "val hex = ColorHash(\"hex color\").toHexString() // $expected_hex in $version" README.md
+grep -Fq "<title id=\"title\">ColorHash output for “hex color”: $expected_hex</title>" docs/color-swatch.svg
+grep -Eq "<rect [^>]*fill=\"$expected_hex\"" docs/color-swatch.svg
+grep -Eq "<text [^>]*>$expected_hex</text>" docs/color-swatch.svg
 cat >> "$test_dir/HexExample.kt" <<KOTLIN
 
 fun main() {
