@@ -27,7 +27,7 @@ The release dependency check uses Python 3 to verify that the release POM and Gr
 
 Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
-The versioned documentation example check runs on pull requests and pushes to `master`. The script compiles the Getting started and API reference snippets against their documented revisions and checks the published version's hex output.
+The versioned documentation example check runs on pull requests and pushes to `master`. Run it locally with `sh tests/api-examples.sh` after setting up the SDK and compiler. The script compiles the README, Getting started, and API reference snippets against their documented revisions, checks the published-version and fixed RGB palette hex outputs, and verifies hue wrapping.
 
 ## Open a pull request
 
