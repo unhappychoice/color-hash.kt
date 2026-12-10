@@ -3,7 +3,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-ruby tests/ci-single-job.rb
+ruby tests/ci-workflow.rb
 ./tests/jitpack-content-filter.sh
 sh tests/api-examples.sh
 ./gradlew spotlessCheck
