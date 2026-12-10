@@ -135,6 +135,7 @@ class ColorHashTest {
             ).forEach { hash ->
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toRGB() }.message)
+                assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHexString() }.message)
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toColor() }.message)
                 val pairError = assertThrows(IllegalArgumentException::class.java) { hash.toColorPair() }
                 assertEquals(message, pairError.message)
@@ -337,6 +338,19 @@ class ColorHashTest {
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
         assertEquals("#535cac", hex)
+    }
+
+    @Test
+    fun toHexString_shouldMatchRgbConversionAcrossHueRanges() {
+        listOf(
+            ColorHash("色🌈"),
+            ColorHash("a", listOf(0.2, 0.4, 0.6), listOf(0.3, 0.7), 300, 60),
+            ColorHash("bk", PreparedPalette(listOf(0.2, 0.6)), PreparedPalette(listOf(0.7)), 300, 420),
+            ColorHash("", listOf(0.5), listOf(1.0), -60, -60)
+        ).forEach { colorHash ->
+            val expected = colorHash.toRGB().toHex()
+            repeat(2) { assertEquals(expected, colorHash.toHexString()) }
+        }
     }
 
     @Test

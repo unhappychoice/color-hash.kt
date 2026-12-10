@@ -39,7 +39,10 @@ class ColorHash(
         return palette[(mixedHash % palette.size).toInt()]
     }
 
-    fun toHexString() = toRGB().toHex()
+    fun toHexString(): String = withValidatedHSL { hue, saturation, lightness ->
+        withRGBChannels(hue, saturation, lightness, ::hexFromChannels)
+    }
+
     fun toColor(): Int = withValidatedHSL(::packHSL)
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
