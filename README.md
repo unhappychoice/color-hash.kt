@@ -5,7 +5,7 @@
 [![Libraries.io dependency status for GitHub repo](https://img.shields.io/librariesio/github/unhappychoice/color-hash.kt.svg)](https://libraries.io/github/unhappychoice/color-hash.kt)
 ![GitHub](https://img.shields.io/github/license/unhappychoice/color-hash.kt.svg)
 
-https://github.com/zenozeng/color-hash implementation by Kotlin/Android
+A Kotlin port of [color-hash](https://github.com/zenozeng/color-hash) for Android developers who need repeatable colors for strings such as user IDs.
 
 ## Features
 
