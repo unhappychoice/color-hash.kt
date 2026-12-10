@@ -10,13 +10,7 @@ getting_started=docs/getting-started.md
 source_dir=lib/src/main/java/com/github/unhappychoice/colorhash
 
 extract_example() {
-    awk -v start="$1" '
-        index($0, start) == 1 { found = 1; next }
-        found && !code && /^#+ / { exit }
-        found && /^```kotlin$/ { code = 1; next }
-        code && /^```$/ { exit }
-        code { print }
-    ' "$2"
+    awk -v id="$1" -f tests/extract-api-example.awk "$2"
 }
 
 extract_sources() {
@@ -27,10 +21,9 @@ extract_sources() {
 version=$(sed -n "s|.*implementation 'com.github.unhappychoice:color-hash.kt:\([^']*\)'|\1|p" "$getting_started")
 grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
 extract_sources "$version" release
-extract_example '# API reference' "$api_reference" > "$test_dir/HexExample.kt"
-extract_example '## Color an Android view' "$getting_started" > "$test_dir/ViewExample.kt"
-extract_example '### Hue ranges that cross zero' "$api_reference" > "$test_dir/HueExample.kt"
-test -s "$test_dir/ViewExample.kt"
+extract_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
+extract_example android-view "$getting_started" > "$test_dir/ViewExample.kt"
+extract_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
 expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\1|p' "$test_dir/HexExample.kt")
 test -n "$expected_hex"
 grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
@@ -53,10 +46,8 @@ revision=$(sed -n 's|^\[newer-source\]: https://github.com/unhappychoice/color-h
 avatar_revision=$(sed -n 's|^\[avatar-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' README.md)
 test "$avatar_revision" = "$revision"
 extract_sources "$revision" newer
-extract_example 'For an initials avatar,' README.md > "$test_dir/AvatarExample.kt"
-extract_example '### Reuse custom palettes' "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
-test -s "$test_dir/AvatarExample.kt"
-test -s "$test_dir/PreparedPaletteExample.kt"
+extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
+extract_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
 cat >> "$test_dir/HueExample.kt" <<'KOTLIN'
 
 fun main() {
@@ -71,8 +62,7 @@ java -jar "$test_dir/newer.jar"
 
 fixed_revision=$(sed -n 's|^\[fixed-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
 extract_sources "$fixed_revision" fixed
-extract_example '## Fixed RGB palettes' "$api_reference" > "$test_dir/FixedPaletteExample.kt"
-test -s "$test_dir/FixedPaletteExample.kt"
+extract_example fixed-rgb-palette "$api_reference" > "$test_dir/FixedPaletteExample.kt"
 cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
 
 fun main() {

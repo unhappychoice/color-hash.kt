@@ -33,6 +33,8 @@ dependencies {
 
 Add this function to a Kotlin file in your app, then call it with a view from your layout and a stable ID, such as `"user-42"`.
 
+<!-- checked-example: android-view -->
+
 ```kotlin
 import android.view.View
 import com.github.unhappychoice.colorhash.toColor

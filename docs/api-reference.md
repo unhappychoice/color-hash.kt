@@ -4,6 +4,8 @@ Import `com.github.unhappychoice.colorhash.ColorHash` to derive a color from a s
 
 Examples target version `0.2.0`, as installed in the [Getting started guide](getting-started.md), unless they specify a newer source revision.
 
+<!-- checked-example: hex-color -->
+
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 
@@ -29,6 +31,8 @@ The hash is interpolated linearly from `minHue` toward `maxHue`. In `0.2.0`, the
 
 In [source revision `a199800`][newer-source], the divisor is 359. Use `minHue = 300, maxHue = 60` to follow the decreasing arc through 180°, or `minHue = 300, maxHue = 420` (60° + 360°) to follow the increasing arc through 0°. `toHSL()` returns the interpolated hue as-is. RGB conversion wraps it modulo 360°.
 
+<!-- checked-example: wrapped-hue -->
+
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 
@@ -40,6 +44,8 @@ val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° i
 This example requires `PreparedPalette`, available in [source revision `a199800`][newer-source]. With `0.2.0`, pass ordinary `List<Double>` values directly as the `lightness` and `saturation` constructor arguments.
 
 Use `PreparedPalette` to copy a custom list once and share its immutable snapshot across hashes. Changes to the source list after preparation have no effect. `ColorHash` still copies ordinary custom lists passed directly to its constructor.
+
+<!-- checked-example: prepared-palette -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -69,6 +75,8 @@ Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor(
 This example requires `toRGB(palette)`, available in [source revision `5a794b2`][fixed-rgb-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
 
 Pass an ordered, nonempty `List<RGB>` to `toRGB(palette)` to select an exact swatch. The method XORs the string hash with itself shifted right by seven bits (zero-filled), then takes the result modulo the palette size. Selection is independent of the hue, saturation, and lightness options. An empty palette throws `IllegalArgumentException`.
+
+<!-- checked-example: fixed-rgb-palette -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
