@@ -25,6 +25,27 @@ class ColorHash(
         val SEED = 131L
         val SEED2 = 137L
         val MAX_SAFE_LONG = 65745979961613L
+
+        /**
+         * Assigns distinct swatches in natural string order. Equal swatches keep their first position.
+         * Changing the set of IDs can change assignments.
+         * @throws IllegalArgumentException if there are fewer distinct swatches than distinct IDs.
+         */
+        fun assignRGB(ids: Iterable<String>, palette: List<RGB>): Map<String, RGB> {
+            val orderedIds = ids.toSortedSet()
+            val swatches = palette.distinct()
+            require(orderedIds.size <= swatches.size) {
+                "palette must contain at least one distinct swatch per distinct ID"
+            }
+
+            val used = BooleanArray(swatches.size)
+            return orderedIds.associateWith { id ->
+                var index = rgbPaletteIndex(bkdrHash(id), swatches.size)
+                while (used[index]) index = (index + 1) % swatches.size
+                used[index] = true
+                swatches[index]
+            }
+        }
     }
 
     fun toHSL(): HSL = withValidatedHSL(::HSL)
@@ -34,9 +55,7 @@ class ColorHash(
     fun toRGB(palette: List<RGB>): RGB {
         require(palette.isNotEmpty()) { "palette must contain at least one entry" }
         if (palette.size == 1) return palette[0]
-        val hash = rawHash
-        val mixedHash = hash xor (hash ushr 7)
-        return palette[(mixedHash % palette.size).toInt()]
+        return palette[rgbPaletteIndex(rawHash, palette.size)]
     }
 
     fun toHexString(): String = withValidatedHSL { hue, saturation, lightness ->
@@ -78,6 +97,9 @@ private val DEFAULT_PALETTE_VALIDATION = PaletteValidation(DEFAULT_PALETTE)
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 private const val HUE_BUCKET_COUNT = 359
+
+private fun rgbPaletteIndex(hash: Long, size: Int): Int =
+    ((hash xor (hash ushr 7)) % size).toInt()
 
 private fun List<Double>.paletteValidation(): PaletteValidation = when {
     this === DEFAULT_PALETTE -> DEFAULT_PALETTE_VALIDATION
