@@ -44,14 +44,14 @@ class ColorTest {
 
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
-        assertEquals(Color.rgb(120, 82, 58), color)
+        assertEquals(Color.rgb(185, 197, 135), color)
     }
 
     @Test fun stringToColor_matchesDefaultConversionResults() {
         mapOf(
             "" to RGB(58, 120, 58),
-            "color hash" to RGB(120, 82, 58),
-            "hex color" to RGB(83, 92, 172),
+            "color hash" to RGB(185, 197, 135),
+            "hex color" to RGB(120, 98, 58),
             "色🌈" to RGB(64, 109, 191)
         ).forEach { (input, rgb) ->
             val expected = Color.rgb(rgb.red, rgb.green, rgb.blue)
@@ -66,7 +66,7 @@ class ColorTest {
 
     @Test fun ColorHash_toColor_should_return_android_color() {
         val color = ColorHash("color hash").toColor()
-        assertEquals(Color.rgb(120, 82, 58), color)
+        assertEquals(Color.rgb(185, 197, 135), color)
     }
 
     @Test fun toColorPair_matchesRgbConversionAcrossPalettesAndHueRanges() {

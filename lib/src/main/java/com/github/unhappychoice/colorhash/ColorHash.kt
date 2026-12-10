@@ -106,6 +106,6 @@ internal fun bkdrHash(string: String): Long {
 }
 
 private fun hashStep(acc: Long, value: Char): Long {
-    val reduced = if (acc > ColorHash.MAX_SAFE_LONG) acc / ColorHash.SEED2 else acc
+    val reduced = if (acc > ColorHash.MAX_SAFE_LONG) acc % ColorHash.MAX_SAFE_LONG else acc
     return reduced * ColorHash.SEED + value.code.toLong()
 }

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColorHashTest {
@@ -20,6 +21,24 @@ class ColorHashTest {
         assertEquals(120L, bkdrHash(""))
         assertEquals(3_774_254_249_460L, bkdrHash("alice"))
         assertEquals(1_664_737L, bkdrHash("a\u0000"))
+    }
+
+    @Test
+    fun bkdrHash_preservesTrailingDigitsWhenReducingOnFinalStep() {
+        val ids = (0..9).map { "account-$it" }
+        val hashes = ids.map(::bkdrHash)
+
+        assertEquals(ids.size, hashes.toSet().size)
+        assertEquals(hashes, ids.map(::bkdrHash))
+    }
+
+    @Test
+    fun conversions_distinguishSequentialAccountIds() {
+        val hashes = (0..9).map { ColorHash("account-$it") }
+        val palette = List(10) { RGB(it, 0, 0) }
+
+        assertTrue(hashes.map { it.toHSL() }.toSet().size > 1)
+        assertTrue(hashes.map { it.toRGB(palette) }.toSet().size > 1)
     }
 
     @Test
@@ -180,12 +199,12 @@ class ColorHashTest {
 
     @Test
     fun toHSL_includesCharacterWhenAccumulatorIsReducedDuringTraversal() {
-        assertEquals(HSL(170 / 359.0 * 360, 0.5, 0.35), ColorHash("aaaaaaaa").toHSL())
+        assertEquals(HSL(214 / 359.0 * 360, 0.65, 0.65), ColorHash("aaaaaaaa").toHSL())
     }
 
     @Test
     fun toHSL_includesSuffixWhenAccumulatorIsReducedOnFinalStep() {
-        assertEquals(HSL(113 / 359.0 * 360, 0.65, 0.65), ColorHash("aaaaaaa").toHSL())
+        assertEquals(HSL(151 / 359.0 * 360, 0.35, 0.65), ColorHash("aaaaaaa").toHSL())
     }
 
     @Test
@@ -336,7 +355,7 @@ class ColorHashTest {
     @Test
     fun toHexString_shouldReturnHexString() {
         val hex = ColorHash("hex color").toHexString()
-        assertEquals("#535cac", hex)
+        assertEquals("#78623a", hex)
     }
 
     @Test
@@ -376,7 +395,7 @@ class ColorHashTest {
     @Test
     fun toRGB_shouldReturnRGB() {
         val rgb = ColorHash("hex color").toRGB()
-        assertEquals(RGB(83, 92, 172), rgb)
+        assertEquals(RGB(120, 98, 58), rgb)
     }
 
     @Test
