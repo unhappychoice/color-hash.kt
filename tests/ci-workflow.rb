@@ -1,0 +1,68 @@
+require 'yaml'
+
+workflow = YAML.safe_load_file(File.expand_path('../.github/workflows/ci.yml', __dir__))
+jobs = workflow.fetch('jobs')
+abort 'Expected only the test and Codecov jobs' unless jobs.keys.sort == %w[codecov test]
+abort 'Expected permissions to be declared per job' if workflow.key?('permissions')
+
+job = jobs.fetch('test')
+abort 'Expected the test job to run on Ubuntu for every CI event' unless
+  job['runs-on'] == 'ubuntu-latest' && (job.keys & %w[if needs]).empty?
+abort 'Expected read-only contents access in the test job' unless job['permissions'] == { 'contents' => 'read' }
+
+steps = job.fetch('steps')
+push_to_master = "github.event_name == 'push' && github.ref == 'refs/heads/master'"
+report = 'lib/build/reports/jacoco/jacoco/jacoco.xml'
+artifact = { 'name' => 'jacoco-xml' }
+store_report = steps.last
+abort 'Expected the test job to store only the JaCoCo XML on pushes to master' unless
+  store_report['uses']&.start_with?('actions/upload-artifact@') &&
+  store_report['if'] == push_to_master &&
+  store_report['with'] == artifact.merge(
+    'path' => report,
+    'if-no-files-found' => 'error',
+    'overwrite' => true
+  )
+abort 'Expected the test job to contain no Codecov action' if
+  steps.any? { |step| step['uses']&.start_with?('codecov/codecov-action@') }
+
+codecov = jobs.fetch('codecov')
+abort 'Expected Codecov to run after successful tests on pushes to master with OIDC access' unless
+  codecov['needs'] == 'test' && codecov['if'] == push_to_master &&
+  codecov['permissions'] == { 'id-token' => 'write' }
+
+upload_steps = codecov.fetch('steps')
+actions = upload_steps.map { |step| step['uses']&.split('@', 2)&.first }
+abort 'Expected the Codecov job to only download and upload the JaCoCo report' unless
+  actions == %w[actions/download-artifact codecov/codecov-action] &&
+  upload_steps.none? { |step| step.key?('run') || step.key?('if') }
+
+download_report, upload_report = upload_steps
+abort 'Expected Codecov to use the same workflow artifact and upload only its XML file with OIDC' unless
+  download_report['with'] == artifact &&
+  upload_report['with'] == {
+    'use_oidc' => true,
+    'slug' => '${{ github.repository }}',
+    'override_commit' => '${{ github.sha }}',
+    'files' => File.basename(report),
+    'disable_search' => true,
+    'fail_ci_if_error' => true
+  }
+
+expected = [
+  %r{\Aactions/checkout@},
+  %r{\Aactions/setup-java@},
+  %r{\Agradle/actions/setup-gradle@},
+  %r{\A\./scripts/check\.sh\z}
+]
+commands = steps.map { |step| step['uses'] || step.fetch('run') }
+tracked_commands = commands.select { |command| expected.any? { |pattern| pattern.match?(command) } }
+
+abort 'Expected checkout, JDK and Gradle setup, and ./scripts/check.sh once and in order' unless
+  tracked_commands.size == expected.size &&
+  expected.zip(tracked_commands).all? { |pattern, command| pattern.match?(command) }
+
+guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
+documented_checks = guide[/^## Run the checks\n[^#]*?^```sh\n(.*?)^```/m, 1]
+abort 'Expected the documented local checks to match CI' unless
+  documented_checks&.strip == './scripts/check.sh'

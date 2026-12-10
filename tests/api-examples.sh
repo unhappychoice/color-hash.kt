@@ -25,6 +25,7 @@ extract_sources() {
 }
 
 version=$(sed -n "s|.*implementation 'com.github.unhappychoice:color-hash.kt:\([^']*\)'|\1|p" "$getting_started")
+grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
 extract_sources "$version" release
 extract_example '# API reference' "$api_reference" > "$test_dir/HexExample.kt"
 extract_example '## Color an Android view' "$getting_started" > "$test_dir/ViewExample.kt"
@@ -32,6 +33,11 @@ extract_example '### Hue ranges that cross zero' "$api_reference" > "$test_dir/H
 test -s "$test_dir/ViewExample.kt"
 expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\1|p' "$test_dir/HexExample.kt")
 test -n "$expected_hex"
+grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
+grep -Fq "val hex = ColorHash(\"hex color\").toHexString() // $expected_hex in $version" README.md
+grep -Fq "<title id=\"title\">ColorHash output for “hex color”: $expected_hex</title>" docs/color-swatch.svg
+grep -Eq "<rect [^>]*fill=\"$expected_hex\"" docs/color-swatch.svg
+grep -Eq "<text [^>]*>$expected_hex</text>" docs/color-swatch.svg
 cat >> "$test_dir/HexExample.kt" <<KOTLIN
 
 fun main() {
@@ -49,10 +55,8 @@ test "$avatar_revision" = "$revision"
 extract_sources "$revision" newer
 extract_example 'For an initials avatar,' README.md > "$test_dir/AvatarExample.kt"
 extract_example '### Reuse custom palettes' "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
-extract_example '## Fixed RGB palettes' "$api_reference" > "$test_dir/FixedPaletteExample.kt"
 test -s "$test_dir/AvatarExample.kt"
 test -s "$test_dir/PreparedPaletteExample.kt"
-test -s "$test_dir/FixedPaletteExample.kt"
 cat >> "$test_dir/HueExample.kt" <<'KOTLIN'
 
 fun main() {
@@ -61,6 +65,20 @@ fun main() {
 }
 KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/newer.jar" \
-    "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt" "$test_dir/FixedPaletteExample.kt" \
+    "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt" \
     "$test_dir/AvatarExample.kt" "$test_dir/HueExample.kt"
 java -jar "$test_dir/newer.jar"
+
+fixed_revision=$(sed -n 's|^\[fixed-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
+extract_sources "$fixed_revision" fixed
+extract_example '## Fixed RGB palettes' "$api_reference" > "$test_dir/FixedPaletteExample.kt"
+test -s "$test_dir/FixedPaletteExample.kt"
+cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
+
+fun main() {
+    check(hex == "#ea4335") { "Expected #ea4335, got $hex" }
+}
+KOTLIN
+"${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/fixed.jar" \
+    "$test_dir/fixed/$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
+java -jar "$test_dir/fixed.jar"

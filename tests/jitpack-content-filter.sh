@@ -50,4 +50,4 @@ tasks.register('verifyJitPackFilter') {
 }
 GRADLE
 
-./gradlew --no-daemon -p "$test_dir" verifyJitPackFilter
+./gradlew --no-daemon --warning-mode fail -p "$test_dir" verifyJitPackFilter

@@ -15,7 +15,7 @@ https://github.com/zenozeng/color-hash implementation by Kotlin/Android
 
 ## Usage
 
-![Color swatch for the string “hex color” with default options (#78623a)](docs/color-swatch.svg)
+![Color swatch for the string “hex color” with default options (#c5b587)](docs/color-swatch.svg)
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -55,7 +55,7 @@ Add JitPack to the `dependencyResolutionManagement.repositories` block in your p
 dependencyResolutionManagement {
     repositories {
         maven {
-            url "https://jitpack.io"
+            url = uri("https://jitpack.io")
             content {
                 includeModule("com.github.unhappychoice", "color-hash.kt")
             }
@@ -69,6 +69,22 @@ Add the dependency to your Android app module's `build.gradle` (for example, `ap
 ```groovy
 dependencies {
     implementation 'com.github.unhappychoice:color-hash.kt:0.2.0'
+}
+```
+
+### Build from source
+
+Clone this repository and check out the tag or commit you want to use. Set up JDK 21 and Android SDK Platform 35 as described in [Contributing](CONTRIBUTING.md#set-up-your-environment), then run from the repository root.
+
+```sh
+./gradlew :lib:publishToMavenLocal
+```
+
+In your app project's `settings.gradle`, add `mavenLocal()` to `dependencyResolutionManagement.repositories`. Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
+
+```groovy
+dependencies {
+    implementation 'com.github.unhappychoice:color-hash:<version>'
 }
 ```
 
