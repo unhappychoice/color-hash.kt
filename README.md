@@ -55,7 +55,7 @@ Add JitPack to the `dependencyResolutionManagement.repositories` block in your p
 dependencyResolutionManagement {
     repositories {
         maven {
-            url "https://jitpack.io"
+            url = uri("https://jitpack.io")
             content {
                 includeModule("com.github.unhappychoice", "color-hash.kt")
             }
