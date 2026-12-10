@@ -75,6 +75,8 @@ private val DEFAULT_PALETTE_VALIDATION = PaletteValidation(DEFAULT_PALETTE)
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 private const val HUE_BUCKET_COUNT = 359
+private const val NON_ASCII_MARKER = 0x80
+private const val HASH_DIGIT_MASK = 0x7f
 
 private fun List<Double>.paletteValidation(): PaletteValidation = when {
     this === DEFAULT_PALETTE -> DEFAULT_PALETTE_VALIDATION
@@ -101,11 +103,21 @@ private inline fun <T> withHashHSL(
 
 internal fun bkdrHash(string: String): Long {
     val initialHash = if (string.startsWith('\u0000')) 1L else 0L
-    val hash = string.fold(initialHash, ::hashStep)
-    return hashStep(hash, 'x')
+    val hash = string.fold(initialHash) { acc, value -> hashCodeUnit(acc, value.code) }
+    return hashStep(hash, 'x'.code)
 }
 
-private fun hashStep(acc: Long, value: Char): Long {
+private fun hashCodeUnit(acc: Long, code: Int): Long {
+    if (code < NON_ASCII_MARKER) return hashStep(acc, code)
+
+    // Use an escape marker and three digits, all smaller than the hash multiplier.
+    val marked = hashStep(acc, NON_ASCII_MARKER)
+    val high = hashStep(marked, code ushr 14)
+    val middle = hashStep(high, (code ushr 7) and HASH_DIGIT_MASK)
+    return hashStep(middle, code and HASH_DIGIT_MASK)
+}
+
+private fun hashStep(acc: Long, digit: Int): Long {
     val reduced = if (acc > ColorHash.MAX_SAFE_LONG) acc / ColorHash.SEED2 else acc
-    return reduced * ColorHash.SEED + value.code.toLong()
+    return reduced * ColorHash.SEED + digit
 }

@@ -16,10 +16,32 @@ class ColorHashTest {
     }
 
     @Test
-    fun bkdrHash_preservesHashesWithoutLeadingNullCharacters() {
+    fun bkdrHash_preservesAsciiHashesWithoutLeadingNullCharacters() {
         assertEquals(120L, bkdrHash(""))
         assertEquals(3_774_254_249_460L, bkdrHash("alice"))
         assertEquals(1_664_737L, bkdrHash("a\u0000"))
+    }
+
+    @Test
+    fun bkdrHash_preventsAdjacentUtf16CodeUnitsFromCancelling() {
+        val pairs = listOf(
+            "café" to "cagf",
+            "ĀȀ" to "āŽ",
+            "🌈" to "🚅",
+            "a\u0083" to "b\u0000"
+        )
+
+        pairs.forEach { (first, second) ->
+            assertNotEquals("$first and $second", bkdrHash(first), bkdrHash(second))
+        }
+    }
+
+    @Test
+    fun bkdrHash_isDeterministicForUnicodeInput() {
+        val input = "café 色🌈".repeat(8)
+        val expected = bkdrHash(input)
+
+        repeat(3) { assertEquals(expected, bkdrHash(input)) }
     }
 
     @Test
@@ -174,8 +196,8 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_preservesHashForNonAsciiInput() {
-        assertEquals(HSL(218 / 359.0 * 360, 0.5, 0.5), ColorHash("色🌈").toHSL())
+    fun toHSL_mapsNonAsciiInputToExpectedColor() {
+        assertEquals(HSL(106 / 359.0 * 360, 0.65, 0.5), ColorHash("色🌈").toHSL())
     }
 
     @Test
@@ -293,18 +315,18 @@ class ColorHashTest {
         val lightness = mutableListOf(0.35, 0.5, 0.65)
         val saturation = mutableListOf(0.35, 0.5, 0.65)
         val colorHash = ColorHash("色🌈", lightness, saturation)
-        val hue = 218 / 359.0 * 360
-        val expected = HSL(hue, 0.5, 0.5)
+        val hue = 106 / 359.0 * 360
+        val expected = HSL(hue, 0.65, 0.5)
         assertEquals(expected, colorHash.toHSL())
 
-        lightness[0] = 0.4
-        lightness[1] = 0.55
+        lightness[1] = 0.4
+        saturation[0] = 0.55
         saturation.removeAt(1)
 
         assertEquals(expected, colorHash.toHSL())
         assertEquals(expected.toRGB(), colorHash.toRGB())
         assertEquals(expected.toRGB().toHex(), colorHash.toHexString())
-        assertEquals(HSL(hue, 0.65, 0.4), ColorHash("色🌈", lightness, saturation).toHSL())
+        assertEquals(HSL(hue, 0.55, 0.4), ColorHash("色🌈", lightness, saturation).toHSL())
     }
 
     @Test
