@@ -31,15 +31,36 @@ grep -Fq "val hex = ColorHash(\"hex color\").toHexString() // $expected_hex in $
 grep -Fq "<title id=\"title\">ColorHash output for “hex color”: $expected_hex</title>" docs/color-swatch.svg
 grep -Eq "<rect [^>]*fill=\"$expected_hex\"" docs/color-swatch.svg
 grep -Eq "<text [^>]*>$expected_hex</text>" docs/color-swatch.svg
+cat > "$test_dir/PaletteMutation.kt" <<'KOTLIN'
+import com.github.unhappychoice.colorhash.ColorHash
+
+fun checkPaletteMutation(expectedLightness: Double, expectedSaturation: Double) {
+    val lightness = mutableListOf(0.5)
+    val saturation = mutableListOf(0.35)
+    val hash = ColorHash("", lightness = lightness, saturation = saturation)
+    val copied = ColorHash("", lightness = lightness.toList(), saturation = saturation.toList())
+    val original = hash.toHSL()
+    check(original.lightness == 0.5 && original.saturation == 0.35)
+
+    lightness[0] = 0.2
+    saturation[0] = 0.9
+    val updated = hash.toHSL()
+    check(updated.lightness == expectedLightness) { "Unexpected lightness: ${updated.lightness}" }
+    check(updated.saturation == expectedSaturation) { "Unexpected saturation: ${updated.saturation}" }
+    check(copied.toHSL() == original)
+}
+KOTLIN
 cat >> "$test_dir/HexExample.kt" <<KOTLIN
 
 fun main() {
     check(hex == "$expected_hex") { "Expected $expected_hex, got \$hex" }
+    checkPaletteMutation(expectedLightness = 0.2, expectedSaturation = 0.9)
     check(kotlin.math.abs(hsl.hue - 340.08) < 0.01) { "Expected about 340.08°, got \${hsl.hue}" }
 }
 KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/release.jar" \
-    "$test_dir/release/$source_dir/"*.kt "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" "$test_dir/HueExample.kt"
+    "$test_dir/release/$source_dir/"*.kt "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
+    "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
 java -jar "$test_dir/release.jar"
 
 revision=$(sed -n 's|^\[newer-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
@@ -53,11 +74,12 @@ cat >> "$test_dir/HueExample.kt" <<'KOTLIN'
 fun main() {
     check(kotlin.math.abs(hsl.hue - 411.64) < 0.01) { "Expected about 411.64°, got ${hsl.hue}" }
     check(hsl.toRGB() == hsl.copy(hue = hsl.hue - 360).toRGB())
+    checkPaletteMutation(expectedLightness = 0.5, expectedSaturation = 0.35)
 }
 KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/newer.jar" \
     "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt" \
-    "$test_dir/AvatarExample.kt" "$test_dir/HueExample.kt"
+    "$test_dir/AvatarExample.kt" "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
 java -jar "$test_dir/newer.jar"
 
 fixed_revision=$(sed -n 's|^\[fixed-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
