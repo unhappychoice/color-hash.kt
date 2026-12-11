@@ -1,5 +1,6 @@
 package com.github.unhappychoice.colorhash
 
+import android.graphics.Color
 import java.util.Collections
 
 fun String.toColor() = withHashHSL(
@@ -27,11 +28,12 @@ class ColorHash(
         val MAX_SAFE_LONG = 65745979961613L
     }
 
-    fun toHSL(): HSL = withValidatedHSL(::HSL)
-
-    fun toRGB(): RGB = withValidatedHSL { hue, saturation, lightness ->
-        withRGBChannels(hue, saturation, lightness, ::RGB)
+    fun toHSL(): HSL {
+        validatePalettes()
+        return withHSL(::HSL)
     }
+
+    fun toRGB(): RGB = withRenderedChannels(::RGB)
 
     fun toRGB(palette: List<RGB>): RGB {
         require(palette.isNotEmpty()) { "palette must contain at least one entry" }
@@ -41,24 +43,35 @@ class ColorHash(
         return palette[(mixedHash % palette.size).toInt()]
     }
 
-    fun toHexString(): String = withValidatedHSL { hue, saturation, lightness ->
-        withRGBChannels(hue, saturation, lightness, ::hexFromChannels)
-    }
+    fun toHexString(): String = withRenderedChannels(::hexFromChannels)
 
-    fun toColor(): Int = withValidatedHSL(::packHSL)
+    fun toColor(): Int = withRenderedChannels(Color::rgb)
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
-    fun toColorPair(): ColorPair = withValidatedHSL { hue, saturation, lightness ->
-        withRGBChannels(hue, saturation, lightness, ::colorPairFromChannels)
+    fun toColorPair(): ColorPair = withRenderedChannels(::colorPairFromChannels)
+
+    private inline fun <T> withRenderedChannels(convert: (Int, Int, Int) -> T): T {
+        validatePalettes()
+        if (lightness.size == 1) {
+            val value = lightness[0]
+            if (value == 0.0) return convert(0, 0, 0)
+            if (value == 1.0) return convert(255, 255, 255)
+        }
+        return withHSL { hue, saturation, lightness ->
+            withRGBChannels(hue, saturation, lightness, convert)
+        }
     }
 
-    private inline fun <T> withValidatedHSL(convert: (Double, Double, Double) -> T): T {
+    private fun validatePalettes() {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
         require(saturationValidation.hasOnlyFiniteValues) { "saturation must contain only finite values" }
         require(lightnessValidation.hasOnlyFiniteValues) { "lightness must contain only finite values" }
         require(saturationValidation.hasOnlyUnitIntervalValues) { "saturation entries must be between 0.0 and 1.0" }
         require(lightnessValidation.hasOnlyUnitIntervalValues) { "lightness entries must be between 0.0 and 1.0" }
+    }
+
+    private inline fun <T> withHSL(convert: (Double, Double, Double) -> T): T {
         if (minHue == maxHue && saturation.size == 1 && lightness.size == 1) {
             return convert(minHue.toDouble(), saturation[0], lightness[0])
         }

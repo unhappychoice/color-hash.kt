@@ -143,7 +143,9 @@ class ColorHashTest {
             Triple(nonFinite, nonFinite, "saturation must contain only finite values"),
             Triple(nonFinite, outOfRange, "lightness must contain only finite values"),
             Triple(outOfRange, outOfRange, "saturation entries must be between 0.0 and 1.0"),
-            Triple(valid, belowRange, "saturation entries must be between 0.0 and 1.0"),
+            Triple(listOf(0.0), empty, "saturation must contain at least one entry"),
+            Triple(listOf(0.0), nonFinite, "saturation must contain only finite values"),
+            Triple(listOf(1.0), belowRange, "saturation entries must be between 0.0 and 1.0"),
             Triple(outOfRange, valid, "lightness entries must be between 0.0 and 1.0")
         )
 
