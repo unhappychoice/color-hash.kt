@@ -43,6 +43,13 @@ class FixedPaletteTest {
 
         expected.forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
         expected.reversed().forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
+        listOf(0.0, 1.0).forEach { endpoint ->
+            expected.forEach { (id, swatch) ->
+                val hash = ColorHash(id, lightness = listOf(endpoint))
+                hash.toRGB()
+                assertSame(swatch, hash.toRGB(palette))
+            }
+        }
     }
 
     @Test
