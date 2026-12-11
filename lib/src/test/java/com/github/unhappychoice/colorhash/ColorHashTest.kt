@@ -413,6 +413,20 @@ class ColorHashTest {
     }
 
     @Test
+    fun toRGB_shouldSelectCustomPaletteEntries() {
+        val colorHash = ColorHash(
+            "a",
+            lightness = listOf(0.2, 0.4, 0.6),
+            saturation = listOf(0.3, 0.7),
+            minHue = -60,
+            maxHue = 60
+        )
+        val expected = colorHash.toHSL().toRGB()
+
+        repeat(2) { assertEquals(expected, colorHash.toRGB()) }
+    }
+
+    @Test
     fun toRGB_shouldWrapHueFromWideCustomRange() {
         val colorHash = ColorHash("bk", maxHue = 720)
         val hsl = colorHash.toHSL()

@@ -29,7 +29,9 @@ class ColorHash(
 
     fun toHSL(): HSL = withValidatedHSL(::HSL)
 
-    fun toRGB() = toHSL().toRGB()
+    fun toRGB(): RGB = withValidatedHSL { hue, saturation, lightness ->
+        withRGBChannels(hue, saturation, lightness, ::RGB)
+    }
 
     fun toRGB(palette: List<RGB>): RGB {
         require(palette.isNotEmpty()) { "palette must contain at least one entry" }
