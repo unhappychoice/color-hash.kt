@@ -3,8 +3,12 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-ruby tests/ci-single-job.rb
+ruby tests/ci-workflow.rb
+sh tests/ci-action-pins.sh
+sh tests/release-dependency-scopes.sh
 ./tests/jitpack-content-filter.sh
+sh tests/api-example-extraction.sh
+sh tests/readme-example-extraction.sh
 sh tests/api-examples.sh
 ./gradlew spotlessCheck
 ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease

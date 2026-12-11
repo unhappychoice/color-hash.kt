@@ -17,15 +17,19 @@ Run the same checks as [CI](.github/workflows/ci.yml) from the repository root.
 ./scripts/check.sh
 ```
 
-The script stops at the first failure. It uses Ruby to verify the CI workflow, checks the README's JitPack repository filter and versioned documentation examples, checks formatting, builds the test artifacts and release AAR, runs Android lint and unit tests, and verifies release dependencies and coverage.
+The script stops at the first failure. It verifies the CI workflow structure and checks that every action is pinned to a full commit SHA with a release version comment. It also checks the README's JitPack repository filter and versioned documentation examples, checks formatting, builds the test artifacts and release AAR, runs Android lint and unit tests, and verifies release dependencies and coverage.
+
+Pull requests and pushes to `master` run the same build, lint, test, and coverage checks. On a successful push to `master`, CI passes the JaCoCo XML report to a separate job that downloads the artifact and uploads it to Codecov using OIDC.
 
 Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
 
-The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the POM and Gradle runtime variants retain `kotlin-stdlib`.
+The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the release POM declares `kotlin-stdlib` with compile (including the default) or runtime scope. It also checks that the Gradle runtime variants retain `kotlin-stdlib`.
+
+Pushing a release tag such as `1.2.3` runs the same checks and verifies that both the release POM and Gradle module metadata use the tag as their version. JitPack builds the tagged release on demand.
 
 Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
-The versioned documentation example check runs on pull requests and pushes to `master`. The script compiles the Getting started and API reference snippets against their documented revisions and checks the published version's hex output.
+The versioned documentation example check runs on pull requests and pushes to `master`. Run it locally with `sh tests/api-examples.sh` after setting up the SDK and compiler. The script compiles the README, Getting started, and API reference snippets against their documented revisions, checks the published-version and fixed RGB palette hex outputs, and verifies hue wrapping.
 
 ## Open a pull request
 

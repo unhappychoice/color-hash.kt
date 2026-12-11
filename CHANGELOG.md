@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Encode non-ASCII UTF-16 code units before hashing to prevent adjacent values from cancelling. ASCII-only strings keep their existing color assignments. Strings containing non-ASCII characters may map to different HSL colors and fixed RGB swatches.
+- Encode non-ASCII UTF-16 code units before hashing to prevent adjacent values from cancelling. The encoding may change HSL colors and fixed RGB swatches for strings containing non-ASCII characters.
 
 ## [0.2.0](https://github.com/unhappychoice/color-hash.kt/compare/0.1.1...0.2.0) (2026-02-04)
 

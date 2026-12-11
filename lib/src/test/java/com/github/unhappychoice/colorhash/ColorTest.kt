@@ -3,12 +3,38 @@ package com.github.unhappychoice.colorhash
 import android.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ColorTest {
+    @Test fun renderedConversions_skipHashingWithSingletonEndpointLightness() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        val input = "a".repeat(100_000)
+        val expectedHSL = ColorHash(input).toHSL()
+        listOf(
+            Triple(0.0, 0, ColorPair(Color.BLACK, Color.WHITE)),
+            Triple(-0.0, 0, ColorPair(Color.BLACK, Color.WHITE)),
+            Triple(1.0, 255, ColorPair(Color.WHITE, Color.BLACK))
+        ).forEach { (endpoint, channel, pair) ->
+            listOf(listOf(endpoint), PreparedPalette(listOf(endpoint))).forEach { palette ->
+                val hash = ColorHash(input, lightness = palette)
+
+                assertEquals(RGB(channel, channel, channel), hash.toRGB())
+                assertEquals(if (channel == 0) "#000000" else "#ffffff", hash.toHexString())
+                assertEquals(pair.background, hash.toColor())
+                assertEquals(pair, hash.toColorPair())
+                assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+
+                assertEquals(expectedHSL.copy(lightness = endpoint), hash.toHSL())
+                assertTrue((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+            }
+        }
+    }
+
     @Test fun packedConversions_skipHashingWhenAllHSLComponentsAreFixed() {
         val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
         rawHashDelegate.isAccessible = true
@@ -44,15 +70,15 @@ class ColorTest {
 
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
-        assertEquals(Color.rgb(120, 82, 58), color)
+        assertEquals(Color.rgb(185, 197, 135), color)
     }
 
     @Test fun stringToColor_matchesDefaultConversionResults() {
         mapOf(
             "" to RGB(58, 120, 58),
-            "color hash" to RGB(120, 82, 58),
-            "hex color" to RGB(83, 92, 172),
-            "色🌈" to RGB(82, 210, 45)
+            "color hash" to RGB(185, 197, 135),
+            "hex color" to RGB(120, 98, 58),
+            "色🌈" to RGB(45, 48, 210)
         ).forEach { (input, rgb) ->
             val expected = Color.rgb(rgb.red, rgb.green, rgb.blue)
             val hash = ColorHash(input)
@@ -66,7 +92,7 @@ class ColorTest {
 
     @Test fun ColorHash_toColor_should_return_android_color() {
         val color = ColorHash("color hash").toColor()
-        assertEquals(Color.rgb(120, 82, 58), color)
+        assertEquals(Color.rgb(185, 197, 135), color)
     }
 
     @Test fun toColorPair_matchesRgbConversionAcrossPalettesAndHueRanges() {

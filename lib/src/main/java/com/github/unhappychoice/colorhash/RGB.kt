@@ -10,22 +10,24 @@ data class RGB(val red: Int, val green: Int, val blue: Int) {
         require(blue in 0..255) { "blue must be in 0..255: $blue" }
     }
 
-    fun toHex(): String = buildString(7) {
-        append('#')
-        appendHexChannel(red)
-        appendHexChannel(green)
-        appendHexChannel(blue)
-    }
+    fun toHex(): String = hexFromChannels(red, green, blue)
 
     fun toColor(): Int = Color.rgb(red, green, blue)
 
     /** Returns this background and the higher-contrast text color, preferring black on ties. */
     fun toColorPair(): ColorPair = colorPairFromChannels(red, green, blue)
+}
 
-    private fun StringBuilder.appendHexChannel(channel: Int) {
-        append(HEX_DIGITS[channel ushr 4])
-        append(HEX_DIGITS[channel and 0x0f])
-    }
+internal fun hexFromChannels(red: Int, green: Int, blue: Int): String = buildString(7) {
+    append('#')
+    appendHexChannel(red)
+    appendHexChannel(green)
+    appendHexChannel(blue)
+}
+
+private fun StringBuilder.appendHexChannel(channel: Int) {
+    append(HEX_DIGITS[channel ushr 4])
+    append(HEX_DIGITS[channel and 0x0f])
 }
 
 internal fun colorPairFromChannels(red: Int, green: Int, blue: Int): ColorPair {

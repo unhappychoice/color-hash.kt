@@ -1,6 +1,7 @@
 import com.android.build.api.artifact.ScopedArtifact
 import com.android.build.api.variant.ScopedArtifacts
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import java.util.regex.Pattern
 
 plugins {
     id 'com.android.library'
@@ -9,7 +10,6 @@ plugins {
     id 'jacoco'
 }
 
-version = scmVersion.version
 group = 'com.github.unhappychoice.colorhash'
 
 scmVersion {
@@ -17,6 +17,8 @@ scmVersion {
         prefix = ''
     }
 }
+
+version = scmVersion.version
 
 android {
     namespace = 'com.github.unhappychoice.colorhash'
@@ -70,6 +72,8 @@ tasks.withType(Test) {
 }
 
 abstract class GenerateReadmeExample extends DefaultTask {
+    private static final String EXAMPLE_ID = 'readme-usage'
+
     @InputFile
     @PathSensitive(PathSensitivity.NONE)
     abstract RegularFileProperty getReadme()
@@ -79,15 +83,28 @@ abstract class GenerateReadmeExample extends DefaultTask {
 
     @TaskAction
     void generate() {
-        def usage = readme.get().asFile.getText('UTF-8') =~ /(?ms)^## Usage\h*\R(.*?)(?=^## |\z)/
-        def snippet = usage.find() ? usage.group(1) =~ /(?ms)^```kotlin\h*\R(.+?)^```\h*$/ : null
-        if (!snippet?.find()) {
-            throw new GradleException('Expected a fenced Kotlin snippet under Usage in README.md')
-        }
-
+        def snippet = extractSnippet(readme.get().asFile.getText('UTF-8'))
         def source = outputDirectory.file('ReadmeExample.kt').get().asFile
         source.parentFile.mkdirs()
-        source.setText("package com.github.unhappychoice.example\n\n" + snippet.group(1), 'UTF-8')
+        source.setText("package com.github.unhappychoice.example\n\n" + snippet, 'UTF-8')
+    }
+
+    private static String extractSnippet(String markdown) {
+        def marker = Pattern.quote("<!-- checked-example: ${EXAMPLE_ID} -->")
+        def markers = markdown =~ /(?m)^${marker}$/
+        if (!markers.find()) {
+            throw new GradleException("README.md: checked example '${EXAMPLE_ID}': missing marker")
+        }
+        def afterMarker = markers.end()
+        if (markers.find()) {
+            throw new GradleException("README.md: checked example '${EXAMPLE_ID}': duplicate marker")
+        }
+
+        def fence = markdown.substring(afterMarker) =~ /(?ms)\A\R(?:\h*\R)*```kotlin\h*\R(.*?)^```\h*$/
+        if (!fence.find() || fence.group(1).isBlank()) {
+            throw new GradleException("README.md: checked example '${EXAMPLE_ID}': missing, empty, or unclosed Kotlin fence")
+        }
+        return fence.group(1)
     }
 }
 
