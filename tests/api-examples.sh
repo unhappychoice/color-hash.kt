@@ -64,10 +64,7 @@ KOTLIN
 java -jar "$test_dir/release.jar"
 
 revision=$(sed -n 's|^\[newer-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
-avatar_revision=$(sed -n 's|^\[avatar-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' README.md)
-test "$avatar_revision" = "$revision"
 extract_sources "$revision" newer
-extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
 extract_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
 cat >> "$test_dir/HueExample.kt" <<'KOTLIN'
 
@@ -79,8 +76,18 @@ fun main() {
 KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/newer.jar" \
     "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt" \
-    "$test_dir/AvatarExample.kt" "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
+    "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
 java -jar "$test_dir/newer.jar"
+
+avatar_revision=$(sed -n 's|^\[avatar-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' README.md)
+avatar_sources=newer
+if [ "$avatar_revision" != "$revision" ]; then
+    avatar_sources=avatar
+    extract_sources "$avatar_revision" "$avatar_sources"
+fi
+extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
+"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/avatar.jar" \
+    "$test_dir/$avatar_sources/$source_dir/"*.kt "$test_dir/AvatarExample.kt"
 
 fixed_revision=$(sed -n 's|^\[fixed-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
 extract_sources "$fixed_revision" fixed
