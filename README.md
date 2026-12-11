@@ -78,9 +78,10 @@ dependencies {
 
 ### Build from source
 
-Clone this repository and check out the tag or commit you want to use. Set up JDK 21 and Android SDK Platform 35 as described in [Contributing](CONTRIBUTING.md#set-up-your-environment), then run from the repository root.
+Use JDK 21 and install Android SDK Platform 35 and Build-Tools 36.0.0. Set `ANDROID_HOME` to your Android SDK directory. Clone this repository, then run the following from the repository root to publish the AAR from the verified source revision to Maven Local.
 
 ```sh
+git checkout --detach b9e63cbe30bed8d47efc7c1abc4f29d38366c7e1
 ./gradlew :lib:publishToMavenLocal
 ```
 
@@ -91,6 +92,8 @@ dependencies {
     implementation 'com.github.unhappychoice:color-hash:<version>'
 }
 ```
+
+For another tag or commit, check that revision's Gradle wrapper, compatible JDK version, Android SDK requirements, and publication configuration. The publish task and Maven coordinates can differ.
 
 ## Quick start
 
