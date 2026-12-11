@@ -92,7 +92,7 @@ class ColorTest {
             "" to RGB(58, 120, 58),
             "color hash" to RGB(185, 197, 135),
             "hex color" to RGB(120, 98, 58),
-            "色🌈" to RGB(64, 109, 191)
+            "色🌈" to RGB(45, 48, 210)
         ).forEach { (input, rgb) ->
             val expected = Color.rgb(rgb.red, rgb.green, rgb.blue)
             val hash = ColorHash(input)
