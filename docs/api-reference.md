@@ -106,6 +106,23 @@ val swatches = listOf("account-42", "account-43").map { id ->
 }
 ```
 
+### Assign distinct swatches to a set of IDs
+
+In the current source, use `ColorHash.assignRGB(ids, palette)` to get a `Map<String, RGB>` shared by a chart and its legend.
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.RGB
+
+val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
+val swatchesById = ColorHash.assignRGB(listOf("books", "music", "games"), palette)
+val gamesSwatch = swatchesById.getValue("games")
+```
+
+The method snapshots the inputs, visits distinct IDs in Kotlin's natural string order, and keeps the first occurrence of each equal RGB swatch. It computes the same hash-derived starting index as `toRGB(palette)` would on the deduplicated palette, then scans forward for an unused swatch, wrapping at the end.
+
+Reordering the IDs produces the same assignments. Changing the set of IDs or the order of the distinct swatches can change assignments. An undersized palette throws `IllegalArgumentException`. An empty set of IDs returns an empty map even with an empty palette.
+
 See [Architecture](architecture.md) for the implementation and where to start contributing.
 
 [newer-source]: https://github.com/unhappychoice/color-hash.kt/tree/a1998007b54857c888c655992ecd8b1ef19b6a2b
