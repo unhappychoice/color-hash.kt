@@ -143,7 +143,9 @@ class ColorHashTest {
             Triple(nonFinite, nonFinite, "saturation must contain only finite values"),
             Triple(nonFinite, outOfRange, "lightness must contain only finite values"),
             Triple(outOfRange, outOfRange, "saturation entries must be between 0.0 and 1.0"),
-            Triple(valid, belowRange, "saturation entries must be between 0.0 and 1.0"),
+            Triple(listOf(0.0), empty, "saturation must contain at least one entry"),
+            Triple(listOf(0.0), nonFinite, "saturation must contain only finite values"),
+            Triple(listOf(1.0), belowRange, "saturation entries must be between 0.0 and 1.0"),
             Triple(outOfRange, valid, "lightness entries must be between 0.0 and 1.0")
         )
 
@@ -410,6 +412,20 @@ class ColorHashTest {
     fun toRGB_shouldReturnRGB() {
         val rgb = ColorHash("hex color").toRGB()
         assertEquals(RGB(120, 98, 58), rgb)
+    }
+
+    @Test
+    fun toRGB_shouldSelectCustomPaletteEntries() {
+        val colorHash = ColorHash(
+            "a",
+            lightness = listOf(0.2, 0.4, 0.6),
+            saturation = listOf(0.3, 0.7),
+            minHue = -60,
+            maxHue = 60
+        )
+        val expected = colorHash.toHSL().toRGB()
+
+        repeat(2) { assertEquals(expected, colorHash.toRGB()) }
     }
 
     @Test

@@ -12,6 +12,43 @@ class FixedPaletteTest {
     private val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
 
     @Test
+    fun assignRGB_resolvesCollisionsInNaturalStringOrder() {
+        val ids = listOf("色🌈", "a", "")
+        val expected = mapOf("" to palette[0], "a" to palette[1], "色🌈" to palette[2])
+
+        assertEquals(expected, ColorHash.assignRGB(ids, palette))
+        assertEquals(expected, ColorHash.assignRGB(ids.reversed(), palette))
+        assertEquals(expected.keys.toList(), ColorHash.assignRGB(ids, palette).keys.toList())
+    }
+
+    @Test
+    fun assignRGB_deduplicatesInputsAndWrapsAroundThePalette() {
+        val swatches = palette.take(2)
+        val ids = listOf("b", "a", "a")
+        val withDuplicates = listOf(swatches[0], swatches[0].copy(), swatches[1])
+
+        assertEquals(swatches[1], ColorHash("a").toRGB(swatches))
+        assertEquals(swatches[1], ColorHash("b").toRGB(swatches))
+        val assigned = ColorHash.assignRGB(ids, withDuplicates)
+        assertEquals(mapOf("a" to swatches[1], "b" to swatches[0]), assigned)
+        assertSame(swatches[0], assigned.getValue("b"))
+    }
+
+    @Test
+    fun assignRGB_rejectsTooFewDistinctSwatches() {
+        listOf(emptyList(), listOf(palette[0], palette[0].copy())).forEach { swatches ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ColorHash.assignRGB(listOf("a", "b"), swatches)
+            }
+        }
+    }
+
+    @Test
+    fun assignRGB_returnsAnEmptyMapForNoIds() {
+        assertTrue(ColorHash.assignRGB(emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test
     fun toRGB_selectsTheSameSwatchesFromAPreparedLinkedList() {
         val source = LinkedList(List(8_552) { index -> RGB(index / 256, index % 256, 0) })
         val prepared = PreparedRGBPalette(source)
@@ -43,6 +80,13 @@ class FixedPaletteTest {
 
         expected.forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
         expected.reversed().forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
+        listOf(0.0, 1.0).forEach { endpoint ->
+            expected.forEach { (id, swatch) ->
+                val hash = ColorHash(id, lightness = listOf(endpoint))
+                hash.toRGB()
+                assertSame(swatch, hash.toRGB(palette))
+            }
+        }
     }
 
     @Test

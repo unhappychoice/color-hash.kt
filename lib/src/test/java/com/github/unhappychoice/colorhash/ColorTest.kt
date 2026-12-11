@@ -24,6 +24,31 @@ class ColorTest {
         assertEquals(120.0, ColorHash.withHueRanges("b", ranges).toHSL().hue, 0.0)
     }
 
+    @Test fun renderedConversions_skipHashingWithSingletonEndpointLightness() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        val input = "a".repeat(100_000)
+        val expectedHSL = ColorHash(input).toHSL()
+        listOf(
+            Triple(0.0, 0, ColorPair(Color.BLACK, Color.WHITE)),
+            Triple(-0.0, 0, ColorPair(Color.BLACK, Color.WHITE)),
+            Triple(1.0, 255, ColorPair(Color.WHITE, Color.BLACK))
+        ).forEach { (endpoint, channel, pair) ->
+            listOf(listOf(endpoint), PreparedPalette(listOf(endpoint))).forEach { palette ->
+                val hash = ColorHash(input, lightness = palette)
+
+                assertEquals(RGB(channel, channel, channel), hash.toRGB())
+                assertEquals(if (channel == 0) "#000000" else "#ffffff", hash.toHexString())
+                assertEquals(pair.background, hash.toColor())
+                assertEquals(pair, hash.toColorPair())
+                assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+
+                assertEquals(expectedHSL.copy(lightness = endpoint), hash.toHSL())
+                assertTrue((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+            }
+        }
+    }
+
     @Test fun packedConversions_skipHashingWhenAllHSLComponentsAreFixed() {
         val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
         rawHashDelegate.isAccessible = true
