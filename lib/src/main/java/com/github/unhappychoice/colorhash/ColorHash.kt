@@ -15,7 +15,7 @@ class ColorHash private constructor(
         saturation: List<Double>,
         val minHue: Int,
         val maxHue: Int,
-        private val hueRanges: List<HueRange>?
+        hueRanges: List<HueRange>?
 ) {
     constructor(
         string: String,
@@ -27,6 +27,9 @@ class ColorHash private constructor(
 
     val lightness: List<Double> = snapshotPalette(lightness)
     val saturation: List<Double> = snapshotPalette(saturation)
+
+    /** Immutable snapshot of the interpolation endpoints in selection order. */
+    val hueRanges: List<HueRange> = hueRanges ?: Collections.singletonList(HueRange(minHue, maxHue))
 
     companion object {
         val SEED = 131L
@@ -46,7 +49,10 @@ class ColorHash private constructor(
                 val range = ranges[0]
                 return ColorHash(string, lightness, saturation, range.min, range.max)
             }
-            return ColorHash(string, lightness, saturation, DEFAULT_MIN_HUE, DEFAULT_MAX_HUE, ranges)
+            return ColorHash(
+                string, lightness, saturation, DEFAULT_MIN_HUE, DEFAULT_MAX_HUE,
+                Collections.unmodifiableList(ranges)
+            )
         }
 
         /**
@@ -117,8 +123,8 @@ class ColorHash private constructor(
             return convert(minHue.toDouble(), saturation[0], lightness[0])
         }
         val hash = rawHash
-        val range = hueRanges?.let { it[hashIndex(hash, it.size)] }
-        val hue = interpolateHue(hash, range?.min ?: minHue, range?.max ?: maxHue)
+        val range = hueRanges[hashIndex(hash, hueRanges.size)]
+        val hue = interpolateHue(hash, range.min, range.max)
         return withHashHSL(hash, lightness, saturation, hue, convert)
     }
 
