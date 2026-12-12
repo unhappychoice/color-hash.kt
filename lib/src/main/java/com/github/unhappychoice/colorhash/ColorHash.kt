@@ -95,6 +95,10 @@ class ColorHash private constructor(
             val value = lightness[0]
             if (value == 0.0) return convert(0, 0, 0)
             if (value == 1.0) return convert(255, 255, 255)
+            if (saturation.size == 1 && saturation[0] == 0.0) {
+                val channel = Math.round(value * 255).toInt()
+                return convert(channel, channel, channel)
+            }
         }
         return withHSL { hue, saturation, lightness ->
             withRGBChannels(hue, saturation, lightness, convert)
