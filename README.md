@@ -85,7 +85,21 @@ git checkout --detach b9e63cbe30bed8d47efc7c1abc4f29d38366c7e1
 ./gradlew :lib:publishToMavenLocal
 ```
 
-In your app project's `settings.gradle`, add `mavenLocal()` to `dependencyResolutionManagement.repositories`. Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
+In your app project's `settings.gradle`, add the following Maven Local entry to `dependencyResolutionManagement.repositories`. The filter allows only `com.github.unhappychoice:color-hash` to resolve from Maven Local.
+
+```groovy
+dependencyResolutionManagement {
+    repositories {
+        mavenLocal {
+            content {
+                includeModule("com.github.unhappychoice", "color-hash")
+            }
+        }
+    }
+}
+```
+
+Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
 
 ```groovy
 dependencies {

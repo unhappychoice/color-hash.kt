@@ -7,7 +7,8 @@ trap 'rm -rf "$test_dir"' EXIT
 
 # Exercise the README snippet with an empty first repository and a local JitPack stand-in.
 # Preserve both the backslash and newline required by sed's portable append syntax.
-sed -n '/^dependencyResolutionManagement {/,/^}/p' README.md |
+sed -n '/^## Installation$/,/^### Build from source$/p' README.md |
+    sed -n '/^dependencyResolutionManagement {/,/^}/p' |
     sed -e "/^    repositories {/a\\
         maven { url = uri('empty') }" \
         -e 's|https://jitpack.io|jitpack|' > "$test_dir/settings.gradle"
