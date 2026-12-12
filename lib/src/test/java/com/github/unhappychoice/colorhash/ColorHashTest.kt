@@ -218,6 +218,11 @@ class ColorHashTest {
     }
 
     @Test
+    fun toHSL_matchesChangelogHueForAsciiInput() {
+        assertEquals(334.93, ColorHash("(").toHSL().hue, 0.005)
+    }
+
+    @Test
     fun toHSL_mapsNonAsciiInputToExpectedColor() {
         assertEquals(HSL(238 / 359.0 * 360, 0.65, 0.5), ColorHash("色🌈").toHSL())
     }
