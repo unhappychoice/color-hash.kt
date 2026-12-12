@@ -21,7 +21,13 @@ The script stops at the first failure. It verifies the CI workflow structure and
 
 Pull requests and pushes to `master` run the same build, lint, test, and coverage checks. On a successful push to `master`, CI passes the JaCoCo XML report to a separate job that downloads the artifact and uploads it to Codecov using OIDC.
 
-Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
+To run Android lint or check formatting on its own, use the same Gradle tasks as CI.
+
+- Android lint: `./gradlew :lib:lintDebug`
+- Formatting check: `./gradlew spotlessCheck`
+- Apply formatting fixes: `./gradlew spotlessApply`
+
+Spotless removes trailing whitespace and adds missing final newlines in Kotlin sources and Gradle scripts.
 
 The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the release POM declares `kotlin-stdlib` with compile (including the default) or runtime scope. It also checks that the Gradle runtime variants retain `kotlin-stdlib`.
 
