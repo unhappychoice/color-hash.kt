@@ -47,6 +47,25 @@ class HSLTest {
     }
 
     @Test
+    fun toRGB_shouldRoundExactInterpolationTieUpAndFormatAsHex() {
+        val rgb = HSL(22.0, 0.75, 0.125).toRGB()
+        assertEquals(RGB(56, 26, 8), rgb)
+        assertEquals("#381a08", rgb.toHex())
+        assertEquals(RGB(26, 56, 8), HSL(98.0, 0.75, 0.125).toRGB())
+    }
+
+    @Test
+    fun toRGB_shouldRoundDownImmediatelyBelowInterpolationTies() {
+        assertEquals(RGB(56, 25, 8), HSL(Math.nextDown(22.0), 0.75, 0.125).toRGB())
+        assertEquals(RGB(25, 56, 8), HSL(Math.nextUp(98.0), 0.75, 0.125).toRGB())
+    }
+
+    @Test
+    fun toRGB_shouldRoundHalfIntensityUpAtChannelEndpoints() {
+        assertEquals(RGB(128, 128, 128), HSL(0.0, 0.0, 0.5).toRGB())
+    }
+
+    @Test
     fun toRGB_shouldRoundHalfIntensityUpAfterWrappingMultipleTurns() {
         val expected = RGB(0, 255, 128)
         assertEquals(expected, HSL(870.0, 1.0, 0.5).toRGB())
