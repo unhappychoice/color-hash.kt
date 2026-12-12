@@ -102,3 +102,9 @@ KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/fixed.jar" \
     "$test_dir/fixed/$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
 java -jar "$test_dir/fixed.jar"
+
+prepared_revision=$(sed -n 's|^\[prepared-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
+extract_sources "$prepared_revision" prepared-rgb
+extract_example prepared-rgb-palette "$api_reference" > "$test_dir/PreparedRGBPaletteExample.kt"
+"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/prepared-rgb.jar" \
+    "$test_dir/prepared-rgb/$source_dir/"*.kt "$test_dir/PreparedRGBPaletteExample.kt"
