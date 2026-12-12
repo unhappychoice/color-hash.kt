@@ -2,9 +2,14 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+. ./tests/extract-source-revision.sh
 
 extract() {
     awk -v id=initials-avatar -f tests/extract-api-example.awk
+}
+
+to_crlf() {
+    awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }'
 }
 
 fixture() {
@@ -34,15 +39,35 @@ expect_failure() {
 
 original=$(fixture 'Usage' 'For an initials avatar,' | extract)
 edited=$(fixture 'Examples' 'For initials avatars,' | extract)
+crlf=$(fixture 'Usage' 'For an initials avatar,' | to_crlf | extract)
 test "$original" = 'val initials = "AL"'
 test "$edited" = "$original"
+test "$crlf" = "$original"
+
+version=$(extract_release_version < docs/getting-started.md)
+crlf_version=$(to_crlf < docs/getting-started.md | extract_release_version)
+test -n "$version"
+test "$crlf_version" = "$version"
+
+for entry in 'newer-source docs/api-reference.md' 'fixed-rgb-source docs/api-reference.md' 'avatar-source README.md'; do
+    label=${entry%% *}
+    markdown=${entry#* }
+    revision=$(extract_source_revision "$label" < "$markdown")
+    crlf_revision=$(to_crlf < "$markdown" | extract_source_revision "$label")
+    test -n "$revision"
+    test "$crlf_revision" = "$revision"
+done
 
 fixture 'Usage' 'For an initials avatar,' |
     sed '/^<!-- checked-example: initials-avatar -->$/d' | expect_failure 'missing marker'
-{
-    fixture 'Usage' 'For an initials avatar,'
-    printf '\n<!-- checked-example: initials-avatar -->\n'
-} | expect_failure 'duplicate marker'
+for convert in cat to_crlf; do
+    {
+        fixture 'Usage' 'For an initials avatar,'
+        printf '\n<!-- checked-example: initials-avatar -->\n'
+    } | "$convert" | expect_failure 'duplicate marker'
 
-printf '<!-- checked-example: initials-avatar -->\n<!-- checked-example: other -->\n```kotlin\nval other = 1\n```\n' |
-    expect_failure 'missing, empty, or unclosed Kotlin fence'
+    printf '<!-- checked-example: initials-avatar -->\n<!-- checked-example: other -->\n```kotlin\nval other = 1\n```\n' |
+        "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
+    printf '<!-- checked-example: initials-avatar -->\n```kotlin\nval initials = "AL"\n' |
+        "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
+done

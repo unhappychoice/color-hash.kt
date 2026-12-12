@@ -2,6 +2,7 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+. ./tests/extract-source-revision.sh
 test_dir=$(mktemp -d "$PWD/.api-examples-test.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
 android_jar="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}/platforms/android-35/android.jar"
@@ -18,7 +19,7 @@ extract_sources() {
     git archive "$1" "$source_dir" | tar -x -C "$test_dir/$2"
 }
 
-version=$(sed -n "s|.*implementation 'com.github.unhappychoice:color-hash.kt:\([^']*\)'|\1|p" "$getting_started")
+version=$(extract_release_version < "$getting_started")
 grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
 extract_sources "$version" release
 extract_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
@@ -63,7 +64,7 @@ KOTLIN
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
 java -jar "$test_dir/release.jar"
 
-revision=$(sed -n 's|^\[newer-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
+revision=$(extract_source_revision newer-source < "$api_reference")
 extract_sources "$revision" newer
 extract_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
 cat >> "$test_dir/HueExample.kt" <<'KOTLIN'
@@ -79,7 +80,7 @@ KOTLIN
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
 java -jar "$test_dir/newer.jar"
 
-avatar_revision=$(sed -n 's|^\[avatar-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' README.md)
+avatar_revision=$(extract_source_revision avatar-source < README.md)
 avatar_sources=newer
 if [ "$avatar_revision" != "$revision" ]; then
     avatar_sources=avatar
@@ -89,7 +90,7 @@ extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/avatar.jar" \
     "$test_dir/$avatar_sources/$source_dir/"*.kt "$test_dir/AvatarExample.kt"
 
-fixed_revision=$(sed -n 's|^\[fixed-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
+fixed_revision=$(extract_source_revision fixed-rgb-source < "$api_reference")
 extract_sources "$fixed_revision" fixed
 extract_example fixed-rgb-palette "$api_reference" > "$test_dir/FixedPaletteExample.kt"
 cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
