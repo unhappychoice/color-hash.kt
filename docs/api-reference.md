@@ -41,7 +41,9 @@ val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° i
 
 ### Select from multiple hue ranges
 
-In the current source, pass an ordered, nonempty list of `HueRange` values to `ColorHash.withHueRanges`.
+Follow the [source installation instructions](../README.md#build-from-source) to use `ColorHash.withHueRanges` with an ordered, nonempty list of `HueRange` values.
+
+<!-- checked-example: multiple-hue-ranges -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -128,7 +130,9 @@ val swatches = listOf("account-42", "account-43").map { id ->
 
 ### Assign distinct swatches to a set of IDs
 
-In the current source, use `ColorHash.assignRGB(ids, palette)` to get a `Map<String, RGB>` shared by a chart and its legend.
+Follow the [source installation instructions](../README.md#build-from-source) to use `ColorHash.assignRGB(ids, palette)` and get a `Map<String, RGB>` shared by a chart and its legend.
+
+<!-- checked-example: distinct-swatches -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash

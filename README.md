@@ -81,7 +81,7 @@ dependencies {
 Use JDK 21 and install Android SDK Platform 35 and Build-Tools 36.0.0. Set `ANDROID_HOME` to your Android SDK directory. Clone this repository, then run the following from the repository root to publish the AAR from the verified source revision to Maven Local.
 
 ```sh
-git checkout --detach b9e63cbe30bed8d47efc7c1abc4f29d38366c7e1
+git checkout --detach f323b2a45bdcc270621368cb876aa973fd7fe00d
 ./gradlew :lib:publishToMavenLocal
 ```
 
