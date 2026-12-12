@@ -53,9 +53,10 @@ class FixedPaletteTest {
     @Test
     fun assignRGB_rejectsTooFewDistinctSwatches() {
         listOf(emptyList(), listOf(palette[0], palette[0].copy())).forEach { swatches ->
-            assertThrows(IllegalArgumentException::class.java) {
+            val error = assertThrows(IllegalArgumentException::class.java) {
                 ColorHash.assignRGB(listOf("a", "b"), swatches)
             }
+            assertEquals("palette must contain at least one distinct swatch per distinct ID", error.message)
         }
     }
 
