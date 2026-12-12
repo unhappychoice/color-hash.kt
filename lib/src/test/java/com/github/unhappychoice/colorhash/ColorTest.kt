@@ -49,6 +49,27 @@ class ColorTest {
         }
     }
 
+    @Test fun renderedConversions_skipHashingWithFixedGrayscalePalettes() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        val input = "a".repeat(100_000)
+        val expectedHue = ColorHash(input).toHSL().hue
+        val background = Color.rgb(128, 128, 128)
+
+        listOf(0.0, -0.0).forEach { saturation ->
+            val hash = ColorHash(input, lightness = listOf(0.5), saturation = listOf(saturation))
+
+            assertEquals(RGB(128, 128, 128), hash.toRGB())
+            assertEquals("#808080", hash.toHexString())
+            assertEquals(background, hash.toColor())
+            assertEquals(ColorPair(background, Color.BLACK), hash.toColorPair())
+            assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+
+            assertEquals(HSL(expectedHue, saturation, 0.5), hash.toHSL())
+            assertTrue((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+        }
+    }
+
     @Test fun packedConversions_skipHashingWhenAllHSLComponentsAreFixed() {
         val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
         rawHashDelegate.isAccessible = true
