@@ -56,6 +56,8 @@ class ColorHash private constructor(
          */
         fun assignRGB(ids: Iterable<String>, palette: List<RGB>): Map<String, RGB> {
             val orderedIds = ids.toSortedSet()
+            if (orderedIds.isEmpty()) return emptyMap()
+
             val swatches = palette.distinct()
             require(orderedIds.size <= swatches.size) {
                 "palette must contain at least one distinct swatch per distinct ID"

@@ -65,6 +65,18 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun assignRGB_doesNotReadSwatchesForNoIds() {
+        val swatches = object : AbstractList<RGB>() {
+            override val size: Int = 2
+
+            override fun get(index: Int): RGB =
+                throw AssertionError("Unexpected palette access at index $index")
+        }
+
+        assertTrue(ColorHash.assignRGB(emptyList(), swatches).isEmpty())
+    }
+
+    @Test
     fun toRGB_selectsTheSameSwatchesFromAPreparedLinkedList() {
         val source = LinkedList(List(8_552) { index -> RGB(index / 256, index % 256, 0) })
         val prepared = PreparedRGBPalette(source)
