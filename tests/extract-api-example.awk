@@ -1,5 +1,7 @@
 BEGIN { marker = "<!-- checked-example: " id " -->" }
 
+{ sub(/\r$/, "") }
+
 $0 == marker {
     markers++
     pending = 1
