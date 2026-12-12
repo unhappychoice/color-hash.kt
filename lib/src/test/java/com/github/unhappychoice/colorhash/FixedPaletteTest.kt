@@ -35,6 +35,22 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun assignRGB_preservesLinearProbeOrderForManyCollidingIds() {
+        val swatches = List(256) { RGB(it, 0, 0) }
+        val ids = generateSequence(0) { it + 1 }
+            .map { "id-$it" }
+            .filter { ColorHash(it).toRGB(swatches) == swatches.last() }
+            .take(swatches.size)
+            .sorted()
+            .toList()
+        // A full batch starting at the last swatch takes it first, then fills from index zero.
+        val expected = ids.zip(listOf(swatches.last()) + swatches.dropLast(1))
+        val assigned = ColorHash.assignRGB(ids.reversed() + ids.first(), listOf(swatches.first()) + swatches)
+
+        assertEquals(expected, assigned.toList())
+    }
+
+    @Test
     fun assignRGB_rejectsTooFewDistinctSwatches() {
         listOf(emptyList(), listOf(palette[0], palette[0].copy())).forEach { swatches ->
             assertThrows(IllegalArgumentException::class.java) {

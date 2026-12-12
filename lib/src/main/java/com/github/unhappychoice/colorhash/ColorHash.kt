@@ -61,12 +61,10 @@ class ColorHash private constructor(
                 "palette must contain at least one distinct swatch per distinct ID"
             }
 
-            val used = BooleanArray(swatches.size)
+            val available = AvailableSwatches(swatches.size)
             return orderedIds.associateWith { id ->
-                var index = hashIndex(bkdrHash(id), swatches.size)
-                while (used[index]) index = (index + 1) % swatches.size
-                used[index] = true
-                swatches[index]
+                val start = hashIndex(bkdrHash(id), swatches.size)
+                swatches[available.takeFrom(start)]
             }
         }
     }
@@ -129,6 +127,27 @@ class ColorHash private constructor(
     private val lightnessValidation = this.lightness.paletteValidation()
     private val saturationValidation = this.saturation.paletteValidation()
     private val rawHash by lazy { bkdrHash(string) }
+}
+
+private class AvailableSwatches(private val size: Int) {
+    private val next = IntArray(size + 1) { it }
+
+    fun takeFrom(start: Int): Int {
+        val candidate = find(start)
+        val index = if (candidate == size) find(0) else candidate
+        next[index] = find(index + 1)
+        return index
+    }
+
+    // The last entry marks the end of the palette. Compress paths as occupied runs grow.
+    private fun find(start: Int): Int {
+        var index = start
+        while (next[index] != index) {
+            next[index] = next[next[index]]
+            index = next[index]
+        }
+        return index
+    }
 }
 
 private val DEFAULT_PALETTE: List<Double> =
