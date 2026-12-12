@@ -17,10 +17,19 @@ class ColorHashTest {
     }
 
     @Test
+    fun bkdrHash_distinguishesLeadingNullCharactersFromSohPrefixedInputs() {
+        (1..3).forEach { nullCount ->
+            val input = "\u0000".repeat(nullCount) + "alice"
+            assertNotEquals("Leading NUL count: $nullCount", bkdrHash(input), bkdrHash("\u0001$input"))
+        }
+    }
+
+    @Test
     fun bkdrHash_preservesAsciiHashesWithoutLeadingNullCharacters() {
         assertEquals(120L, bkdrHash(""))
         assertEquals(3_774_254_249_460L, bkdrHash("alice"))
         assertEquals(1_664_737L, bkdrHash("a\u0000"))
+        assertEquals(665_836_876_150_271L, bkdrHash("\u0001\u0000alice"))
     }
 
     @Test

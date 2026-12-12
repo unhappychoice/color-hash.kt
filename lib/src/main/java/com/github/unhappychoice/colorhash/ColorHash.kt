@@ -138,6 +138,7 @@ private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 private const val HUE_BUCKET_COUNT = 359
 private const val NON_ASCII_MARKER = 0x80
+private const val LEADING_NUL_MARKER = 0x81L
 private const val HASH_DIGIT_MASK = 0x7f
 
 private fun hashIndex(rawHash: Long, size: Int): Int =
@@ -167,7 +168,8 @@ private inline fun <T> withHashHSL(
 }
 
 internal fun bkdrHash(string: String): Long {
-    val initialHash = if (string.startsWith('\u0000')) 1L else 0L
+    // Reserve a digit below the multiplier that no encoded code unit emits.
+    val initialHash = if (string.startsWith('\u0000')) LEADING_NUL_MARKER else 0L
     val hash = string.fold(initialHash) { acc, value -> hashCodeUnit(acc, value.code) }
     return hashStep(hash, 'x'.code)
 }
