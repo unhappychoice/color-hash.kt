@@ -49,6 +49,11 @@ crlf_version=$(to_crlf < docs/getting-started.md | extract_release_version)
 test -n "$version"
 test "$crlf_version" = "$version"
 
+checkout=$(extract_source_checkout < README.md)
+crlf_checkout=$(to_crlf < README.md | extract_source_checkout)
+test "${#checkout}" -eq 40
+test "$crlf_checkout" = "$checkout"
+
 for entry in 'newer-source docs/api-reference.md' 'fixed-rgb-source docs/api-reference.md' 'avatar-source README.md'; do
     label=${entry%% *}
     markdown=${entry#* }
