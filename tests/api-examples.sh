@@ -102,3 +102,12 @@ KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/fixed.jar" \
     "$test_dir/fixed/$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
 java -jar "$test_dir/fixed.jar"
+
+source_revision=$(extract_source_checkout < README.md)
+test "${#source_revision}" -eq 40
+extract_sources "$source_revision" source
+extract_example multiple-hue-ranges "$api_reference" > "$test_dir/MultipleHueRangesExample.kt"
+extract_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesExample.kt"
+"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/source.jar" \
+    "$test_dir/source/$source_dir/"*.kt "$test_dir/MultipleHueRangesExample.kt" \
+    "$test_dir/DistinctSwatchesExample.kt"
