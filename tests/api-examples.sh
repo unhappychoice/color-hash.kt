@@ -2,6 +2,7 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+. ./tests/extract-source-revision.sh
 test_dir=$(mktemp -d "$PWD/.api-examples-test.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
 android_jar="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}/platforms/android-35/android.jar"
@@ -18,7 +19,7 @@ extract_sources() {
     git archive "$1" "$source_dir" | tar -x -C "$test_dir/$2"
 }
 
-version=$(sed -n "s|.*implementation 'com.github.unhappychoice:color-hash.kt:\([^']*\)'|\1|p" "$getting_started")
+version=$(extract_release_version < "$getting_started")
 grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
 extract_sources "$version" release
 extract_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
@@ -63,11 +64,8 @@ KOTLIN
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
 java -jar "$test_dir/release.jar"
 
-revision=$(sed -n 's|^\[newer-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
-avatar_revision=$(sed -n 's|^\[avatar-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' README.md)
-test "$avatar_revision" = "$revision"
+revision=$(extract_source_revision newer-source < "$api_reference")
 extract_sources "$revision" newer
-extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
 extract_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
 cat >> "$test_dir/HueExample.kt" <<'KOTLIN'
 
@@ -79,10 +77,20 @@ fun main() {
 KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/newer.jar" \
     "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt" \
-    "$test_dir/AvatarExample.kt" "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
+    "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
 java -jar "$test_dir/newer.jar"
 
-fixed_revision=$(sed -n 's|^\[fixed-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
+avatar_revision=$(extract_source_revision avatar-source < README.md)
+avatar_sources=newer
+if [ "$avatar_revision" != "$revision" ]; then
+    avatar_sources=avatar
+    extract_sources "$avatar_revision" "$avatar_sources"
+fi
+extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
+"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/avatar.jar" \
+    "$test_dir/$avatar_sources/$source_dir/"*.kt "$test_dir/AvatarExample.kt"
+
+fixed_revision=$(extract_source_revision fixed-rgb-source < "$api_reference")
 extract_sources "$fixed_revision" fixed
 extract_example fixed-rgb-palette "$api_reference" > "$test_dir/FixedPaletteExample.kt"
 cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
@@ -95,8 +103,17 @@ KOTLIN
     "$test_dir/fixed/$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
 java -jar "$test_dir/fixed.jar"
 
-prepared_revision=$(sed -n 's|^\[prepared-rgb-source\]: https://github.com/unhappychoice/color-hash.kt/tree/||p' "$api_reference")
+prepared_revision=$(extract_source_revision prepared-rgb-source < "$api_reference")
 extract_sources "$prepared_revision" prepared-rgb
 extract_example prepared-rgb-palette "$api_reference" > "$test_dir/PreparedRGBPaletteExample.kt"
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/prepared-rgb.jar" \
     "$test_dir/prepared-rgb/$source_dir/"*.kt "$test_dir/PreparedRGBPaletteExample.kt"
+
+source_revision=$(extract_source_checkout < README.md)
+test "${#source_revision}" -eq 40
+extract_sources "$source_revision" source
+extract_example multiple-hue-ranges "$api_reference" > "$test_dir/MultipleHueRangesExample.kt"
+extract_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesExample.kt"
+"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/source.jar" \
+    "$test_dir/source/$source_dir/"*.kt "$test_dir/MultipleHueRangesExample.kt" \
+    "$test_dir/DistinctSwatchesExample.kt"

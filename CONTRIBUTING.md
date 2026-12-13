@@ -4,8 +4,10 @@
 
 1. Fork and clone the repository, then create a branch from `master`.
 2. Install JDK 21 to match CI and make it the Java version used by Gradle.
-3. Install Android SDK Platform 35 and set `ANDROID_HOME` to your Android SDK directory.
+3. Install Android SDK Platform 35 and Build-Tools 36.0.0, then set `ANDROID_HOME` to your Android SDK directory.
 4. Install Kotlin compiler 2.4.21 and put `kotlinc` on your path. The versioned documentation check needs the release tags and history for the revisions cited in the docs. If you cloned with `--depth`, run `git fetch --unshallow --tags`.
+5. Install Ruby with `YAML.safe_load_file` support and put `ruby` on your path for the CI workflow check.
+6. Install Python 3 and put `python3` on your path for the release dependency checks.
 
 Run commands from the repository root. The Gradle wrapper uses the version pinned in the repository.
 
@@ -17,13 +19,19 @@ Run the same checks as [CI](.github/workflows/ci.yml) from the repository root.
 ./scripts/check.sh
 ```
 
-The script stops at the first failure. It uses Ruby to verify the CI workflow, checks the README's JitPack repository filter and versioned documentation examples, checks formatting, builds the test artifacts and release AAR, runs Android lint and unit tests, and verifies release dependencies and coverage.
+The script stops at the first failure. It verifies the CI workflow structure and checks that every action is pinned to a full commit SHA with a release version comment. It also checks the README's JitPack repository filter and versioned documentation examples, checks formatting, builds the test artifacts and release AAR, runs Android lint and unit tests, and verifies release dependencies and coverage.
 
 Pull requests and pushes to `master` run the same build, lint, test, and coverage checks. On a successful push to `master`, CI passes the JaCoCo XML report to a separate job that downloads the artifact and uploads it to Codecov using OIDC.
 
-Run `./gradlew spotlessApply` to fix trailing whitespace and missing final newlines in Kotlin sources and Gradle scripts.
+To run Android lint or check formatting on its own, use the same Gradle tasks as CI.
 
-The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the POM and Gradle runtime variants retain `kotlin-stdlib`.
+- Android lint: `./gradlew :lib:lintDebug`
+- Formatting check: `./gradlew spotlessCheck`
+- Apply formatting fixes: `./gradlew spotlessApply`
+
+Spotless removes trailing whitespace and adds missing final newlines in Kotlin sources and Gradle scripts.
+
+The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the release POM declares `kotlin-stdlib` with compile (including the default) or runtime scope. It also checks that the Gradle runtime variants retain `kotlin-stdlib`.
 
 Pushing a release tag such as `1.2.3` runs the same checks and verifies that both the release POM and Gradle module metadata use the tag as their version. JitPack builds the tagged release on demand.
 

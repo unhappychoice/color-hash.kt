@@ -39,6 +39,30 @@ import com.github.unhappychoice.colorhash.ColorHash
 val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° in a199800
 ```
 
+### Select from multiple hue ranges
+
+Follow the [source installation instructions](../README.md#build-from-source) to use `ColorHash.withHueRanges` with an ordered, nonempty list of `HueRange` values.
+
+<!-- checked-example: multiple-hue-ranges -->
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.HueRange
+
+val color = ColorHash.withHueRanges(
+    "account-42",
+    listOf(HueRange(20, 45), HueRange(195, 250))
+).toHexString()
+```
+
+Each list entry has equal weight regardless of its width. The string hash selects the entry and the position within it. The factory copies the ordered list at creation, and reordering the entries before creation can change the chosen color. An empty list throws `IllegalArgumentException`.
+
+Endpoints follow the same interpolation rules as `minHue` and `maxHue`. Use `HueRange(300, 420)` for an increasing arc through zero or equal endpoints for a fixed hue. A one-entry list gives the same result as passing those endpoints to the constructor. The factory accepts the same `lightness` and `saturation` options, and the resulting `ColorHash` supports all output formats.
+
+In the current source, read `hueRanges` to get the effective interpolation endpoints as an immutable, ordered list. The constructor exposes one entry with its `minHue` and `maxHue`. The factory preserves the order of its input, and later changes to that input leave both the exposed ranges and generated colors unchanged.
+
+For a single range, `minHue` and `maxHue` report its endpoints. With multiple ranges, they report their defaults (0 and 360). Use `toHSL().hue` to read the generated hue.
+
 ### Reuse custom palettes
 
 In `0.2.0`, `ColorHash` keeps the supplied `lightness` and `saturation` lists and reads them on each conversion. Editing either list can change the colors returned by an existing `ColorHash`. If you plan to edit a list later, pass a copy to the constructor (for example, `saturation = palette.toList()`).
@@ -111,6 +135,25 @@ val swatches = listOf("account-42", "account-43").map { id ->
     ColorHash(id).toRGB(palette)
 }
 ```
+
+### Assign distinct swatches to a set of IDs
+
+Follow the [source installation instructions](../README.md#build-from-source) to use `ColorHash.assignRGB(ids, palette)` and get a `Map<String, RGB>` shared by a chart and its legend.
+
+<!-- checked-example: distinct-swatches -->
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.RGB
+
+val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
+val swatchesById = ColorHash.assignRGB(listOf("books", "music", "games"), palette)
+val gamesSwatch = swatchesById.getValue("games")
+```
+
+The method snapshots the inputs, visits distinct IDs in Kotlin's natural string order, and keeps the first occurrence of each equal RGB swatch. It computes the same hash-derived starting index as `toRGB(palette)` would on the deduplicated palette, then scans forward for an unused swatch, wrapping at the end.
+
+Reordering the IDs produces the same assignments. Changing the set of IDs or the order of the distinct swatches can change assignments. An undersized palette throws `IllegalArgumentException`. An empty set of IDs returns an empty map even with an empty palette.
 
 See [Architecture](architecture.md) for the implementation and where to start contributing.
 

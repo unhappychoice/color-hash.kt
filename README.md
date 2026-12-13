@@ -17,6 +17,8 @@ A Kotlin port of [color-hash](https://github.com/zenozeng/color-hash) for Androi
 
 ![Color swatch for the string “hex color” with default options (#c5b587)](docs/color-swatch.svg)
 
+<!-- checked-example: readme-usage -->
+
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 import com.github.unhappychoice.colorhash.toColor
@@ -76,19 +78,36 @@ dependencies {
 
 ### Build from source
 
-Clone this repository and check out the tag or commit you want to use. Set up JDK 21 and Android SDK Platform 35 as described in [Contributing](CONTRIBUTING.md#set-up-your-environment), then run from the repository root.
+Use JDK 21 and install Android SDK Platform 35 and Build-Tools 36.0.0. Set `ANDROID_HOME` to your Android SDK directory. Clone this repository, then run the following from the repository root to publish the AAR from the verified source revision to Maven Local.
 
 ```sh
+git checkout --detach f323b2a45bdcc270621368cb876aa973fd7fe00d
 ./gradlew :lib:publishToMavenLocal
 ```
 
-In your app project's `settings.gradle`, add `mavenLocal()` to `dependencyResolutionManagement.repositories`. Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
+In your app project's `settings.gradle`, add the following Maven Local entry to `dependencyResolutionManagement.repositories`. The filter allows only `com.github.unhappychoice:color-hash` to resolve from Maven Local.
+
+```groovy
+dependencyResolutionManagement {
+    repositories {
+        mavenLocal {
+            content {
+                includeModule("com.github.unhappychoice", "color-hash")
+            }
+        }
+    }
+}
+```
+
+Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
 
 ```groovy
 dependencies {
     implementation 'com.github.unhappychoice:color-hash:<version>'
 }
 ```
+
+For another tag or commit, check that revision's Gradle wrapper, compatible JDK version, Android SDK requirements, and publication configuration. The publish task and Maven coordinates can differ.
 
 ## Quick start
 
