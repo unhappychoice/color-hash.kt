@@ -51,6 +51,40 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun assignRGB_reusesPreparedSwatchesForSmallBatchesWithWraparound() {
+        val swatches = List(256) { RGB(it, 0, 0) }
+        val first = swatches.first()
+        val prepared = PreparedRGBPalette(listOf(first, first.copy()) + swatches.drop(1))
+        val ids = generateSequence(0) { it + 1 }
+            .map { "id-$it" }
+            .filter { ColorHash(it).toRGB(swatches) == swatches.last() }
+            .take(4)
+            .sorted()
+            .toList()
+
+        (ids.chunked(2) + listOf(ids)).forEach { batch ->
+            val expected = batch.zip(listOf(swatches.last()) + swatches)
+            val assigned = ColorHash.assignRGB(batch.reversed() + batch.first(), prepared)
+
+            assertEquals(expected, assigned.toList())
+            assertSame(first, assigned.getValue(batch[1]))
+        }
+    }
+
+    @Test
+    fun assignRGB_reflectsEditsToOrdinaryMutableListsBetweenCalls() {
+        val source = mutableListOf(palette[0], palette[0].copy(), palette[1])
+        val ids = listOf("b", "a")
+
+        assertEquals(listOf("a" to palette[1], "b" to palette[0]), ColorHash.assignRGB(ids, source).toList())
+
+        source[0] = palette[1]
+        source[2] = palette[1].copy()
+
+        assertEquals(listOf("a" to palette[0], "b" to palette[1]), ColorHash.assignRGB(ids, source).toList())
+    }
+
+    @Test
     fun assignRGB_rejectsTooFewDistinctSwatches() {
         listOf(emptyList(), listOf(palette[0], palette[0].copy())).forEach { swatches ->
             val error = assertThrows(IllegalArgumentException::class.java) {
