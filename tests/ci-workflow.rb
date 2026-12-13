@@ -63,12 +63,13 @@ expected = [
   %r{\Aactions/checkout@},
   %r{\Aactions/setup-java@},
   %r{\Agradle/actions/setup-gradle@},
+  /sdkmanager.*"platforms;android-35" "build-tools;36\.0\.0"/,
   %r{\A\./scripts/check\.sh\z}
 ]
 commands = steps.map { |step| step['uses'] || step.fetch('run') }
 tracked_commands = commands.select { |command| expected.any? { |pattern| pattern.match?(command) } }
 
-abort 'Expected checkout, JDK and Gradle setup, and ./scripts/check.sh once and in order' unless
+abort 'Expected checkout, JDK, Gradle and Android SDK setup, and ./scripts/check.sh once and in order' unless
   tracked_commands.size == expected.size &&
   expected.zip(tracked_commands).all? { |pattern, command| pattern.match?(command) }
 
