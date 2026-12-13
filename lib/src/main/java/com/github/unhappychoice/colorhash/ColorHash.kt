@@ -56,12 +56,12 @@ class ColorHash private constructor(
          */
         fun assignRGB(ids: Iterable<String>, palette: List<RGB>): Map<String, RGB> {
             val orderedIds = ids.toSortedSet()
-            val swatches = palette.distinct()
+            val swatches = if (palette is PreparedRGBPalette) palette.distinctSwatches else palette.distinct()
             require(orderedIds.size <= swatches.size) {
                 "palette must contain at least one distinct swatch per distinct ID"
             }
 
-            val available = AvailableSwatches(swatches.size)
+            val available = AvailableSwatches(swatches.size, orderedIds.size)
             return orderedIds.associateWith { id ->
                 val start = hashIndex(bkdrHash(id), swatches.size)
                 swatches[available.takeFrom(start)]
@@ -133,24 +133,35 @@ class ColorHash private constructor(
     private val rawHash by lazy { bkdrHash(string) }
 }
 
-private class AvailableSwatches(private val size: Int) {
-    private val next = IntArray(size + 1) { it }
+private class AvailableSwatches(private val size: Int, assignmentCount: Int) {
+    // Keep the compact array for denser batches, where map entries cost more per index.
+    private val dense = if (assignmentCount > size / 16) IntArray(size + 1) { it } else null
+    private val sparse = if (dense == null) HashMap<Int, Int>() else null
 
     fun takeFrom(start: Int): Int {
         val candidate = find(start)
         val index = if (candidate == size) find(0) else candidate
-        next[index] = find(index + 1)
+        setSuccessor(index, find(index + 1))
         return index
     }
 
     // The last entry marks the end of the palette. Compress paths as occupied runs grow.
     private fun find(start: Int): Int {
         var index = start
-        while (next[index] != index) {
-            next[index] = next[next[index]]
-            index = next[index]
+        var next = successor(index)
+        while (next != index) {
+            val forward = successor(next)
+            setSuccessor(index, forward)
+            index = forward
+            next = successor(index)
         }
         return index
+    }
+
+    private fun successor(index: Int): Int = dense?.get(index) ?: sparse?.get(index) ?: index
+
+    private fun setSuccessor(index: Int, next: Int) {
+        if (dense != null) dense[index] = next else sparse!![index] = next
     }
 }
 

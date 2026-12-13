@@ -8,4 +8,6 @@ class PreparedRGBPalette(values: List<RGB>) : AbstractList<RGB>(), RandomAccess 
     override fun get(index: Int): RGB = snapshot[index]
 
     private val snapshot = ArrayList(values)
+
+    internal val distinctSwatches: List<RGB> by lazy { snapshot.distinct() }
 }
