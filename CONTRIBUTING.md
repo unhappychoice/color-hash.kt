@@ -6,6 +6,8 @@
 2. Install JDK 21 to match CI and make it the Java version used by Gradle.
 3. Install Android SDK Platform 35 and set `ANDROID_HOME` to your Android SDK directory.
 4. Install Kotlin compiler 2.4.21 and put `kotlinc` on your path. The versioned documentation check needs the release tags and history for the revisions cited in the docs. If you cloned with `--depth`, run `git fetch --unshallow --tags`.
+5. Install Ruby with `YAML.safe_load_file` support and put `ruby` on your path for the CI workflow check.
+6. Install Python 3 and put `python3` on your path for the release dependency checks.
 
 Run commands from the repository root. The Gradle wrapper uses the version pinned in the repository.
 
