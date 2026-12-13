@@ -103,6 +103,12 @@ KOTLIN
     "$test_dir/fixed/$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
 java -jar "$test_dir/fixed.jar"
 
+prepared_revision=$(extract_source_revision prepared-rgb-source < "$api_reference")
+extract_sources "$prepared_revision" prepared-rgb
+extract_example prepared-rgb-palette "$api_reference" > "$test_dir/PreparedRGBPaletteExample.kt"
+"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/prepared-rgb.jar" \
+    "$test_dir/prepared-rgb/$source_dir/"*.kt "$test_dir/PreparedRGBPaletteExample.kt"
+
 source_revision=$(extract_source_checkout < README.md)
 test "${#source_revision}" -eq 40
 extract_sources "$source_revision" source
