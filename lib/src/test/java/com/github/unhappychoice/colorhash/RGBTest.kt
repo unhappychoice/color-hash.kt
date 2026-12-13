@@ -62,7 +62,7 @@ class RGBTest {
     }
 
     private fun assertInvalidChannel(channel: String, value: Int, create: () -> RGB) {
-        val error = assertThrows(IllegalArgumentException::class.java) { create() }
+        val error = assertThrows(IllegalArgumentException::class.java) { val _ = create() }
         assertEquals("$channel must be in 0..255: $value", error.message)
     }
 }
