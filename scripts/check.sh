@@ -8,6 +8,7 @@ sh tests/ci-action-pins.sh
 sh tests/release-dependency-scopes.sh
 ruby tests/jitpack-jdk.rb
 ./tests/jitpack-content-filter.sh
+sh tests/maven-local-content-filter.sh
 sh tests/api-example-extraction.sh
 sh tests/readme-example-extraction.sh
 sh tests/api-examples.sh
