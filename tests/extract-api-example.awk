@@ -12,13 +12,13 @@ pending && /^[[:space:]]*$/ { next }
 
 pending {
     pending = 0
-    if ($0 == "```kotlin") {
+    if ($0 ~ /^```kotlin[ \t]*$/) {
         in_code = 1
         next
     }
 }
 
-in_code && $0 == "```" {
+in_code && /^```[ \t]*$/ {
     in_code = 0
     complete = 1
     next
