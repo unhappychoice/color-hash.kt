@@ -7,6 +7,17 @@ import org.junit.Test
 
 class HueRangeTest {
     @Test
+    fun exposesTheConstructorRange() {
+        val hash = ColorHash("account", minHue = 300, maxHue = 60)
+
+        assertEquals(listOf(HueRange(0, 360)), ColorHash("account").hueRanges)
+        assertEquals(listOf(HueRange(300, 60)), hash.hueRanges)
+        assertThrows(UnsupportedOperationException::class.java) {
+            (hash.hueRanges as MutableList<HueRange>)[0] = HueRange(0, 360)
+        }
+    }
+
+    @Test
     fun selectsFromEachRangeAndSkipsTheGaps() {
         val ranges = listOf(HueRange(20, 40), HueRange(190, 270))
         val hues = (0..255).map { ColorHash.withHueRanges("account-$it", ranges).toHSL().hue }
@@ -18,18 +29,25 @@ class HueRangeTest {
 
     @Test
     fun usesTheOrderedSnapshotAndKeepsSaturationAndLightness() {
-        val ranges = mutableListOf(HueRange(20, 40), HueRange(190, 270))
+        val configuredRanges = listOf(HueRange(190, 270), HueRange(20, 40), HueRange(190, 270))
+        val ranges = configuredRanges.toMutableList()
         val lightness = listOf(0.2, 0.4, 0.6)
         val saturation = listOf(0.3, 0.7)
         val hash = ColorHash.withHueRanges("a", ranges, lightness, saturation)
-        val expected = ColorHash.withHueRanges("a", ranges.toList(), lightness, saturation).toHSL()
-        val reversed = ColorHash.withHueRanges("a", ranges.reversed(), lightness, saturation).toHSL()
+        val expected = hash.toHSL()
+        val reordered = ColorHash.withHueRanges("a", ranges.drop(1) + ranges.first(), lightness, saturation)
         ranges.clear()
 
         assertTrue(expected.hue in 190.0..270.0)
-        assertTrue(reversed.hue in 20.0..40.0)
+        assertTrue(reordered.toHSL().hue in 20.0..40.0)
         assertEquals(0.6, expected.lightness, 0.0)
         assertEquals(0.7, expected.saturation, 0.0)
+        assertEquals(0, hash.minHue)
+        assertEquals(360, hash.maxHue)
+        assertEquals(configuredRanges, hash.hueRanges)
+        assertThrows(UnsupportedOperationException::class.java) {
+            (hash.hueRanges as MutableList<HueRange>).clear()
+        }
         assertEquals(expected, hash.toHSL())
         assertEquals(expected.toRGB().toHex(), hash.toHexString())
     }
@@ -39,6 +57,9 @@ class HueRangeTest {
         val hash = ColorHash.withHueRanges("bk", listOf(HueRange(300, 420)))
         val legacy = ColorHash("bk", minHue = 300, maxHue = 420)
 
+        assertEquals(300, hash.minHue)
+        assertEquals(420, hash.maxHue)
+        assertEquals(legacy.hueRanges, hash.hueRanges)
         assertEquals(legacy.toHSL(), hash.toHSL())
         assertEquals(legacy.toHexString(), hash.toHexString())
     }

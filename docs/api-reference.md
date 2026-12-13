@@ -57,7 +57,9 @@ Each list entry has equal weight regardless of its width. The string hash select
 
 Endpoints follow the same interpolation rules as `minHue` and `maxHue`. Use `HueRange(300, 420)` for an increasing arc through zero or equal endpoints for a fixed hue. A one-entry list gives the same result as passing those endpoints to the constructor. The factory accepts the same `lightness` and `saturation` options, and the resulting `ColorHash` supports all output formats.
 
-With multiple ranges, the single-range properties `minHue` and `maxHue` report their defaults (0 and 360). Use `toHSL().hue` to read the generated hue.
+In the current source, read `hueRanges` to get the effective interpolation endpoints as an immutable, ordered list. The constructor exposes one entry with its `minHue` and `maxHue`. The factory preserves the order of its input, and later changes to that input leave both the exposed ranges and generated colors unchanged.
+
+For a single range, `minHue` and `maxHue` report its endpoints. With multiple ranges, they report their defaults (0 and 360). Use `toHSL().hue` to read the generated hue.
 
 ### Reuse custom palettes
 
