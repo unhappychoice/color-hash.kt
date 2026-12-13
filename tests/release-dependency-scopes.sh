@@ -6,15 +6,30 @@ fixture_dir=$(mktemp -d "$PWD/.release-dependency-test.XXXXXX")
 trap 'rm -rf "$fixture_dir"' EXIT
 export EXPECTED_RELEASE_VERSION=1.2.3
 
-cat > "$fixture_dir/module.json" <<'JSON'
+stdlib='{"group": "org.jetbrains.kotlin", "module": "kotlin-stdlib"}'
+
+write_module() {
+    cat > "$fixture_dir/module.json" <<JSON
 {
     "component": {"version": "1.2.3"},
     "variants": [{
-        "attributes": {"org.gradle.usage": "java-runtime"},
-        "dependencies": [{"group": "org.jetbrains.kotlin", "module": "kotlin-stdlib"}]
+        "name": "first",
+        "attributes": {"org.gradle.usage": "$1"},
+        "dependencies": [$2]
+    }, {
+        "name": "second",
+        "attributes": {"org.gradle.usage": "$1"},
+        "dependencies": [$3]
+    }, {
+        "name": "sources",
+        "attributes": {
+            "org.gradle.usage": "${4:-java-runtime}",
+            "org.gradle.category": "documentation"
+        }
     }]
 }
 JSON
+}
 
 write_pom() {
     cat > "$fixture_dir/pom-default.xml" <<POM
@@ -31,6 +46,19 @@ write_pom() {
 POM
 }
 
+expect_failure() {
+    if output=$(python3 tests/check-release-dependencies.py "$fixture_dir" 2>&1); then
+        echo "Checker succeeded but expected: $1" >&2
+        exit 1
+    fi
+    if [ "$output" != "$1" ]; then
+        echo "Expected: $1" >&2
+        echo "Actual: $output" >&2
+        exit 1
+    fi
+}
+
+write_module java-runtime "$stdlib" "$stdlib"
 for scope in '' '<scope>compile</scope>' '<scope>runtime</scope>'; do
     write_pom "$scope"
     python3 tests/check-release-dependencies.py "$fixture_dir"
@@ -38,12 +66,16 @@ done
 
 for scope in test provided; do
     write_pom "<scope>$scope</scope>"
-    if output=$(python3 tests/check-release-dependencies.py "$fixture_dir" 2>&1); then
-        echo "Checker accepted kotlin-stdlib with $scope scope" >&2
-        exit 1
-    fi
-    if [ "$output" != "POM is missing kotlin-stdlib with compile or runtime scope" ]; then
-        echo "Unexpected failure for $scope scope: $output" >&2
-        exit 1
-    fi
+    expect_failure "POM is missing kotlin-stdlib with compile or runtime scope"
 done
+
+write_pom ''
+write_module java-runtime '' "$stdlib"
+expect_failure "Gradle runtime variant 'first' is missing kotlin-stdlib"
+write_module java-runtime "$stdlib" ''
+expect_failure "Gradle runtime variant 'second' is missing kotlin-stdlib"
+
+write_module java-api "$stdlib" "$stdlib"
+expect_failure "Gradle module metadata has no non-documentation java-runtime variants"
+write_module java-api "$stdlib" "$stdlib" java-api
+expect_failure "Gradle module metadata has no non-documentation java-runtime variants"

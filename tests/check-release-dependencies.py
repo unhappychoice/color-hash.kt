@@ -34,13 +34,12 @@ module_dependencies = {
     for dependency in variant.get("dependencies", [])
     if dependency["group"] == kotlin_group
 }
-runtime_dependencies = {
-    dependency["module"]
+runtime_variants = [
+    variant
     for variant in metadata["variants"]
     if variant["attributes"].get("org.gradle.usage") == "java-runtime"
-    for dependency in variant.get("dependencies", [])
-    if dependency["group"] == kotlin_group
-}
+    and variant["attributes"].get("org.gradle.category") != "documentation"
+]
 
 pom_artifacts = {artifact for artifact, _ in pom_dependencies}
 for source, dependencies in (("POM", pom_artifacts), ("Gradle module metadata", module_dependencies)):
@@ -50,5 +49,12 @@ for source, dependencies in (("POM", pom_artifacts), ("Gradle module metadata", 
 if not pom_dependencies.intersection({("kotlin-stdlib", "compile"), ("kotlin-stdlib", "runtime")}):
     raise SystemExit("POM is missing kotlin-stdlib with compile or runtime scope")
 
-if "kotlin-stdlib" not in runtime_dependencies:
-    raise SystemExit("Gradle runtime variants are missing kotlin-stdlib")
+if not runtime_variants:
+    raise SystemExit("Gradle module metadata has no non-documentation java-runtime variants")
+
+for variant in runtime_variants:
+    if not any(
+        dependency["group"] == kotlin_group and dependency["module"] == "kotlin-stdlib"
+        for dependency in variant.get("dependencies", [])
+    ):
+        raise SystemExit(f"Gradle runtime variant {variant['name']!r} is missing kotlin-stdlib")
