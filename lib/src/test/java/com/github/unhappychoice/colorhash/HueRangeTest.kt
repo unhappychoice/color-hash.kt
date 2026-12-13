@@ -44,9 +44,10 @@ class HueRangeTest {
     }
 
     @Test
-    fun rejectsAnEmptyList() {
-        assertThrows(IllegalArgumentException::class.java) {
+    fun reportsAnEmptyHueRangeList() {
+        val error = assertThrows(IllegalArgumentException::class.java) {
             ColorHash.withHueRanges("account", emptyList())
         }
+        assertEquals("hueRanges must contain at least one entry", error.message)
     }
 }
