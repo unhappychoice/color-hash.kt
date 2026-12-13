@@ -1,8 +1,9 @@
 name: CI
 
-on:
+'on':
   push:
     branches: [master]
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
   pull_request:
     branches: [master]
 
@@ -11,11 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
-    env:
-      JACOCO_XML_REPORT: lib/build/reports/jacoco/jacoco/jacoco.xml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -28,45 +28,57 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Verify README JitPack repository filter
-        run: ./tests/jitpack-content-filter.sh
-
-      - name: Check source formatting
-        run: ./gradlew spotlessCheck
-
-      - name: Build
-        run: ./gradlew assembleDebugUnitTest :lib:assembleDebugAndroidTest :lib:assembleRelease
-
-      - name: Run Android lint
-        run: ./gradlew :lib:lintDebug
-
-      - name: Run tests and verify coverage
-        run: ./gradlew test :lib:verifyCoverage
-
-      - name: Verify release dependencies
-        run: sh tests/release-dependencies.sh
-
-      - name: Create coverage report
+      - name: Set up Android SDK packages
         run: |
-          ./gradlew :lib:jacoco
-          test -s "$JACOCO_XML_REPORT"
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] ||
+             [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0"
+          fi
 
-      - name: Verify production classes and source annotations
+      - name: Set up Kotlin compiler
+        working-directory: ${{ runner.temp }}
         run: |
-          for class in ColorHash HSL RGB; do
-            grep -Fq "<class name=\"com/github/unhappychoice/colorhash/$class\"" "$JACOCO_XML_REPORT" || exit 1
-          done
-          report=lib/build/reports/jacoco/jacoco/html/com.github.unhappychoice.colorhash/ColorHash.kt.html
-          grep -Eq 'class="(fc|pc|nc)( |")' "$report"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output kotlin-compiler-2.4.21.zip \
+            https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip
+          echo '7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd  kotlin-compiler-2.4.21.zip' | sha256sum --check
+          unzip -q kotlin-compiler-2.4.21.zip
+          echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
 
-      - name: Verify coverage with a relocated build directory
-        run: sh tests/coverage-execution-data.sh
+      - name: Run project checks
+        env:
+          EXPECTED_RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: ./scripts/check.sh
+
+      - name: Store JaCoCo XML report
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Match the filename so overwrite can find the directly uploaded artifact.
+          name: jacoco.xml
+          path: lib/build/reports/jacoco/jacoco/jacoco.xml
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+
+  codecov:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Download JaCoCo XML report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jacoco.xml
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
           slug: ${{ github.repository }}
-          files: ${{ env.JACOCO_XML_REPORT }}
+          override_commit: ${{ github.sha }}
+          files: jacoco.xml
           disable_search: true
           fail_ci_if_error: true

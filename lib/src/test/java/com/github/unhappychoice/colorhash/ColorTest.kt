@@ -2,23 +2,90 @@ package com.github.unhappychoice.colorhash
 
 import android.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ColorTest {
-    @Test fun colorHashToColor_usesFixedHueAndSingleValuePalettes() {
-        listOf("", "color hash").forEach { input ->
-            val color = ColorHash(
+    @Test fun multipleHueRanges_wrapHueForAllColorConversions() {
+        val ranges = listOf(HueRange(300, 420), HueRange(120, 120))
+        val hash = ColorHash.withHueRanges("bk", ranges)
+        val hsl = hash.toHSL()
+
+        assertTrue(hsl.hue in 360.0..420.0)
+        val rgb = hsl.copy(hue = hsl.hue - 360).toRGB()
+        assertEquals(rgb, hash.toRGB())
+        assertEquals(rgb.toHex(), hash.toHexString())
+        assertEquals(rgb.toColor(), hash.toColor())
+        assertEquals(rgb.toColorPair(), hash.toColorPair())
+        assertEquals(120.0, ColorHash.withHueRanges("b", ranges).toHSL().hue, 0.0)
+    }
+
+    @Test fun renderedConversions_skipHashingWithSingletonEndpointLightness() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        val input = "a".repeat(100_000)
+        val expectedHSL = ColorHash(input).toHSL()
+        listOf(
+            Triple(0.0, 0, ColorPair(Color.BLACK, Color.WHITE)),
+            Triple(-0.0, 0, ColorPair(Color.BLACK, Color.WHITE)),
+            Triple(1.0, 255, ColorPair(Color.WHITE, Color.BLACK))
+        ).forEach { (endpoint, channel, pair) ->
+            listOf(listOf(endpoint), PreparedPalette(listOf(endpoint))).forEach { palette ->
+                val hash = ColorHash(input, lightness = palette)
+
+                assertEquals(RGB(channel, channel, channel), hash.toRGB())
+                assertEquals(if (channel == 0) "#000000" else "#ffffff", hash.toHexString())
+                assertEquals(pair.background, hash.toColor())
+                assertEquals(pair, hash.toColorPair())
+                assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+
+                assertEquals(expectedHSL.copy(lightness = endpoint), hash.toHSL())
+                assertTrue((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+            }
+        }
+    }
+
+    @Test fun renderedConversions_skipHashingWithFixedGrayscalePalettes() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        val input = "a".repeat(100_000)
+        val expectedHue = ColorHash(input).toHSL().hue
+        val background = Color.rgb(128, 128, 128)
+
+        listOf(0.0, -0.0).forEach { saturation ->
+            val hash = ColorHash(input, lightness = listOf(0.5), saturation = listOf(saturation))
+
+            assertEquals(RGB(128, 128, 128), hash.toRGB())
+            assertEquals("#808080", hash.toHexString())
+            assertEquals(background, hash.toColor())
+            assertEquals(ColorPair(background, Color.BLACK), hash.toColorPair())
+            assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+
+            assertEquals(HSL(expectedHue, saturation, 0.5), hash.toHSL())
+            assertTrue((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+        }
+    }
+
+    @Test fun packedConversions_skipHashingWhenAllHSLComponentsAreFixed() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        listOf("", "a".repeat(100_000)).forEach { input ->
+            val colorHash = ColorHash(
                 input,
                 lightness = listOf(0.5),
                 saturation = listOf(1.0),
                 minHue = 120,
                 maxHue = 120
-            ).toColor()
+            )
+            val background = Color.rgb(0, 255, 0)
 
-            assertEquals("Packed color for [$input]", Color.rgb(0, 255, 0), color)
+            assertEquals(background, colorHash.toColor())
+            assertEquals(ColorPair(background, Color.BLACK), colorHash.toColorPair())
+            assertFalse((rawHashDelegate.get(colorHash) as Lazy<*>).isInitialized())
         }
     }
 
@@ -38,15 +105,15 @@ class ColorTest {
 
     @Test fun String_toColor_should_return_android_color() {
         val color = "color hash".toColor()
-        assertEquals(Color.rgb(120, 82, 58), color)
+        assertEquals(Color.rgb(185, 197, 135), color)
     }
 
     @Test fun stringToColor_matchesDefaultConversionResults() {
         mapOf(
             "" to RGB(58, 120, 58),
-            "color hash" to RGB(120, 82, 58),
-            "hex color" to RGB(83, 92, 172),
-            "色🌈" to RGB(64, 109, 191)
+            "color hash" to RGB(185, 197, 135),
+            "hex color" to RGB(120, 98, 58),
+            "色🌈" to RGB(45, 48, 210)
         ).forEach { (input, rgb) ->
             val expected = Color.rgb(rgb.red, rgb.green, rgb.blue)
             val hash = ColorHash(input)
@@ -60,7 +127,24 @@ class ColorTest {
 
     @Test fun ColorHash_toColor_should_return_android_color() {
         val color = ColorHash("color hash").toColor()
-        assertEquals(Color.rgb(120, 82, 58), color)
+        assertEquals(Color.rgb(185, 197, 135), color)
+    }
+
+    @Test fun toColorPair_matchesRgbConversionAcrossPalettesAndHueRanges() {
+        val lightness = PreparedPalette(listOf(0.0, 0.6, 1.0))
+        val saturation = PreparedPalette(listOf(0.0, 0.7, 1.0))
+        listOf("", "a", "色🌈").forEach { input ->
+            listOf(
+                ColorHash(input),
+                ColorHash(input, lightness, saturation, minHue = 300, maxHue = 60),
+                ColorHash(input, lightness, saturation, minHue = -720, maxHue = 720)
+            ).forEach { hash ->
+                val expected = hash.toRGB().toColorPair()
+                repeat(2) {
+                    assertEquals("Color pair for [$input] in ${hash.minHue}..${hash.maxHue}", expected, hash.toColorPair())
+                }
+            }
+        }
     }
 
     @Test fun toColorPair_usesBlackTextOnLightBackground() {

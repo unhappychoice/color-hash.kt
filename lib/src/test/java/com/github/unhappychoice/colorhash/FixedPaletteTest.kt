@@ -2,6 +2,7 @@ package com.github.unhappychoice.colorhash
 
 import java.util.LinkedList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -9,6 +10,106 @@ import org.junit.Test
 
 class FixedPaletteTest {
     private val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
+
+    @Test
+    fun assignRGB_resolvesCollisionsInNaturalStringOrder() {
+        val ids = listOf("色🌈", "a", "")
+        val expected = mapOf("" to palette[0], "a" to palette[1], "色🌈" to palette[2])
+
+        assertEquals(expected, ColorHash.assignRGB(ids, palette))
+        assertEquals(expected, ColorHash.assignRGB(ids.reversed(), palette))
+        assertEquals(expected.keys.toList(), ColorHash.assignRGB(ids, palette).keys.toList())
+    }
+
+    @Test
+    fun assignRGB_deduplicatesInputsAndWrapsAroundThePalette() {
+        val swatches = palette.take(2)
+        val ids = listOf("b", "a", "a")
+        val withDuplicates = listOf(swatches[0], swatches[0].copy(), swatches[1])
+
+        assertEquals(swatches[1], ColorHash("a").toRGB(swatches))
+        assertEquals(swatches[1], ColorHash("b").toRGB(swatches))
+        val assigned = ColorHash.assignRGB(ids, withDuplicates)
+        assertEquals(mapOf("a" to swatches[1], "b" to swatches[0]), assigned)
+        assertSame(swatches[0], assigned.getValue("b"))
+    }
+
+    @Test
+    fun assignRGB_preservesLinearProbeOrderForManyCollidingIds() {
+        val swatches = List(256) { RGB(it, 0, 0) }
+        val ids = generateSequence(0) { it + 1 }
+            .map { "id-$it" }
+            .filter { ColorHash(it).toRGB(swatches) == swatches.last() }
+            .take(swatches.size)
+            .sorted()
+            .toList()
+        // A full batch starting at the last swatch takes it first, then fills from index zero.
+        val expected = ids.zip(listOf(swatches.last()) + swatches.dropLast(1))
+        val assigned = ColorHash.assignRGB(ids.reversed() + ids.first(), listOf(swatches.first()) + swatches)
+
+        assertEquals(expected, assigned.toList())
+    }
+
+    @Test
+    fun assignRGB_reusesPreparedSwatchesForSmallBatchesWithWraparound() {
+        val swatches = List(256) { RGB(it, 0, 0) }
+        val first = swatches.first()
+        val prepared = PreparedRGBPalette(listOf(first, first.copy()) + swatches.drop(1))
+        val ids = generateSequence(0) { it + 1 }
+            .map { "id-$it" }
+            .filter { ColorHash(it).toRGB(swatches) == swatches.last() }
+            .take(4)
+            .sorted()
+            .toList()
+
+        (ids.chunked(2) + listOf(ids)).forEach { batch ->
+            val expected = batch.zip(listOf(swatches.last()) + swatches)
+            val assigned = ColorHash.assignRGB(batch.reversed() + batch.first(), prepared)
+
+            assertEquals(expected, assigned.toList())
+            assertSame(first, assigned.getValue(batch[1]))
+        }
+    }
+
+    @Test
+    fun assignRGB_reflectsEditsToOrdinaryMutableListsBetweenCalls() {
+        val source = mutableListOf(palette[0], palette[0].copy(), palette[1])
+        val ids = listOf("b", "a")
+
+        assertEquals(listOf("a" to palette[1], "b" to palette[0]), ColorHash.assignRGB(ids, source).toList())
+
+        source[0] = palette[1]
+        source[2] = palette[1].copy()
+
+        assertEquals(listOf("a" to palette[0], "b" to palette[1]), ColorHash.assignRGB(ids, source).toList())
+    }
+
+    @Test
+    fun assignRGB_rejectsTooFewDistinctSwatches() {
+        listOf(emptyList(), listOf(palette[0], palette[0].copy())).forEach { swatches ->
+            val error = assertThrows(IllegalArgumentException::class.java) {
+                ColorHash.assignRGB(listOf("a", "b"), swatches)
+            }
+            assertEquals("palette must contain at least one distinct swatch per distinct ID", error.message)
+        }
+    }
+
+    @Test
+    fun assignRGB_returnsAnEmptyMapForNoIds() {
+        assertTrue(ColorHash.assignRGB(emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun assignRGB_doesNotReadSwatchesForNoIds() {
+        val swatches = object : AbstractList<RGB>() {
+            override val size: Int = 2
+
+            override fun get(index: Int): RGB =
+                throw AssertionError("Unexpected palette access at index $index")
+        }
+
+        assertTrue(ColorHash.assignRGB(emptyList(), swatches).isEmpty())
+    }
 
     @Test
     fun toRGB_selectsTheSameSwatchesFromAPreparedLinkedList() {
@@ -42,6 +143,26 @@ class FixedPaletteTest {
 
         expected.forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
         expected.reversed().forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
+        listOf(0.0, 1.0).forEach { endpoint ->
+            expected.forEach { (id, swatch) ->
+                val hash = ColorHash(id, lightness = listOf(endpoint))
+                hash.toRGB()
+                assertSame(swatch, hash.toRGB(palette))
+            }
+        }
+    }
+
+    @Test
+    fun toRGB_selectsExactSwatchesWhenLongInputsRequireHashReduction() {
+        val swatches = List(7) { RGB(it, 0, 0) }
+        val prepared = PreparedRGBPalette(swatches)
+        val expected = listOf("aaaaaaa" to swatches[5], "aaaaaaaa" to swatches[1])
+
+        expected.forEach { (id, swatch) ->
+            val hash = ColorHash(id)
+            assertSame(swatch, hash.toRGB(swatches))
+            assertSame(swatch, hash.toRGB(prepared))
+        }
     }
 
     @Test
@@ -71,11 +192,19 @@ class FixedPaletteTest {
     }
 
     @Test
-    fun toRGB_selectsTheOnlySwatchForDifferentIds() {
+    fun toRGB_selectsTheOnlySwatchWithoutInitializingTheRawHash() {
         val singleSwatch = listOf(palette[1])
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
 
-        assertSame(palette[1], ColorHash("a").toRGB(singleSwatch))
-        assertSame(palette[1], ColorHash("b").toRGB(singleSwatch))
+        listOf(singleSwatch, PreparedRGBPalette(singleSwatch)).forEach { swatches ->
+            listOf("", "a", "a".repeat(100_000)).forEach { id ->
+                val hash = ColorHash(id)
+
+                assertSame(palette[1], hash.toRGB(swatches))
+                assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+            }
+        }
     }
 
     @Test
