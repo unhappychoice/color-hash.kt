@@ -44,6 +44,24 @@ test "$original" = 'val initials = "AL"'
 test "$edited" = "$original"
 test "$crlf" = "$original"
 
+for suffix in ' ' "$(printf '\t')"; do
+    for fence in '```kotlin' '```'; do
+        extracted=$(fixture 'Usage' 'For an initials avatar,' |
+            awk -v fence="$fence" -v suffix="$suffix" '
+                !changed && $0 == fence {
+                    $0 = $0 suffix
+                    changed = 1
+                }
+                { print }
+            ' |
+            extract)
+        test "$extracted" = "$original"
+    done
+done
+
+preserved=$(printf '<!-- checked-example: initials-avatar -->\n```kotlin \t\n\tval initials = "AL" \t\n```\t \n' | extract)
+test "$preserved" = "$(printf '\tval initials = "AL" \t')"
+
 version=$(extract_release_version < docs/getting-started.md)
 crlf_version=$(to_crlf < docs/getting-started.md | extract_release_version)
 test -n "$version"
@@ -68,6 +86,6 @@ for convert in cat to_crlf; do
 
     printf '<!-- checked-example: initials-avatar -->\n<!-- checked-example: other -->\n```kotlin\nval other = 1\n```\n' |
         "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
-    printf '<!-- checked-example: initials-avatar -->\n```kotlin\nval initials = "AL"\n' |
+    printf '<!-- checked-example: initials-avatar -->\n```kotlin \t\nval initials = "AL"\n' |
         "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
 done
