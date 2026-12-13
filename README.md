@@ -81,11 +81,25 @@ dependencies {
 Use JDK 21 and install Android SDK Platform 35 and Build-Tools 36.0.0. Set `ANDROID_HOME` to your Android SDK directory. Clone this repository, then run the following from the repository root to publish the AAR from the verified source revision to Maven Local.
 
 ```sh
-git checkout --detach b9e63cbe30bed8d47efc7c1abc4f29d38366c7e1
+git checkout --detach f323b2a45bdcc270621368cb876aa973fd7fe00d
 ./gradlew :lib:publishToMavenLocal
 ```
 
-In your app project's `settings.gradle`, add `mavenLocal()` to `dependencyResolutionManagement.repositories`. Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
+In your app project's `settings.gradle`, add the following Maven Local entry to `dependencyResolutionManagement.repositories`. The filter allows only `com.github.unhappychoice:color-hash` to resolve from Maven Local.
+
+```groovy
+dependencyResolutionManagement {
+    repositories {
+        mavenLocal {
+            content {
+                includeModule("com.github.unhappychoice", "color-hash")
+            }
+        }
+    }
+}
+```
+
+Replace the JitPack dependency in your app module's `build.gradle` with the following. Substitute the version from `lib/build/publications/release/pom-default.xml` for `<version>`, then sync Gradle.
 
 ```groovy
 dependencies {

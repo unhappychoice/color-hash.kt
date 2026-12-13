@@ -28,10 +28,11 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Set up Android SDK Platform 35
+      - name: Set up Android SDK packages
         run: |
-          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] ||
+             [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0"
           fi
 
       - name: Set up Kotlin compiler

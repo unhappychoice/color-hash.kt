@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hue interpolation now divides the hue bucket by 359 instead of 1000. When upgrading from 0.2.0, the same ASCII ID and options can produce a different HSL-derived color. With default options, `ColorHash("(").toHSL().hue` changes from about 120.24° to 334.93°.
 - Encode non-ASCII UTF-16 code units before hashing to prevent adjacent values from cancelling. The encoding may change HSL colors and fixed RGB swatches for strings containing non-ASCII characters.
 
 ## [0.2.0](https://github.com/unhappychoice/color-hash.kt/compare/0.1.1...0.2.0) (2026-02-04)

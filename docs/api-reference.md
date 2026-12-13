@@ -41,7 +41,9 @@ val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° i
 
 ### Select from multiple hue ranges
 
-In the current source, pass an ordered, nonempty list of `HueRange` values to `ColorHash.withHueRanges`.
+Follow the [source installation instructions](../README.md#build-from-source) to use `ColorHash.withHueRanges` with an ordered, nonempty list of `HueRange` values.
+
+<!-- checked-example: multiple-hue-ranges -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
@@ -57,7 +59,9 @@ Each list entry has equal weight regardless of its width. The string hash select
 
 Endpoints follow the same interpolation rules as `minHue` and `maxHue`. Use `HueRange(300, 420)` for an increasing arc through zero or equal endpoints for a fixed hue. A one-entry list gives the same result as passing those endpoints to the constructor. The factory accepts the same `lightness` and `saturation` options, and the resulting `ColorHash` supports all output formats.
 
-With multiple ranges, the single-range properties `minHue` and `maxHue` report their defaults (0 and 360). Use `toHSL().hue` to read the generated hue.
+In the current source, read `hueRanges` to get the effective interpolation endpoints as an immutable, ordered list. The constructor exposes one entry with its `minHue` and `maxHue`. The factory preserves the order of its input, and later changes to that input leave both the exposed ranges and generated colors unchanged.
+
+For a single range, `minHue` and `maxHue` report its endpoints. With multiple ranges, they report their defaults (0 and 360). Use `toHSL().hue` to read the generated hue.
 
 ### Reuse custom palettes
 
@@ -128,7 +132,9 @@ val swatches = listOf("account-42", "account-43").map { id ->
 
 ### Assign distinct swatches to a set of IDs
 
-In the current source, use `ColorHash.assignRGB(ids, palette)` to get a `Map<String, RGB>` shared by a chart and its legend.
+Follow the [source installation instructions](../README.md#build-from-source) to use `ColorHash.assignRGB(ids, palette)` and get a `Map<String, RGB>` shared by a chart and its legend.
+
+<!-- checked-example: distinct-swatches -->
 
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash

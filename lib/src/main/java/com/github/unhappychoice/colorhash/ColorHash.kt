@@ -15,7 +15,7 @@ class ColorHash private constructor(
         saturation: List<Double>,
         val minHue: Int,
         val maxHue: Int,
-        private val hueRanges: List<HueRange>?
+        hueRanges: List<HueRange>?
 ) {
     constructor(
         string: String,
@@ -27,6 +27,9 @@ class ColorHash private constructor(
 
     val lightness: List<Double> = snapshotPalette(lightness)
     val saturation: List<Double> = snapshotPalette(saturation)
+
+    /** Immutable snapshot of the interpolation endpoints in selection order. */
+    val hueRanges: List<HueRange> = hueRanges ?: Collections.singletonList(HueRange(minHue, maxHue))
 
     companion object {
         val SEED = 131L
@@ -46,7 +49,10 @@ class ColorHash private constructor(
                 val range = ranges[0]
                 return ColorHash(string, lightness, saturation, range.min, range.max)
             }
-            return ColorHash(string, lightness, saturation, DEFAULT_MIN_HUE, DEFAULT_MAX_HUE, ranges)
+            return ColorHash(
+                string, lightness, saturation, DEFAULT_MIN_HUE, DEFAULT_MAX_HUE,
+                Collections.unmodifiableList(ranges)
+            )
         }
 
         /**
@@ -58,12 +64,12 @@ class ColorHash private constructor(
             val orderedIds = ids.toSortedSet()
             if (orderedIds.isEmpty()) return emptyMap()
 
-            val swatches = palette.distinct()
+            val swatches = if (palette is PreparedRGBPalette) palette.distinctSwatches else palette.distinct()
             require(orderedIds.size <= swatches.size) {
                 "palette must contain at least one distinct swatch per distinct ID"
             }
 
-            val available = AvailableSwatches(swatches.size)
+            val available = AvailableSwatches(swatches.size, orderedIds.size)
             return orderedIds.associateWith { id ->
                 val start = hashIndex(bkdrHash(id), swatches.size)
                 swatches[available.takeFrom(start)]
@@ -97,6 +103,10 @@ class ColorHash private constructor(
             val value = lightness[0]
             if (value == 0.0) return convert(0, 0, 0)
             if (value == 1.0) return convert(255, 255, 255)
+            if (saturation.size == 1 && saturation[0] == 0.0) {
+                val channel = Math.round(value * 255).toInt()
+                return convert(channel, channel, channel)
+            }
         }
         return withHSL { hue, saturation, lightness ->
             withRGBChannels(hue, saturation, lightness, convert)
@@ -117,8 +127,8 @@ class ColorHash private constructor(
             return convert(minHue.toDouble(), saturation[0], lightness[0])
         }
         val hash = rawHash
-        val range = hueRanges?.let { it[hashIndex(hash, it.size)] }
-        val hue = interpolateHue(hash, range?.min ?: minHue, range?.max ?: maxHue)
+        val range = hueRanges[hashIndex(hash, hueRanges.size)]
+        val hue = interpolateHue(hash, range.min, range.max)
         return withHashHSL(hash, lightness, saturation, hue, convert)
     }
 
@@ -131,24 +141,35 @@ class ColorHash private constructor(
     private val rawHash by lazy { bkdrHash(string) }
 }
 
-private class AvailableSwatches(private val size: Int) {
-    private val next = IntArray(size + 1) { it }
+private class AvailableSwatches(private val size: Int, assignmentCount: Int) {
+    // Keep the compact array for denser batches, where map entries cost more per index.
+    private val dense = if (assignmentCount > size / 16) IntArray(size + 1) { it } else null
+    private val sparse = if (dense == null) HashMap<Int, Int>() else null
 
     fun takeFrom(start: Int): Int {
         val candidate = find(start)
         val index = if (candidate == size) find(0) else candidate
-        next[index] = find(index + 1)
+        setSuccessor(index, find(index + 1))
         return index
     }
 
     // The last entry marks the end of the palette. Compress paths as occupied runs grow.
     private fun find(start: Int): Int {
         var index = start
-        while (next[index] != index) {
-            next[index] = next[next[index]]
-            index = next[index]
+        var next = successor(index)
+        while (next != index) {
+            val forward = successor(next)
+            setSuccessor(index, forward)
+            index = forward
+            next = successor(index)
         }
         return index
+    }
+
+    private fun successor(index: Int): Int = dense?.get(index) ?: sparse?.get(index) ?: index
+
+    private fun setSuccessor(index: Int, next: Int) {
+        if (dense != null) dense[index] = next else sparse!![index] = next
     }
 }
 
@@ -159,6 +180,7 @@ private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 private const val HUE_BUCKET_COUNT = 359
 private const val NON_ASCII_MARKER = 0x80
+private const val LEADING_NUL_MARKER = 0x81L
 private const val HASH_DIGIT_MASK = 0x7f
 
 private fun hashIndex(rawHash: Long, size: Int): Int =
@@ -188,7 +210,8 @@ private inline fun <T> withHashHSL(
 }
 
 internal fun bkdrHash(string: String): Long {
-    val initialHash = if (string.startsWith('\u0000')) 1L else 0L
+    // Reserve a digit below the multiplier that no encoded code unit emits.
+    val initialHash = if (string.startsWith('\u0000')) LEADING_NUL_MARKER else 0L
     val hash = string.fold(initialHash) { acc, value -> hashCodeUnit(acc, value.code) }
     return hashStep(hash, 'x'.code)
 }
