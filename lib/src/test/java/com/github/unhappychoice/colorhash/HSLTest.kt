@@ -20,7 +20,7 @@ class HSLTest {
         listOf(HSL::toRGB, HSL::toColor).forEach { convert ->
             listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { hue ->
                 val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
-                    convert(HSL(hue, 1.0, 0.5))
+                    val _ = convert(HSL(hue, 1.0, 0.5))
                 }
                 assertEquals("hue must be finite: $hue", error.message)
             }

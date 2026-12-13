@@ -96,7 +96,7 @@ class ColorHashTest {
                 colorHash::toColorPair
             ).forEach { convert ->
                 val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
-                    convert()
+                    val _ = convert()
                 }
                 assertEquals(convert.name, "$palette must contain at least one entry", error.message)
             }
