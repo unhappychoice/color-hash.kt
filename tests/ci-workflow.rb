@@ -31,6 +31,11 @@ check_step = steps.find { |step| step['run'] == './scripts/check.sh' }
 abort 'Expected release version checks to use the pushed tag' unless
   check_step&.dig('env', 'EXPECTED_RELEASE_VERSION') == "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
 
+notes_step = steps.fetch(steps.index(check_step) + 1)
+notes_command = 'ruby scripts/release-notes.rb "$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"'
+abort 'Expected release notes to run after project checks on tags' unless
+  notes_step['if'] == "github.ref_type == 'tag'" && notes_step['run'] == notes_command
+
 push_to_master = "github.event_name == 'push' && github.ref == 'refs/heads/master'"
 report = 'lib/build/reports/jacoco/jacoco/jacoco.xml'
 artifact = { 'name' => File.basename(report) }
@@ -89,6 +94,15 @@ sdk_setup = steps.find { |step| step['run'] == sdk_setup_command }
 abort 'Expected Android SDK setup to run unconditionally' if sdk_setup.key?('if')
 
 root = File.expand_path('..', __dir__)
+notes_script = 'scripts/release-notes.rb'
+notes, status = Open3.capture2('ruby', notes_script, '0.2.0', chdir: root)
+abort 'Expected notes for only the requested version' unless
+  status.success? && notes.start_with?("## Release 0.2.0\n\n- Configured Maven publishing") &&
+  !notes.include?('## [') && !notes.include?('Hue interpolation now divides')
+notes, error, status = Open3.capture3('ruby', notes_script, '999.999.999', chdir: root)
+abort 'Expected a missing version to fail without writing notes' unless
+  !status.success? && notes.empty? && error.include?('999.999.999')
+
 sdk_requirements = File.readlines(File.join(root, 'gradle/android-sdk.properties'), chomp: true)
                        .reject { |line| line.empty? || line.start_with?('#') }
                        .to_h { |line| line.split('=', 2) }
