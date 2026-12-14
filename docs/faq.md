@@ -2,7 +2,7 @@
 
 ## Gradle could not find `color-hash.kt`. What should I check?
 
-Check that your project's `settings.gradle` includes JitPack in `dependencyResolutionManagement.repositories`. If you use a content filter, allow the `com.github.unhappychoice:color-hash.kt` module. Check that your app module uses a published tag as the dependency version, then sync Gradle again. See [Getting started](getting-started.md) for the repository and dependency declarations.
+Check that your project's `settings.gradle` uses the JitPack `exclusiveContent` filter for `com.github.unhappychoice:color-hash.kt` in `dependencyResolutionManagement.repositories`. Gradle searches JitPack alone for the requested version. Check that your app module uses a published tag as the dependency version, then sync Gradle again. See [Getting started](getting-started.md) for the repository and dependency declarations.
 
 ## Why do two users have the same color?
 

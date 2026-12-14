@@ -53,14 +53,18 @@ fun applyAvatarColors(avatar: TextView) {
 
 ## Installation
 
-Add JitPack to the `dependencyResolutionManagement.repositories` block in your project's `settings.gradle`:
+Add JitPack to the `dependencyResolutionManagement.repositories` block in your project's `settings.gradle`. Keep your existing repositories. Gradle resolves `com.github.unhappychoice:color-hash.kt` exclusively from JitPack.
 
 ```groovy
 dependencyResolutionManagement {
     repositories {
-        maven {
-            url = uri("https://jitpack.io")
-            content {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri("https://jitpack.io")
+                }
+            }
+            filter {
                 includeModule("com.github.unhappychoice", "color-hash.kt")
             }
         }
@@ -85,13 +89,16 @@ git checkout --detach f323b2a45bdcc270621368cb876aa973fd7fe00d
 ./gradlew :lib:publishToMavenLocal
 ```
 
-In your app project's `settings.gradle`, add the following Maven Local entry to `dependencyResolutionManagement.repositories`. The filter allows only `com.github.unhappychoice:color-hash` to resolve from Maven Local.
+In your app project's `settings.gradle`, add the following Maven Local entry to `dependencyResolutionManagement.repositories`. Keep your existing repositories. Gradle resolves `com.github.unhappychoice:color-hash` exclusively from Maven Local.
 
 ```groovy
 dependencyResolutionManagement {
     repositories {
-        mavenLocal {
-            content {
+        exclusiveContent {
+            forRepository {
+                mavenLocal()
+            }
+            filter {
                 includeModule("com.github.unhappychoice", "color-hash")
             }
         }
