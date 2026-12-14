@@ -3,9 +3,10 @@ set -eu
 
 cd "$(dirname "$0")/.."
 . ./tests/extract-source-revision.sh
+. ./gradle/android-sdk.properties
 test_dir=$(mktemp -d "$PWD/.api-examples-test.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
-android_jar="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}/platforms/android-35/android.jar"
+android_jar="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}/platforms/android-${android_compile_sdk}/android.jar"
 api_reference=docs/api-reference.md
 getting_started=docs/getting-started.md
 source_dir=lib/src/main/java/com/github/unhappychoice/colorhash
