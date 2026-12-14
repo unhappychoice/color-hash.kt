@@ -20,9 +20,13 @@ scmVersion {
 
 version = scmVersion.version
 
+def androidSdk = new Properties()
+rootProject.file('gradle/android-sdk.properties').withInputStream { androidSdk.load(it) }
+
 android {
     namespace = 'com.github.unhappychoice.colorhash'
-    compileSdk 35
+    compileSdk androidSdk.getProperty('android_compile_sdk').toInteger()
+    buildToolsVersion androidSdk.getProperty('android_build_tools')
 
     lint {
         warningsAsErrors = true
