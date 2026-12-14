@@ -76,20 +76,22 @@ fun main() {
     checkPaletteMutation(expectedLightness = 0.5, expectedSaturation = 0.35)
 }
 KOTLIN
+avatar_revision=$(extract_source_revision avatar-source < README.md)
+extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
+set --
+if [ "$avatar_revision" = "$revision" ]; then
+    set -- "$test_dir/AvatarExample.kt"
+fi
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/newer.jar" \
     "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt" \
-    "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
+    "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$@"
 java -jar "$test_dir/newer.jar"
 
-avatar_revision=$(extract_source_revision avatar-source < README.md)
-avatar_sources=newer
 if [ "$avatar_revision" != "$revision" ]; then
-    avatar_sources=avatar
-    extract_sources "$avatar_revision" "$avatar_sources"
+    extract_sources "$avatar_revision" avatar
+    "${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/avatar.jar" \
+        "$test_dir/avatar/$source_dir/"*.kt "$test_dir/AvatarExample.kt"
 fi
-extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
-"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/avatar.jar" \
-    "$test_dir/$avatar_sources/$source_dir/"*.kt "$test_dir/AvatarExample.kt"
 
 fixed_revision=$(extract_source_revision fixed-rgb-source < "$api_reference")
 extract_sources "$fixed_revision" fixed
