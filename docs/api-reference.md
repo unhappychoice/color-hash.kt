@@ -111,11 +111,13 @@ val swatch = ColorHash("account-42").toRGB(palette)
 val hex = swatch.toHex() // #ea4335
 ```
 
+At [source revision `5a794b2`][fixed-rgb-source], the hash update divides the accumulator by 137 using integer division when it exceeds `MAX_SAFE_LONG`. The current source takes the remainder modulo `MAX_SAFE_LONG` at that step, so the same ASCII ID and ordered palette select `#1a73e8`.
+
 On Android, call `swatch.toColor()` to get the opaque packed color integer.
 
 In the current source, call `swatch.toColorPair()` to keep the exact swatch as the background and apply the same text contrast rule as `ColorHash.toColorPair()`.
 
-The same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments.
+Within the same library version or source revision, the same ID and ordered palette select the same swatch regardless of the order in which IDs are encountered. Different IDs can share a swatch. Adding, removing, replacing, or reordering swatches can change assignments. Upgrading to a version or revision with a different hash implementation can also change assignments, even when the ID and palette stay the same.
 
 ### Reuse fixed RGB palettes
 
