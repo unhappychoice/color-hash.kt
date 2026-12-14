@@ -48,7 +48,32 @@ $0 == marker {
 generate
 cmp "$README_EXAMPLE_TEST_DIR/original.kt" "$source"
 
-sed "/^$marker\$/d" README.md > "$fixture"
+decoy() {
+    cat <<'MARKDOWN'
+````markdown
+```
+<!-- checked-example: readme-usage -->
+```kotlin
+val preview = "decoy"
+```
+`````
+
+   ~~~~ markdown
+~~~
+````
+<!-- checked-example: readme-usage -->
+  ~~~~~
+MARKDOWN
+}
+
+{
+    decoy
+    cat README.md
+} > "$fixture"
+generate
+cmp "$README_EXAMPLE_TEST_DIR/original.kt" "$source"
+
+decoy > "$fixture"
 expect_failure 'missing marker'
 
 cp README.md "$fixture"

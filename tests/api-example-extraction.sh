@@ -44,6 +44,22 @@ test "$original" = 'val initials = "AL"'
 test "$edited" = "$original"
 test "$crlf" = "$original"
 
+for opening in '````markdown' '   ~~~~ markdown'; do
+    case "$opening" in
+        *'~'*) closing='  ~~~~~' ;;
+        *) closing='`````' ;;
+    esac
+    decoy=$(printf '%s\n```\n<!-- checked-example: initials-avatar -->\n```kotlin\nval initials = "decoy"\n```\n%s\n' "$opening" "$closing")
+    for convert in cat to_crlf; do
+        printf '%s\n' "$decoy" | "$convert" | expect_failure 'missing marker'
+        extracted=$({
+            printf '%s\n\n' "$decoy"
+            fixture 'Usage' 'For an initials avatar,'
+        } | "$convert" | extract)
+        test "$extracted" = "$original"
+    done
+done
+
 for suffix in ' ' "$(printf '\t')"; do
     for fence in '```kotlin' '```'; do
         extracted=$(fixture 'Usage' 'For an initials avatar,' |
