@@ -16,6 +16,14 @@ abort 'Expected the test job to run on Ubuntu for every CI event' unless
 abort 'Expected read-only contents access in the test job' unless job['permissions'] == { 'contents' => 'read' }
 
 steps = job.fetch('steps')
+kotlin_setup = steps.find { |step| step['name'] == 'Set up Kotlin compiler' }.fetch('run')
+download, checksum, extract = kotlin_setup.gsub(/\\\n\s*/, ' ').lines
+retry_options = ['--retry 3', '--max-time 60', '--retry-max-time 180']
+abort 'Expected Kotlin downloads to retry with a 60-second transfer limit and a 180-second retry window' unless
+  download&.start_with?('curl ') && retry_options.all? { |option| download.include?(" #{option} ") }
+abort 'Expected the Kotlin ZIP checksum to be verified before extraction' unless
+  checksum&.include?('| sha256sum --check') && extract&.start_with?('unzip ')
+
 check_step = steps.find { |step| step['run'] == './scripts/check.sh' }
 abort 'Expected release version checks to use the pushed tag' unless
   check_step&.dig('env', 'EXPECTED_RELEASE_VERSION') == "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
