@@ -1,0 +1,12 @@
+site_name: color-hash.kt
+site_url: https://unhappychoice.github.io/color-hash.kt/
+repo_url: https://github.com/unhappychoice/color-hash.kt
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - API reference: api-reference.md
+  - FAQ and troubleshooting: faq.md
+  - Architecture: architecture.md
+validation:
+  links:
+    anchors: warn
