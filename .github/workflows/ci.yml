@@ -36,10 +36,10 @@ jobs:
         run: |
           curl --fail --silent --show-error --location --retry 3 \
             --max-time 60 --retry-max-time 180 \
-            --output kotlin-compiler-2.4.21.zip \
-            https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip
-          echo '7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd  kotlin-compiler-2.4.21.zip' | sha256sum --check
-          unzip -q kotlin-compiler-2.4.21.zip
+            --output kotlin-compiler-2.5.0.zip \
+            https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
+          echo 'eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27  kotlin-compiler-2.5.0.zip' | sha256sum --check
+          unzip -q kotlin-compiler-2.5.0.zip
           echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
 
       - name: Run project checks
