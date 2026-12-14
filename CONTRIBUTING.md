@@ -5,7 +5,7 @@
 1. Fork and clone the repository, then create a branch from `master`.
 2. Install JDK 21 to match CI and make it the Java version used by Gradle.
 3. Set `ANDROID_HOME` to your Android SDK directory and run `sh scripts/setup-android-sdk.sh` to install the SDK platform and Build-Tools declared in [gradle/android-sdk.properties](gradle/android-sdk.properties). The script uses the SDK command-line tools installed under `cmdline-tools/latest`.
-4. Install Kotlin compiler 2.4.21 and put `kotlinc` on your path. The versioned documentation check needs the release tags and history for the revisions cited in the docs. If you cloned with `--depth`, run `git fetch --unshallow --tags`.
+4. Install Kotlin compiler 2.5.0 and put `kotlinc` on your path. The versioned documentation check needs the release tags and history for the revisions cited in the docs. If you cloned with `--depth`, run `git fetch --unshallow --tags`.
 5. Install Ruby with `YAML.safe_load_file` support and put `ruby` on your path for the CI workflow check.
 6. Install Python 3 and put `python3` on your path for the release dependency checks.
 
