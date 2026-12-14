@@ -15,7 +15,7 @@ class ColorHash private constructor(
         saturation: List<Double>,
         val minHue: Int,
         val maxHue: Int,
-        hueRanges: List<HueRange>?
+        hueRanges: HueRangeSnapshot?
 ) {
     constructor(
         string: String,
@@ -29,7 +29,8 @@ class ColorHash private constructor(
     val saturation: List<Double> = snapshotPalette(saturation)
 
     /** Immutable snapshot of the interpolation endpoints in selection order. */
-    val hueRanges: List<HueRange> = hueRanges ?: Collections.singletonList(HueRange(minHue, maxHue))
+    val hueRanges: List<HueRange> =
+        hueRanges ?: HueRangeSnapshot(Collections.singletonList(HueRange(minHue, maxHue)))
 
     companion object {
         val SEED = 131L
@@ -43,15 +44,15 @@ class ColorHash private constructor(
             lightness: List<Double> = DEFAULT_PALETTE,
             saturation: List<Double> = DEFAULT_PALETTE
         ): ColorHash {
-            val ranges = ArrayList(hueRanges)
+            val ranges = hueRanges as? HueRangeSnapshot ?: HueRangeSnapshot(ArrayList(hueRanges))
             require(ranges.isNotEmpty()) { "hueRanges must contain at least one entry" }
             if (ranges.size == 1) {
                 val range = ranges[0]
-                return ColorHash(string, lightness, saturation, range.min, range.max)
+                return ColorHash(string, lightness, saturation, range.min, range.max, ranges)
             }
             return ColorHash(
                 string, lightness, saturation, DEFAULT_MIN_HUE, DEFAULT_MAX_HUE,
-                Collections.unmodifiableList(ranges)
+                ranges
             )
         }
 
@@ -139,6 +140,14 @@ class ColorHash private constructor(
     private val lightnessValidation = this.lightness.paletteValidation()
     private val saturationValidation = this.saturation.paletteValidation()
     private val rawHash by lazy { bkdrHash(string) }
+}
+
+private class HueRangeSnapshot(private val ranges: List<HueRange>) :
+    java.util.AbstractList<HueRange>(), RandomAccess {
+    override val size: Int
+        get() = ranges.size
+
+    override fun get(index: Int): HueRange = ranges[index]
 }
 
 private class AvailableSwatches(private val size: Int, assignmentCount: Int) {

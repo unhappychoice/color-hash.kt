@@ -1,6 +1,8 @@
 package com.github.unhappychoice.colorhash
 
+import java.util.Collections
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,6 +55,25 @@ class HueRangeTest {
     }
 
     @Test
+    fun reusesTheOrderedSnapshotAcrossHashes() {
+        val configuredRanges = List(128) { HueRange(it * 2, it * 2 + 1) }
+        val ranges = configuredRanges.toMutableList()
+        val snapshot = ColorHash.withHueRanges("account", Collections.unmodifiableList(ranges)).hueRanges
+        ranges.reverse()
+
+        assertEquals(configuredRanges, snapshot)
+        (0..255).forEach {
+            val id = "account-$it"
+            val reused = ColorHash.withHueRanges(id, snapshot)
+            val copied = ColorHash.withHueRanges(id, configuredRanges)
+
+            assertSame(snapshot, reused.hueRanges)
+            assertEquals(copied.toHSL(), reused.toHSL())
+            assertEquals(copied.toHexString(), reused.toHexString())
+        }
+    }
+
+    @Test
     fun matchesTheLegacyConstructorForOneRange() {
         val hash = ColorHash.withHueRanges("bk", listOf(HueRange(300, 420)))
         val legacy = ColorHash("bk", minHue = 300, maxHue = 420)
@@ -62,6 +83,8 @@ class HueRangeTest {
         assertEquals(legacy.hueRanges, hash.hueRanges)
         assertEquals(legacy.toHSL(), hash.toHSL())
         assertEquals(legacy.toHexString(), hash.toHexString())
+        assertSame(hash.hueRanges, ColorHash.withHueRanges("other", hash.hueRanges).hueRanges)
+        assertSame(legacy.hueRanges, ColorHash.withHueRanges("other", legacy.hueRanges).hueRanges)
     }
 
     @Test
