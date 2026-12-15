@@ -2,6 +2,17 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+set --
+for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
+    if [ -f "$workflow" ]; then
+        set -- "$@" "$workflow"
+    fi
+done
+if [ "$#" -eq 0 ]; then
+    echo "Expected at least one workflow in .github/workflows." >&2
+    exit 1
+fi
+
 awk '
     /^[[:space:]]*(-[[:space:]]+)?uses:/ {
         count++
@@ -19,4 +30,4 @@ awk '
         }
         exit (failed || !count)
     }
-' .github/workflows/ci.yml
+' "$@"
