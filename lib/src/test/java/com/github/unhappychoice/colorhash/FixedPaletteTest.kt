@@ -95,6 +95,29 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun assignRGB_stopsReadingAtTheFirstExcessDistinctId() {
+        var consumed = 0
+        val ids = sequenceOf("a", "b", "c").onEach { consumed++ }.constrainOnce().asIterable()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ColorHash.assignRGB(ids, palette.take(1))
+        }
+        assertEquals(2, consumed)
+    }
+
+    @Test
+    fun assignRGB_countsOnlyDistinctIdsAndSwatchesBeforeStopping() {
+        var consumed = 0
+        val ids = sequenceOf("a", "a", "b", "c").onEach { consumed++ }.asIterable()
+        val swatches = PreparedRGBPalette(listOf(palette[0], palette[0].copy()))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ColorHash.assignRGB(ids, swatches)
+        }
+        assertEquals(3, consumed)
+    }
+
+    @Test
     fun assignRGB_returnsAnEmptyMapForNoIds() {
         assertTrue(ColorHash.assignRGB(emptyList(), emptyList()).isEmpty())
     }

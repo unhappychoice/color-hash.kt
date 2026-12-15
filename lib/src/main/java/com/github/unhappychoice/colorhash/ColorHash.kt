@@ -62,12 +62,16 @@ class ColorHash private constructor(
          * @throws IllegalArgumentException if there are fewer distinct swatches than distinct IDs.
          */
         fun assignRGB(ids: Iterable<String>, palette: List<RGB>): Map<String, RGB> {
-            val orderedIds = ids.toSortedSet()
-            if (orderedIds.isEmpty()) return emptyMap()
+            val iterator = ids.iterator()
+            if (!iterator.hasNext()) return emptyMap()
 
             val swatches = if (palette is PreparedRGBPalette) palette.distinctSwatches else palette.distinct()
-            require(orderedIds.size <= swatches.size) {
-                "palette must contain at least one distinct swatch per distinct ID"
+            val orderedIds = sortedSetOf<String>()
+            iterator.forEach { id ->
+                orderedIds.add(id)
+                require(orderedIds.size <= swatches.size) {
+                    "palette must contain at least one distinct swatch per distinct ID"
+                }
             }
 
             val available = AvailableSwatches(swatches.size, orderedIds.size)
