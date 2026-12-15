@@ -23,6 +23,10 @@ extract_sources() {
 version=$(extract_release_version < "$getting_started")
 grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
 extract_sources "$version" release
+{
+    printf 'package com.github.unhappychoice.example\n\n'
+    extract_example readme-usage README.md
+} > "$test_dir/ReadmeExample.kt"
 extract_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
 extract_example android-view "$getting_started" > "$test_dir/ViewExample.kt"
 extract_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
@@ -62,7 +66,7 @@ fun main() {
 KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/release.jar" \
     "$test_dir/release/$source_dir/"*.kt "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
-    "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt"
+    "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 java -jar "$test_dir/release.jar"
 
 revision=$(extract_source_revision newer-source < "$api_reference")
