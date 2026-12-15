@@ -11,9 +11,7 @@ api_reference=docs/api-reference.md
 getting_started=docs/getting-started.md
 source_dir=lib/src/main/java/com/github/unhappychoice/colorhash
 
-extract_example() {
-    awk -v id="$1" -f tests/extract-api-example.awk "$2"
-}
+. ./tests/extract-example.sh
 
 extract_sources() {
     mkdir "$test_dir/$2"

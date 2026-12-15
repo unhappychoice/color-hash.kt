@@ -4,8 +4,13 @@ set -eu
 cd "$(dirname "$0")/.."
 . ./tests/extract-source-revision.sh
 
+test_dir=$(mktemp -d "$PWD/.example-extraction-test.XXXXXX")
+trap 'rm -rf "$test_dir"' EXIT
+. ./tests/extract-example.sh
+
 extract() {
-    awk -v id=initials-avatar -f tests/extract-api-example.awk
+    cat > "$test_dir/fixture.md"
+    extract_example initials-avatar "$test_dir/fixture.md"
 }
 
 to_crlf() {
@@ -34,7 +39,7 @@ expect_failure() {
         printf 'Expected initials-avatar extraction to fail with %s\n' "$1" >&2
         return 1
     fi
-    printf '%s\n' "$diagnostic" | grep -F "checked example 'initials-avatar': $1" > /dev/null
+    printf '%s\n' "$diagnostic" | grep -F "fixture.md: checked example 'initials-avatar': $1" > /dev/null
 }
 
 original=$(fixture 'Usage' 'For an initials avatar,' | extract)
@@ -49,7 +54,7 @@ for opening in '````markdown' '   ~~~~ markdown'; do
         *'~'*) closing='  ~~~~~' ;;
         *) closing='`````' ;;
     esac
-    decoy=$(printf '%s\n```\n<!-- checked-example: initials-avatar -->\n```kotlin\nval initials = "decoy"\n```\n%s\n' "$opening" "$closing")
+    decoy=$(printf '%s\n~~~\n```\n<!-- checked-example: initials-avatar -->\n```kotlin\nval initials = "decoy"\n```\n%s\n' "$opening" "$closing")
     for convert in cat to_crlf; do
         printf '%s\n' "$decoy" | "$convert" | expect_failure 'missing marker'
         extracted=$({
@@ -105,6 +110,10 @@ for convert in cat to_crlf; do
         printf '\n<!-- checked-example: initials-avatar -->\n'
     } | "$convert" | expect_failure 'duplicate marker'
 
+    for body in '' '```java\nval other = 1\n```' '```kotlin\n \t\n```'; do
+        printf '<!-- checked-example: initials-avatar -->\n%b\n' "$body" |
+            "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
+    done
     printf '<!-- checked-example: initials-avatar -->\n<!-- checked-example: other -->\n```kotlin\nval other = 1\n```\n' |
         "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
     printf '<!-- checked-example: initials-avatar -->\n```kotlin \t\nval initials = "AL"\n' |

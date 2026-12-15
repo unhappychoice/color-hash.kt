@@ -35,47 +35,20 @@ expect_failure() {
     fi
 }
 
-cp README.md "$fixture"
-generate
-cp "$source" "$README_EXAMPLE_TEST_DIR/original.kt"
-
-awk -v marker="$marker" '
-/^## / { next }
-$0 == marker {
-    print "## Examples\n"
-    print "```kotlin\nval preview = 1\n```"
-} { print }' README.md > "$fixture"
-generate
-cmp "$README_EXAMPLE_TEST_DIR/original.kt" "$source"
-
-decoy() {
-    cat <<'MARKDOWN'
-````markdown
+cat > "$fixture" <<'MARKDOWN'
+<!-- checked-example: other -->
+```kotlin
+val preview = 1
 ```
+
 <!-- checked-example: readme-usage -->
 ```kotlin
-val preview = "decoy"
+val usage = 2
 ```
-`````
-
-   ~~~~ markdown
-~~~
-````
-<!-- checked-example: readme-usage -->
-  ~~~~~
 MARKDOWN
-}
-
-{
-    decoy
-    cat README.md
-} > "$fixture"
 generate
-cmp "$README_EXAMPLE_TEST_DIR/original.kt" "$source"
+printf 'package com.github.unhappychoice.example\n\nval usage = 2\n' |
+    cmp - "$source"
 
-decoy > "$fixture"
-expect_failure 'missing marker'
-
-cp README.md "$fixture"
 printf '\n%s\n' "$marker" >> "$fixture"
 expect_failure 'duplicate marker'
