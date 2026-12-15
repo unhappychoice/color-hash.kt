@@ -11,6 +11,7 @@ class HSLTest {
         val invalidValues = listOf(Double.NaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, -0.5, 1.5)
         invalidValues.forEach { value ->
             assertInvalidComponent("saturation", value, HSL(0.0, value, 0.5))
+            assertInvalidComponent("lightness", value, HSL(0.0, 0.0, value))
             assertInvalidComponent("lightness", value, HSL(0.0, 1.0, value))
         }
     }
@@ -19,10 +20,12 @@ class HSLTest {
     fun conversions_shouldRejectNonFiniteHues() {
         listOf(HSL::toRGB, HSL::toColor).forEach { convert ->
             listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { hue ->
-                val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
-                    val _ = convert(HSL(hue, 1.0, 0.5))
+                listOf(0.0, 1.0).forEach { saturation ->
+                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                        val _ = convert(HSL(hue, saturation, 0.5))
+                    }
+                    assertEquals("hue must be finite: $hue", error.message)
                 }
-                assertEquals("hue must be finite: $hue", error.message)
             }
         }
     }
@@ -61,11 +64,6 @@ class HSLTest {
     }
 
     @Test
-    fun toRGB_shouldRoundHalfIntensityUpAtChannelEndpoints() {
-        assertEquals(RGB(128, 128, 128), HSL(0.0, 0.0, 0.5).toRGB())
-    }
-
-    @Test
     fun toRGB_shouldRoundHalfIntensityUpAfterWrappingMultipleTurns() {
         val expected = RGB(0, 255, 128)
         assertEquals(expected, HSL(870.0, 1.0, 0.5).toRGB())
@@ -77,6 +75,8 @@ class HSLTest {
         mapOf(
             0.0 to RGB(0, 0, 0),
             0.25 to RGB(64, 64, 64),
+            0.3 to RGB(76, 76, 76),
+            0.5 to RGB(128, 128, 128),
             0.75 to RGB(191, 191, 191),
             1.0 to RGB(255, 255, 255)
         ).forEach { (lightness, expected) ->
