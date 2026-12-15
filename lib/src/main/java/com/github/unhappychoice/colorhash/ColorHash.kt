@@ -105,7 +105,7 @@ class ColorHash private constructor(
             if (value == 0.0) return convert(0, 0, 0)
             if (value == 1.0) return convert(255, 255, 255)
             if (saturation.size == 1 && saturation[0] == 0.0) {
-                val channel = Math.round(value * 255).toInt()
+                val channel = grayscaleChannel(value)
                 return convert(channel, channel, channel)
             }
         }

@@ -70,6 +70,25 @@ class ColorTest {
         }
     }
 
+    @Test fun renderedConversions_matchHSLNearGrayscaleRoundingBoundaries() {
+        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
+        rawHashDelegate.isAccessible = true
+        listOf(0.3 to "#4c4c4c", Math.nextUp(0.3) to "#4d4d4d", 0.5 to "#808080").forEach { (lightness, hex) ->
+            val hash = ColorHash("a", lightness = listOf(lightness), saturation = listOf(0.0))
+            val rgb = hash.toRGB()
+            val color = hash.toColor()
+            val pair = hash.toColorPair()
+            assertEquals(hex, hash.toHexString())
+            assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+
+            val expected = hash.toHSL().toRGB()
+            assertEquals(hex, expected.toHex())
+            assertEquals(expected, rgb)
+            assertEquals(expected.toColor(), color)
+            assertEquals(expected.toColorPair(), pair)
+        }
+    }
+
     @Test fun packedConversions_skipHashingWhenAllHSLComponentsAreFixed() {
         val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
         rawHashDelegate.isAccessible = true

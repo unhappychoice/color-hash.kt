@@ -42,6 +42,10 @@ internal inline fun <T> withRGBChannels(
     )
 }
 
+internal fun grayscaleChannel(lightness: Double): Int = roundChannel(lightness) {
+    (BigDecimal(lightness) * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
+}
+
 private inline fun channel(hue: Double, p: Double, q: Double, exact: () -> Int): Int {
     val wrappedHue = when {
         hue < 0.0 -> hue + 360.0
@@ -55,6 +59,10 @@ private inline fun channel(hue: Double, p: Double, q: Double, exact: () -> Int):
         wrappedHue < 240.0 -> p + (q - p) * ((240.0 - wrappedHue) / 60.0)
         else -> p
     }
+    return roundChannel(value, exact)
+}
+
+private inline fun roundChannel(value: Double, exact: () -> Int): Int {
     val scaled = value * 255
     // Recalculate near half steps, where floating-point error can change the rounding direction.
     return if (abs(scaled - floor(scaled) - 0.5) < 1e-12) exact()
