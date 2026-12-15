@@ -59,9 +59,13 @@ Each list entry has equal weight regardless of its width. The string hash select
 
 Endpoints follow the same interpolation rules as `minHue` and `maxHue`. Use `HueRange(300, 420)` for an increasing arc through zero or equal endpoints for a fixed hue. A one-entry list gives the same result as passing those endpoints to the constructor. The factory accepts the same `lightness` and `saturation` options, and the resulting `ColorHash` supports all output formats.
 
-In the current source, read `hueRanges` to get the effective interpolation endpoints as an immutable, ordered list. The constructor exposes one entry with its `minHue` and `maxHue`. The factory preserves the order of its input, and later changes to that input leave both the exposed ranges and generated colors unchanged.
-
 For a single range, `minHue` and `maxHue` report its endpoints. With multiple ranges, they report their defaults (0 and 360). Use `toHSL().hue` to read the generated hue.
+
+### Read the configured hue ranges
+
+The README's source revision `f323b2a` supports `withHueRanges()` but keeps `hueRanges` private. To read `ColorHash.hueRanges`, check out [source revision `3a9e219`][hue-ranges-source] in place of `f323b2a` before running `./gradlew :lib:publishToMavenLocal`.
+
+The property returns an immutable, ordered list of `HueRange` values. The constructor exposes one range from `minHue` to `maxHue`. The factory preserves the order of its input, and later changes to that input leave both the exposed ranges and generated colors unchanged.
 
 ### Reuse custom palettes
 
@@ -160,5 +164,6 @@ Reordering the IDs produces the same assignments. Changing the set of IDs or the
 See [Architecture](architecture.md) for the implementation and where to start contributing.
 
 [newer-source]: https://github.com/unhappychoice/color-hash.kt/tree/a1998007b54857c888c655992ecd8b1ef19b6a2b
+[hue-ranges-source]: https://github.com/unhappychoice/color-hash.kt/tree/3a9e2190ce185625429731d74f14adb15f7a6209
 [fixed-rgb-source]: https://github.com/unhappychoice/color-hash.kt/tree/5a794b24cb0119595bce01f2d2625c97172bc0af
 [prepared-rgb-source]: https://github.com/unhappychoice/color-hash.kt/tree/73b439f9babe43bab154f6b79ac848ce2cf8584c
