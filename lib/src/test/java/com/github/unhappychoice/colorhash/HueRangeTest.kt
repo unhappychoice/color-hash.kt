@@ -9,10 +9,25 @@ import org.junit.Test
 
 class HueRangeTest {
     @Test
-    fun exposesTheConstructorRange() {
+    fun sharesTheImmutableDefaultRangeAcrossHashes() {
+        val hash = ColorHash("hex color")
+        val explicit = ColorHash("other", minHue = 0, maxHue = 360)
+
+        assertSame(hash.hueRanges, ColorHash("account").hueRanges)
+        assertSame(hash.hueRanges, explicit.hueRanges)
+        assertEquals(listOf(HueRange(0, 360)), hash.hueRanges)
+        assertThrows(UnsupportedOperationException::class.java) {
+            (hash.hueRanges as MutableList<HueRange>)[0] = HueRange(30, 90)
+        }
+        assertEquals("#78623a", hash.toHexString())
+    }
+
+    @Test
+    fun preservesCustomConstructorRanges() {
         val hash = ColorHash("account", minHue = 300, maxHue = 60)
 
-        assertEquals(listOf(HueRange(0, 360)), ColorHash("account").hueRanges)
+        assertEquals(listOf(HueRange(0, 60)), ColorHash("account", maxHue = 60).hueRanges)
+        assertEquals(listOf(HueRange(300, 360)), ColorHash("account", minHue = 300).hueRanges)
         assertEquals(listOf(HueRange(300, 60)), hash.hueRanges)
         assertThrows(UnsupportedOperationException::class.java) {
             (hash.hueRanges as MutableList<HueRange>)[0] = HueRange(0, 360)
