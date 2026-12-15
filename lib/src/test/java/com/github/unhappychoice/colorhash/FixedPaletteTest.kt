@@ -194,15 +194,13 @@ class FixedPaletteTest {
     @Test
     fun toRGB_selectsTheOnlySwatchWithoutInitializingTheRawHash() {
         val singleSwatch = listOf(palette[1])
-        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
-        rawHashDelegate.isAccessible = true
 
         listOf(singleSwatch, PreparedRGBPalette(singleSwatch)).forEach { swatches ->
             listOf("", "a", "a".repeat(100_000)).forEach { id ->
                 val hash = ColorHash(id)
 
                 assertSame(palette[1], hash.toRGB(swatches))
-                assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+                assertFalse(hash.isRawHashInitialized())
             }
         }
     }
