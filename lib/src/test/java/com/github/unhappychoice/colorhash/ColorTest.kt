@@ -25,8 +25,6 @@ class ColorTest {
     }
 
     @Test fun renderedConversions_skipHashingWithSingletonEndpointLightness() {
-        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
-        rawHashDelegate.isAccessible = true
         val input = "a".repeat(100_000)
         val expectedHSL = ColorHash(input).toHSL()
         listOf(
@@ -41,17 +39,15 @@ class ColorTest {
                 assertEquals(if (channel == 0) "#000000" else "#ffffff", hash.toHexString())
                 assertEquals(pair.background, hash.toColor())
                 assertEquals(pair, hash.toColorPair())
-                assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+                assertFalse(hash.isRawHashInitialized())
 
                 assertEquals(expectedHSL.copy(lightness = endpoint), hash.toHSL())
-                assertTrue((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+                assertTrue(hash.isRawHashInitialized())
             }
         }
     }
 
     @Test fun renderedConversions_skipHashingWithFixedGrayscalePalettes() {
-        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
-        rawHashDelegate.isAccessible = true
         val input = "a".repeat(100_000)
         val expectedHue = ColorHash(input).toHSL().hue
         val background = Color.rgb(128, 128, 128)
@@ -63,16 +59,14 @@ class ColorTest {
             assertEquals("#808080", hash.toHexString())
             assertEquals(background, hash.toColor())
             assertEquals(ColorPair(background, Color.BLACK), hash.toColorPair())
-            assertFalse((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+            assertFalse(hash.isRawHashInitialized())
 
             assertEquals(HSL(expectedHue, saturation, 0.5), hash.toHSL())
-            assertTrue((rawHashDelegate.get(hash) as Lazy<*>).isInitialized())
+            assertTrue(hash.isRawHashInitialized())
         }
     }
 
     @Test fun packedConversions_skipHashingWhenAllHSLComponentsAreFixed() {
-        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
-        rawHashDelegate.isAccessible = true
         listOf("", "a".repeat(100_000)).forEach { input ->
             val colorHash = ColorHash(
                 input,
@@ -85,7 +79,7 @@ class ColorTest {
 
             assertEquals(background, colorHash.toColor())
             assertEquals(ColorPair(background, Color.BLACK), colorHash.toColorPair())
-            assertFalse((rawHashDelegate.get(colorHash) as Lazy<*>).isInitialized())
+            assertFalse(colorHash.isRawHashInitialized())
         }
     }
 

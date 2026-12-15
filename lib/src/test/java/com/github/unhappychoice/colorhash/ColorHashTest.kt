@@ -248,15 +248,13 @@ class ColorHashTest {
 
     @Test
     fun conversions_skipHashingWhenAllHSLComponentsAreFixed() {
-        val rawHashDelegate = ColorHash::class.java.getDeclaredField("rawHash\$delegate")
-        rawHashDelegate.isAccessible = true
         listOf("", "a".repeat(100_000)).forEach { input ->
             val colorHash = ColorHash(input, listOf(0.5), listOf(1.0), 120, 120)
 
             assertEquals(HSL(120.0, 1.0, 0.5), colorHash.toHSL())
             assertEquals(RGB(0, 255, 0), colorHash.toRGB())
             assertEquals("#00ff00", colorHash.toHexString())
-            assertFalse((rawHashDelegate.get(colorHash) as Lazy<*>).isInitialized())
+            assertFalse(colorHash.isRawHashInitialized())
         }
     }
 
