@@ -1,7 +1,6 @@
 import com.android.build.api.artifact.ScopedArtifact
 import com.android.build.api.variant.ScopedArtifacts
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
-import java.util.regex.Pattern
 
 plugins {
     id 'com.android.library'
@@ -86,56 +85,32 @@ abstract class GenerateReadmeExample extends DefaultTask {
     @PathSensitive(PathSensitivity.NONE)
     abstract RegularFileProperty getReadme()
 
+    @InputFile
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract RegularFileProperty getExtractor()
+
+    @javax.inject.Inject
+    abstract ExecOperations getExecOperations()
+
     @OutputDirectory
     abstract DirectoryProperty getOutputDirectory()
 
     @TaskAction
     void generate() {
-        def snippet = extractSnippet(readme.get().asFile.getText('UTF-8'))
+        def snippet = new ByteArrayOutputStream()
+        execOperations.exec {
+            commandLine new File(System.getProperty('java.home'), 'bin/java'),
+                    extractor.get().asFile, EXAMPLE_ID, readme.get().asFile
+            standardOutput = snippet
+        }
         def source = outputDirectory.file('ReadmeExample.kt').get().asFile
         source.parentFile.mkdirs()
-        source.setText("package com.github.unhappychoice.example\n\n" + snippet, 'UTF-8')
-    }
-
-    private static String extractSnippet(String markdown) {
-        def markers = findMarkers(markdown)
-        if (markers.isEmpty()) {
-            throw new GradleException("README.md: checked example '${EXAMPLE_ID}': missing marker")
-        }
-        if (markers.size() > 1) {
-            throw new GradleException("README.md: checked example '${EXAMPLE_ID}': duplicate marker")
-        }
-
-        def fence = markdown.substring(markers.first()) =~ /(?ms)\A\R(?:\h*\R)*```kotlin\h*\R(.*?)^ {0,3}`{3,}[ \t]*$/
-        if (!fence.find() || fence.group(1).isBlank()) {
-            throw new GradleException("README.md: checked example '${EXAMPLE_ID}': missing, empty, or unclosed Kotlin fence")
-        }
-        return fence.group(1)
-    }
-
-    private static List<Integer> findMarkers(String markdown) {
-        def marker = Pattern.quote("<!-- checked-example: ${EXAMPLE_ID} -->")
-        def lines = markdown =~ /(?m)^(?: {0,3}(`{3,}|~{3,})(.*)|${marker})$/
-        def markers = []
-        String opening = null
-        while (lines.find()) {
-            def delimiter = lines.group(1)
-            def suffix = lines.group(2)
-            if (opening != null) {
-                if (delimiter?.startsWith(opening) && suffix ==~ /[ \t]*/) {
-                    opening = null
-                }
-            } else if (delimiter == null) {
-                markers.add(lines.end())
-            } else if (delimiter.startsWith('~') || !suffix.contains('`')) {
-                opening = delimiter
-            }
-        }
-        return markers
+        source.setText("package com.github.unhappychoice.example\n\n" + snippet.toString('UTF-8'), 'UTF-8')
     }
 }
 
 def readmeExample = tasks.register('generateReadmeExample', GenerateReadmeExample) {
+    extractor.set(rootProject.layout.projectDirectory.file('scripts/CheckedExample.java'))
     readme.set(rootProject.layout.projectDirectory.file('README.md'))
     outputDirectory.set(layout.buildDirectory.dir('generated/readmeExample'))
 }
