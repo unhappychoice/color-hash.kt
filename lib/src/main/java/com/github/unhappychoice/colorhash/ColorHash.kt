@@ -30,7 +30,11 @@ class ColorHash private constructor(
 
     /** Immutable snapshot of the interpolation endpoints in selection order. */
     val hueRanges: List<HueRange> =
-        hueRanges ?: HueRangeSnapshot(Collections.singletonList(HueRange(minHue, maxHue)))
+        hueRanges ?: if (minHue == DEFAULT_MIN_HUE && maxHue == DEFAULT_MAX_HUE) {
+            DEFAULT_HUE_RANGES
+        } else {
+            HueRangeSnapshot(Collections.singletonList(HueRange(minHue, maxHue)))
+        }
 
     companion object {
         val SEED = 131L
@@ -187,6 +191,8 @@ private val DEFAULT_PALETTE: List<Double> =
 private val DEFAULT_PALETTE_VALIDATION = PaletteValidation(DEFAULT_PALETTE)
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
+private val DEFAULT_HUE_RANGES =
+    HueRangeSnapshot(Collections.singletonList(HueRange(DEFAULT_MIN_HUE, DEFAULT_MAX_HUE)))
 private const val HUE_BUCKET_COUNT = 359
 private const val NON_ASCII_MARKER = 0x80
 private const val LEADING_NUL_MARKER = 0x81L
