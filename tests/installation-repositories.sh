@@ -22,20 +22,29 @@ POM
     printf '%s\n' "$repository" > "$module_dir/$artifact-$version.aar"
 }
 
-verify_installation() {
-    project=$1 document=$2 section=$3 module=$4
-    mkdir -p "$test_dir/$project"
-    cp "$test_dir/build.gradle" "$test_dir/$project/build.gradle"
-
+repository_settings() {
     # Model the app's existing repositories with files so resolution stays offline.
-    sed -n "/^$section$/,/^##/p" "$document" |
+    sed -n -e "s/$(printf '\r')\$//" -e "/^$1$/,/^##/p" |
         sed -n '/^dependencyResolutionManagement {/,/^}/p' |
         sed -e "/^    repositories {/a\\
         maven { url = uri('../existing') }" \
             -e '/^        google()$/d' \
             -e '/^        mavenCentral()$/d' \
-            -e 's|https://jitpack.io|../designated|' > "$test_dir/$project/settings.gradle"
-    echo "rootProject.name = '$project'" >> "$test_dir/$project/settings.gradle"
+            -e 's|https://jitpack.io|../designated|'
+}
+
+verify_installation() {
+    project=$1 document=$2 section=$3 module=$4
+    mkdir -p "$test_dir/$project"
+    cp "$test_dir/build.gradle" "$test_dir/$project/build.gradle"
+
+    settings="$test_dir/$project/settings.gradle"
+    awk '{ sub(/\r$/, ""); print }' "$document" > "$test_dir/lf.md"
+    awk '{ printf "%s\r\n", $0 }' "$test_dir/lf.md" > "$test_dir/crlf.md"
+    repository_settings "$section" < "$test_dir/lf.md" > "$settings"
+    repository_settings "$section" < "$test_dir/crlf.md" > "$test_dir/crlf.gradle"
+    cmp "$settings" "$test_dir/crlf.gradle"
+    echo "rootProject.name = '$project'" >> "$settings"
 
     ./gradlew --offline --no-daemon --warning-mode fail -p "$test_dir/$project" \
         "-Dmaven.repo.local=$test_dir/designated" "-PcolorHashModule=$module" verifyRepository
