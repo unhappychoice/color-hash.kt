@@ -26,7 +26,8 @@ class ColorHash private constructor(
     ) : this(string, lightness, saturation, minHue, maxHue, null)
 
     val lightness: List<Double> = snapshotPalette(lightness)
-    val saturation: List<Double> = snapshotPalette(saturation)
+    val saturation: List<Double> =
+        if (saturation === lightness) this.lightness else snapshotPalette(saturation)
 
     /** Immutable snapshot of the interpolation endpoints in selection order. */
     val hueRanges: List<HueRange> =
@@ -146,7 +147,8 @@ class ColorHash private constructor(
         else Collections.unmodifiableList(ArrayList(palette))
 
     private val lightnessValidation = this.lightness.paletteValidation()
-    private val saturationValidation = this.saturation.paletteValidation()
+    private val saturationValidation =
+        if (this.saturation === this.lightness) lightnessValidation else this.saturation.paletteValidation()
     private val rawHash by lazy { bkdrHash(string) }
 }
 
