@@ -38,7 +38,7 @@ write_pom() {
     <dependencies>
         <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
-            <artifactId>kotlin-stdlib</artifactId>
+            <artifactId>${2:-kotlin-stdlib}</artifactId>
             $1
         </dependency>
     </dependencies>
@@ -60,14 +60,21 @@ expect_failure() {
 
 write_module java-runtime "$stdlib" "$stdlib"
 for scope in '' '<scope>compile</scope>' '<scope>runtime</scope>'; do
-    write_pom "$scope"
-    python3 tests/check-release-dependencies.py "$fixture_dir"
+    for optional in '' '<optional>false</optional>'; do
+        write_pom "$scope$optional"
+        python3 tests/check-release-dependencies.py "$fixture_dir"
+    done
+    write_pom "$scope<optional>true</optional>"
+    expect_failure "POM is missing non-optional kotlin-stdlib with compile or runtime scope"
 done
 
 for scope in test provided; do
     write_pom "<scope>$scope</scope>"
-    expect_failure "POM is missing kotlin-stdlib with compile or runtime scope"
+    expect_failure "POM is missing non-optional kotlin-stdlib with compile or runtime scope"
 done
+
+write_pom '<optional>true</optional>' kotlin-reflect
+expect_failure "POM declares kotlin-reflect"
 
 write_pom ''
 write_module java-runtime '' "$stdlib"
