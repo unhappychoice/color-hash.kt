@@ -148,7 +148,19 @@ Dir.mktmpdir('.android-sdk-test.', root) do |sdk|
   abort 'Expected SDK setup to reuse the installed platform and Build-Tools' unless status.success? && output.empty?
 end
 
-guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
-documented_checks = guide[/^## Run the checks\n[^#]*?^```sh\n(.*?)^```/m, 1]
-abort 'Expected the documented local checks to match CI' unless
-  documented_checks&.strip == './scripts/check.sh'
+def documented_checks_match?(guide, command)
+  normalized = guide.gsub("\r\n", "\n")
+  normalized[/^## Run the checks\n[^#]*?^```sh\n(.*?)^```/m, 1]&.strip == command
+end
+
+check_command = check_step.fetch('run')
+["\n", "\r\n"].each do |eol|
+  guide = ->(command) { ['## Run the checks', '', '```sh', command, '```'].join(eol) }
+  abort "Expected the check command with #{eol.inspect} line endings" unless
+    documented_checks_match?(guide.call('./scripts/check.sh'), check_command)
+  abort 'Expected a changed command to fail' if documented_checks_match?(guide.call('./gradlew test'), check_command)
+  abort 'Expected a missing command to fail' if documented_checks_match?(guide.call(''), check_command)
+end
+
+guide = File.read(File.join(root, 'CONTRIBUTING.md'))
+abort 'Expected the documented local checks to match CI' unless documented_checks_match?(guide, check_command)
