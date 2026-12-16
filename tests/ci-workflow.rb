@@ -106,3 +106,17 @@ end
 
 guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
 abort 'Expected the documented local checks to match CI' unless documented_checks_match?(guide, check_command)
+
+pages = YAML.safe_load_file(File.expand_path('../.github/workflows/pages.yml', __dir__)).fetch('jobs')
+build = pages.fetch('build')
+steps = build.fetch('steps')
+docs = steps.find { |step| step['run']&.start_with?('python -m mkdocs build --strict') }
+status = steps.find { |step| step['id'] == 'pages' }
+upload = steps.find { |step| step['uses']&.start_with?('actions/upload-pages-artifact@') }
+abort 'Expected a strict documentation build before checking Pages on master' unless
+  docs && !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
+  steps.index(docs) < steps.index(status)
+abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
+  upload&.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
+  build.dig('outputs', 'pages_enabled') == '${{ steps.pages.outputs.enabled }}' &&
+  pages.dig('deploy', 'needs') == 'build' && pages.dig('deploy', 'if') == "needs.build.outputs.pages_enabled == 'true'"
