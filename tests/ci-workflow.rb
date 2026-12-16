@@ -109,6 +109,20 @@ Dir.mktmpdir('.action-pins-test.', root) do |dir|
     abort "Expected a pin error at #{path}:2" unless !status.success? && output.start_with?("#{path}:2:")
     File.delete(File.join(dir, path))
   end
+
+  path = '.github/workflows/ci.yml'
+  mixed_steps = <<~YAML
+    steps:
+      - uses: actions/checkout@#{sha} # v7.0.1
+      - { uses: actions/setup-java@v6 }
+  YAML
+  File.write(File.join(dir, path), mixed_steps)
+  output, status = Open3.capture2('sh', checker, chdir: dir)
+  abort "Expected a pin error at #{path}:3" unless !status.success? && output.start_with?("#{path}:3:")
+
+  File.write(File.join(dir, path), mixed_steps.sub('@v6 }', "@#{sha} } # v6.3.0"))
+  output, status = Open3.capture2('sh', checker, chdir: dir)
+  abort "Expected pinned mixed steps to pass: #{output}" unless status.success?
 end
 
 notes_script = 'scripts/release-notes.rb'
