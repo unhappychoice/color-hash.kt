@@ -13,6 +13,7 @@ pom_dependencies = {
     (
         dependency.findtext("m:artifactId", namespaces=namespace),
         dependency.findtext("m:scope", default="compile", namespaces=namespace).strip(),
+        dependency.findtext("m:optional", default="false", namespaces=namespace).strip().lower(),
     )
     for dependency in pom.findall("m:dependencies/m:dependency", namespace)
     if dependency.findtext("m:groupId", namespaces=namespace) == kotlin_group
@@ -41,13 +42,16 @@ runtime_variants = [
     and variant["attributes"].get("org.gradle.category") != "documentation"
 ]
 
-pom_artifacts = {artifact for artifact, _ in pom_dependencies}
+pom_artifacts = {artifact for artifact, _, _ in pom_dependencies}
 for source, dependencies in (("POM", pom_artifacts), ("Gradle module metadata", module_dependencies)):
     if "kotlin-reflect" in dependencies:
         raise SystemExit(f"{source} declares kotlin-reflect")
 
-if not pom_dependencies.intersection({("kotlin-stdlib", "compile"), ("kotlin-stdlib", "runtime")}):
-    raise SystemExit("POM is missing kotlin-stdlib with compile or runtime scope")
+if not any(
+    artifact == "kotlin-stdlib" and scope in ("compile", "runtime") and optional == "false"
+    for artifact, scope, optional in pom_dependencies
+):
+    raise SystemExit("POM is missing non-optional kotlin-stdlib with compile or runtime scope")
 
 if not runtime_variants:
     raise SystemExit("Gradle module metadata has no non-documentation java-runtime variants")
