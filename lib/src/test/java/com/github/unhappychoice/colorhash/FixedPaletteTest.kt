@@ -12,6 +12,27 @@ class FixedPaletteTest {
     private val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
 
     @Test
+    fun assignRGB_keepsTheFirstCopyOfTheOnlyDistinctSwatch() {
+        val id = "z".repeat(100_000)
+        val swatch = palette.first()
+        val duplicates = listOf(swatch, swatch.copy())
+
+        listOf(listOf(swatch), duplicates, PreparedRGBPalette(duplicates)).forEach { swatches ->
+            val assigned = ColorHash.assignRGB(listOf(id, id), swatches)
+
+            assertEquals(listOf(id), assigned.keys.toList())
+            assertSame(swatch, assigned.getValue(id))
+        }
+    }
+
+    @Test
+    fun assignRGB_usesTheFinalIdsHashWhenSwatchesRemain() {
+        val assigned = ColorHash.assignRGB(listOf("c", "a", "c"), palette)
+
+        assertEquals(listOf("a" to palette[0], "c" to palette[2]), assigned.toList())
+    }
+
+    @Test
     fun assignRGB_resolvesCollisionsInNaturalStringOrder() {
         val ids = listOf("色🌈", "a", "")
         val expected = mapOf("" to palette[0], "a" to palette[1], "色🌈" to palette[2])
