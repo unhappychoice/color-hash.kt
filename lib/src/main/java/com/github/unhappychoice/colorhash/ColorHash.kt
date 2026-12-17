@@ -67,8 +67,10 @@ class ColorHash private constructor(
             }
 
             val available = AvailableSwatches(swatches.size, orderedIds.size)
+            var remaining = swatches.size
             return orderedIds.associateWith { id ->
-                val start = hashIndex(bkdrHash(id), swatches.size)
+                val start = if (remaining == 1) 0 else hashIndex(bkdrHash(id), swatches.size)
+                remaining--
                 swatches[available.takeFrom(start)]
             }
         }
