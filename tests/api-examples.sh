@@ -3,20 +3,41 @@ set -eu
 
 cd "$(dirname "$0")/.."
 . ./tests/extract-source-revision.sh
-. ./gradle/android-sdk.properties
+. ./scripts/android-sdk.sh
 test_dir=$(mktemp -d "$PWD/.api-examples-test.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
-android_jar="${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}/platforms/android-${android_compile_sdk}/android.jar"
 api_reference=docs/api-reference.md
 getting_started=docs/getting-started.md
-source_dir=lib/src/main/java/com/github/unhappychoice/colorhash
+main_dir=lib/src/main
 
 . ./tests/extract-example.sh
+. ./tests/check-fixed-rgb.sh
 
 extract_sources() {
     mkdir "$test_dir/$2"
-    git archive "$1" "$source_dir" | tar -x -C "$test_dir/$2"
+    git archive "$1" "$main_dir" | tar -x -C "$test_dir/$2"
 }
+
+compile_examples() (
+    main="$1/$main_dir"
+    shift
+    # kotlinc recursively compiles source directories. Older revisions only have java.
+    for root in "$main/java" "$main/kotlin"; do
+        if [ -d "$root" ]; then
+            set -- "$@" "$root"
+        fi
+    done
+    "${KOTLINC:-kotlinc}" -classpath "$android_jar" "$@"
+)
+
+fixture="$test_dir/fixture"
+mkdir -p "$fixture/$main_dir/java/example/nested" "$fixture/$main_dir/kotlin/example/nested" \
+    "$fixture/lib/src/test/kotlin"
+echo 'package example.nested; const val first = 1' > "$fixture/$main_dir/java/example/nested/First.kt"
+echo 'package example.nested; const val second = 2' > "$fixture/$main_dir/kotlin/example/nested/Second.kt"
+echo 'error("Test sources must be excluded")' > "$fixture/lib/src/test/kotlin/Excluded.kt"
+echo 'val sum = example.nested.first + example.nested.second' > "$fixture/Example.kt"
+compile_examples "$fixture" -d "$fixture/example.jar" "$fixture/Example.kt"
 
 version=$(extract_release_version < "$getting_started")
 grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
@@ -62,8 +83,8 @@ fun main() {
     check(kotlin.math.abs(hsl.hue - 340.08) < 0.01) { "Expected about 340.08°, got \${hsl.hue}" }
 }
 KOTLIN
-"${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/release.jar" \
-    "$test_dir/release/$source_dir/"*.kt "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
+compile_examples "$test_dir/release" -include-runtime -d "$test_dir/release.jar" \
+    "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 java -jar "$test_dir/release.jar"
 
@@ -84,15 +105,15 @@ set --
 if [ "$avatar_revision" = "$revision" ]; then
     set -- "$test_dir/AvatarExample.kt"
 fi
-"${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/newer.jar" \
-    "$test_dir/newer/$source_dir/"*.kt "$test_dir/PreparedPaletteExample.kt" \
+compile_examples "$test_dir/newer" -include-runtime -d "$test_dir/newer.jar" \
+    "$test_dir/PreparedPaletteExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$@"
 java -jar "$test_dir/newer.jar"
 
 if [ "$avatar_revision" != "$revision" ]; then
     extract_sources "$avatar_revision" avatar
-    "${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/avatar.jar" \
-        "$test_dir/avatar/$source_dir/"*.kt "$test_dir/AvatarExample.kt"
+    compile_examples "$test_dir/avatar" -d "$test_dir/avatar.jar" \
+        "$test_dir/AvatarExample.kt"
 fi
 
 fixed_revision=$(extract_source_revision fixed-rgb-source < "$api_reference")
@@ -100,29 +121,27 @@ extract_sources "$fixed_revision" fixed
 extract_example fixed-rgb-palette "$api_reference" > "$test_dir/FixedPaletteExample.kt"
 cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
 
-fun main(args: Array<String>) {
-    val expected = args.single()
-    check(hex == expected) { "Expected $expected, got $hex" }
-}
+fun main() = println(hex)
 KOTLIN
-"${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/fixed.jar" \
-    "$test_dir/fixed/$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
-java -jar "$test_dir/fixed.jar" "#ea4335"
-"${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/current-fixed.jar" \
-    "$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
-java -jar "$test_dir/current-fixed.jar" "#1a73e8"
+compile_examples "$test_dir/fixed" -include-runtime -d "$test_dir/fixed.jar" \
+    "$test_dir/FixedPaletteExample.kt"
+pinned_output=$(java -jar "$test_dir/fixed.jar")
+compile_examples . -include-runtime -d "$test_dir/current-fixed.jar" \
+    "$test_dir/FixedPaletteExample.kt"
+current_output=$(java -jar "$test_dir/current-fixed.jar")
+check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$api_reference" "$pinned_output" "$current_output"
 
 prepared_revision=$(extract_source_revision prepared-rgb-source < "$api_reference")
 extract_sources "$prepared_revision" prepared-rgb
 extract_example prepared-rgb-palette "$api_reference" > "$test_dir/PreparedRGBPaletteExample.kt"
-"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/prepared-rgb.jar" \
-    "$test_dir/prepared-rgb/$source_dir/"*.kt "$test_dir/PreparedRGBPaletteExample.kt"
+compile_examples "$test_dir/prepared-rgb" -d "$test_dir/prepared-rgb.jar" \
+    "$test_dir/PreparedRGBPaletteExample.kt"
 
 source_revision=$(extract_source_checkout < README.md)
 test "${#source_revision}" -eq 40
 extract_sources "$source_revision" source
 extract_example multiple-hue-ranges "$api_reference" > "$test_dir/MultipleHueRangesExample.kt"
 extract_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesExample.kt"
-"${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$test_dir/source.jar" \
-    "$test_dir/source/$source_dir/"*.kt "$test_dir/MultipleHueRangesExample.kt" \
+compile_examples "$test_dir/source" -d "$test_dir/source.jar" \
+    "$test_dir/MultipleHueRangesExample.kt" \
     "$test_dir/DistinctSwatchesExample.kt"

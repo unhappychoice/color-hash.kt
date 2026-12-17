@@ -50,6 +50,11 @@ class HSLTest {
     }
 
     @Test
+    fun toRGB_shouldRoundMultipleChannelsNearHalfSteps() {
+        assertEquals(RGB(230, 25, 25), HSL(0.0, 0.8, 0.5).toRGB())
+    }
+
+    @Test
     fun toRGB_shouldRoundExactInterpolationTieUpAndFormatAsHex() {
         val rgb = HSL(22.0, 0.75, 0.125).toRGB()
         assertEquals(RGB(56, 26, 8), rgb)

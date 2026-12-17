@@ -42,10 +42,18 @@ internal inline fun <T> withRGBChannels(
 
     val wrappedHue = hue.mod(360.0)
 
+    val red = channel(wrappedHue + 120.0, p, q)
+    val green = channel(wrappedHue, p, q)
+    val blue = channel(wrappedHue - 120.0, p, q)
+    if (red != NEEDS_EXACT && green != NEEDS_EXACT && blue != NEEDS_EXACT) {
+        return convert(red, green, blue)
+    }
+
+    val exact = ExactChannels(hue, saturation, lightness)
     return convert(
-        channel(wrappedHue + 120.0, p, q) { exactChannel(hue, 120, saturation, lightness) },
-        channel(wrappedHue, p, q) { exactChannel(hue, 0, saturation, lightness) },
-        channel(wrappedHue - 120.0, p, q) { exactChannel(hue, -120, saturation, lightness) }
+        if (red == NEEDS_EXACT) exact.channel(120) else red,
+        if (green == NEEDS_EXACT) exact.channel(0) else green,
+        if (blue == NEEDS_EXACT) exact.channel(-120) else blue
     )
 }
 
@@ -53,7 +61,9 @@ internal fun grayscaleChannel(lightness: Double): Int = roundChannel(lightness) 
     (BigDecimal(lightness) * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
 }
 
-private inline fun channel(hue: Double, p: Double, q: Double, exact: () -> Int): Int {
+private const val NEEDS_EXACT = -1
+
+private fun channel(hue: Double, p: Double, q: Double): Int {
     val wrappedHue = when {
         hue < 0.0 -> hue + 360.0
         hue > 360.0 -> hue - 360.0
@@ -66,7 +76,7 @@ private inline fun channel(hue: Double, p: Double, q: Double, exact: () -> Int):
         wrappedHue < 240.0 -> p + (q - p) * ((240.0 - wrappedHue) / 60.0)
         else -> p
     }
-    return roundChannel(value, exact)
+    return roundChannel(value) { NEEDS_EXACT }
 }
 
 private inline fun roundChannel(value: Double, exact: () -> Int): Int {
@@ -76,22 +86,30 @@ private inline fun roundChannel(value: Double, exact: () -> Int): Int {
     else Math.max(0, Math.round(scaled).toInt())
 }
 
-private fun exactChannel(hue: Double, offset: Int, saturation: Double, lightness: Double): Int {
-    val l = BigDecimal(lightness)
-    val s = BigDecimal(saturation)
-    val chroma = (if (lightness < 0.5) l else BigDecimal.ONE - l) * s
-    val p = l - chroma
-    val q = l + chroma
-    val sixty = 60.toBigDecimal()
-    val turn = 360.toBigDecimal()
-    val shifted = (BigDecimal(hue) + offset.toBigDecimal()).remainder(turn)
-    val wrapped = if (shifted.signum() < 0) shifted + turn else shifted
-    // Keep the interpolation denominator until the final 8-bit rounding.
-    val numerator = when {
-        wrapped < sixty -> p * sixty + (q - p) * wrapped
-        wrapped < 180.toBigDecimal() -> q * sixty
-        wrapped < 240.toBigDecimal() -> p * sixty + (q - p) * (240.toBigDecimal() - wrapped)
-        else -> p * sixty
+internal class ExactChannels(hue: Double, saturation: Double, lightness: Double) {
+    private val baseHue = BigDecimal(hue)
+    private val sixty = 60.toBigDecimal()
+    private val turn = 360.toBigDecimal()
+    private val p: BigDecimal
+    private val q: BigDecimal
+
+    init {
+        val l = BigDecimal(lightness)
+        val chroma = (if (lightness < 0.5) l else BigDecimal.ONE - l) * BigDecimal(saturation)
+        p = l - chroma
+        q = l + chroma
     }
-    return (numerator * 255.toBigDecimal()).divide(sixty, 0, RoundingMode.HALF_UP).toInt()
+
+    fun channel(offset: Int): Int {
+        val shifted = (baseHue + offset.toBigDecimal()).remainder(turn)
+        val wrapped = if (shifted.signum() < 0) shifted + turn else shifted
+        // Keep the interpolation denominator until the final 8-bit rounding.
+        val numerator = when {
+            wrapped < sixty -> p * sixty + (q - p) * wrapped
+            wrapped < 180.toBigDecimal() -> q * sixty
+            wrapped < 240.toBigDecimal() -> p * sixty + (q - p) * (240.toBigDecimal() - wrapped)
+            else -> p * sixty
+        }
+        return (numerator * 255.toBigDecimal()).divide(sixty, 0, RoundingMode.HALF_UP).toInt()
+    }
 }

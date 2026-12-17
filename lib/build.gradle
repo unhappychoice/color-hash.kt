@@ -24,7 +24,12 @@ rootProject.file('gradle/android-sdk.properties').withInputStream { androidSdk.l
 
 android {
     namespace = 'com.github.unhappychoice.colorhash'
-    compileSdk androidSdk.getProperty('android_compile_sdk').toInteger()
+    compileSdk {
+        def (major, minor) = androidSdk.getProperty('android_compile_sdk').split('\\.')
+        version = release(major.toInteger()) {
+            minorApiLevel = minor.toInteger()
+        }
+    }
     buildToolsVersion androidSdk.getProperty('android_build_tools')
 
     lint {
@@ -33,6 +38,10 @@ android {
 
     defaultConfig {
         minSdk 21
+        // Keep the AAR usable by projects compiling against Android 15.
+        aarMetadata {
+            minCompileSdk = 35
+        }
         versionCode 1
         versionName "1.0"
     }

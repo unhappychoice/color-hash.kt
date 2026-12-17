@@ -2,6 +2,7 @@ package com.github.unhappychoice.colorhash
 
 import java.util.Collections
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -100,6 +101,25 @@ class HueRangeTest {
         assertEquals(legacy.toHexString(), hash.toHexString())
         assertSame(hash.hueRanges, ColorHash.withHueRanges("other", hash.hueRanges).hueRanges)
         assertSame(legacy.hueRanges, ColorHash.withHueRanges("other", legacy.hueRanges).hueRanges)
+    }
+
+    @Test
+    fun skipsHashingForOneFixedRangeWithFixedPalettes() {
+        val hash = ColorHash.withHueRanges("a", listOf(HueRange(120, 120)), listOf(0.5), listOf(1.0))
+
+        assertEquals(HSL(120.0, 1.0, 0.5), hash.toHSL())
+        assertEquals("#00ff00", hash.toHexString())
+        assertFalse(hash.isRawHashInitialized())
+    }
+
+    @Test
+    fun hashesToChooseBetweenFixedRangesWithFixedPalettes() {
+        val ranges = listOf(HueRange(120, 120), HueRange(240, 240))
+        val hues = listOf("", "a").map { id ->
+            ColorHash.withHueRanges(id, ranges, listOf(0.5), listOf(1.0)).toHSL().hue
+        }
+
+        assertEquals(listOf(120.0, 240.0), hues)
     }
 
     @Test

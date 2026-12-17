@@ -119,3 +119,24 @@ for convert in cat to_crlf; do
     printf '<!-- checked-example: initials-avatar -->\n```kotlin \t\nval initials = "AL"\n' |
         "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
 done
+
+. ./tests/check-fixed-rgb.sh
+
+check_palette_fixture() {
+    printf 'val hex = swatch.toHex() // %s\n' "$1" > "$test_dir/palette.kt"
+    printf 'The current source uses a different hash, so the same ASCII ID and ordered palette select `%s`.\r\n' \
+        "$2" > "$test_dir/palette.md"
+    check_fixed_rgb_outputs "$test_dir/palette.kt" "$test_dir/palette.md" '#123abc' '#456def'
+}
+
+check_palette_fixture '#123abc' '#456def'
+for invalid in '#000000' '' '#123abc0' '#zzzzzz' '123abc'; do
+    if check_palette_fixture "$invalid" '#456def' 2>/dev/null; then
+        printf 'Accepted invalid pinned fixed RGB value: %s\n' "$invalid" >&2
+        exit 1
+    fi
+    if check_palette_fixture '#123abc' "$invalid" 2>/dev/null; then
+        printf 'Accepted invalid current fixed RGB value: %s\n' "$invalid" >&2
+        exit 1
+    fi
+done
