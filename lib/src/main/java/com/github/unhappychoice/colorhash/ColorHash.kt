@@ -13,9 +13,7 @@ class ColorHash private constructor(
         val string: String,
         lightness: List<Double>,
         saturation: List<Double>,
-        val minHue: Int,
-        val maxHue: Int,
-        hueRanges: HueRangeSnapshot?
+        hueRanges: HueRangeSnapshot
 ) {
     constructor(
         string: String,
@@ -23,18 +21,15 @@ class ColorHash private constructor(
         saturation: List<Double> = DEFAULT_PALETTE,
         minHue: Int = DEFAULT_MIN_HUE,
         maxHue: Int = DEFAULT_MAX_HUE
-    ) : this(string, lightness, saturation, minHue, maxHue, null)
+    ) : this(string, lightness, saturation, snapshotHueRange(minHue, maxHue))
 
     val lightness: List<Double> = snapshotPalette(lightness)
     val saturation: List<Double> = snapshotPalette(saturation)
 
     /** Immutable snapshot of the interpolation endpoints in selection order. */
-    val hueRanges: List<HueRange> =
-        hueRanges ?: if (minHue == DEFAULT_MIN_HUE && maxHue == DEFAULT_MAX_HUE) {
-            DEFAULT_HUE_RANGES
-        } else {
-            HueRangeSnapshot(Collections.singletonList(HueRange(minHue, maxHue)))
-        }
+    val hueRanges: List<HueRange> = hueRanges
+    val minHue: Int = hueRanges.singleOrNull()?.min ?: DEFAULT_MIN_HUE
+    val maxHue: Int = hueRanges.singleOrNull()?.max ?: DEFAULT_MAX_HUE
 
     companion object {
         val SEED = 131L
@@ -50,14 +45,7 @@ class ColorHash private constructor(
         ): ColorHash {
             val ranges = hueRanges as? HueRangeSnapshot ?: HueRangeSnapshot(ArrayList(hueRanges))
             require(ranges.isNotEmpty()) { "hueRanges must contain at least one entry" }
-            if (ranges.size == 1) {
-                val range = ranges[0]
-                return ColorHash(string, lightness, saturation, range.min, range.max, ranges)
-            }
-            return ColorHash(
-                string, lightness, saturation, DEFAULT_MIN_HUE, DEFAULT_MAX_HUE,
-                ranges
-            )
+            return ColorHash(string, lightness, saturation, ranges)
         }
 
         /**
@@ -132,8 +120,11 @@ class ColorHash private constructor(
     }
 
     private inline fun <T> withHSL(convert: (Double, Double, Double) -> T): T {
-        if (minHue == maxHue && saturation.size == 1 && lightness.size == 1) {
-            return convert(minHue.toDouble(), saturation[0], lightness[0])
+        val singleRange = hueRanges.singleOrNull()
+        if (singleRange != null && singleRange.min == singleRange.max &&
+            saturation.size == 1 && lightness.size == 1
+        ) {
+            return convert(singleRange.min.toDouble(), saturation[0], lightness[0])
         }
         val hash = rawHash
         val range = hueRanges[hashIndex(hash, hueRanges.size)]
@@ -149,6 +140,10 @@ class ColorHash private constructor(
     private val saturationValidation = this.saturation.paletteValidation()
     private val rawHash by lazy { bkdrHash(string) }
 }
+
+private fun snapshotHueRange(minHue: Int, maxHue: Int): HueRangeSnapshot =
+    if (minHue == DEFAULT_MIN_HUE && maxHue == DEFAULT_MAX_HUE) DEFAULT_HUE_RANGES
+    else HueRangeSnapshot(Collections.singletonList(HueRange(minHue, maxHue)))
 
 private class HueRangeSnapshot(private val ranges: List<HueRange>) :
     java.util.AbstractList<HueRange>(), RandomAccess {
