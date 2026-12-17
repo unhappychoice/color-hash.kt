@@ -110,6 +110,11 @@ abort 'Expected the documented local checks to match CI' unless documented_check
 pages = YAML.safe_load_file(File.expand_path('../.github/workflows/pages.yml', __dir__)).fetch('jobs')
 build = pages.fetch('build')
 steps = build.fetch('steps')
+python_setup = steps.find { |step| step['uses']&.start_with?('actions/setup-python@') }
+abort 'Expected the documentation build to cache pip dependencies using requirements.txt' unless
+  python_setup&.dig('with', 'cache') == 'pip' &&
+  python_setup.dig('with', 'cache-dependency-path') == 'requirements.txt'
+
 docs = steps.find { |step| step['run']&.start_with?('python -m mkdocs build --strict') }
 status = steps.find { |step| step['id'] == 'pages' }
 upload = steps.find { |step| step['uses']&.start_with?('actions/upload-pages-artifact@') }
