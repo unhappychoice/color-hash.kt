@@ -262,6 +262,22 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun toRGB_defersPreparedPaletteValidationUntilHSLConversion() {
+        val entries = PreparedPalette(listOf(Double.NaN))
+        val hash = ColorHash("a", saturation = entries)
+        val field = PaletteValidation::class.java.getDeclaredField("result\$delegate")
+        field.isAccessible = true
+        val result = field.get(entries.validation) as Lazy<*>
+
+        assertFalse(result.isInitialized())
+        assertSame(palette[0], hash.toRGB(palette))
+        assertFalse(result.isInitialized())
+        val error = assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }
+        assertEquals("saturation must contain only finite values", error.message)
+        assertTrue(result.isInitialized())
+    }
+
+    @Test
     fun toRGB_selectsTheOnlySwatchWithoutInitializingTheRawHash() {
         val singleSwatch = listOf(palette[1])
 

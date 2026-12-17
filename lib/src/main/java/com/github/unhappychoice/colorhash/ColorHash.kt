@@ -6,7 +6,7 @@ import java.util.Collections
 fun String.toColor(): Int {
     val hash = bkdrHash(this)
     val hue = interpolateHue(hash, DEFAULT_MIN_HUE, DEFAULT_MAX_HUE)
-    return withHashHSL(hash, DEFAULT_PALETTE, DEFAULT_PALETTE, hue, ::packHSL)
+    return withHashHSL(hash, DEFAULT_PALETTE.values, DEFAULT_PALETTE.values, hue, ::packHSL)
 }
 
 class ColorHash private constructor(
@@ -17,14 +17,17 @@ class ColorHash private constructor(
 ) {
     constructor(
         string: String,
-        lightness: List<Double> = DEFAULT_PALETTE,
-        saturation: List<Double> = DEFAULT_PALETTE,
+        lightness: List<Double> = DEFAULT_PALETTE.values,
+        saturation: List<Double> = DEFAULT_PALETTE.values,
         minHue: Int = DEFAULT_MIN_HUE,
         maxHue: Int = DEFAULT_MAX_HUE
     ) : this(string, lightness, saturation, snapshotHueRange(minHue, maxHue))
 
-    val lightness: List<Double> = snapshotPalette(lightness)
-    val saturation: List<Double> = snapshotPalette(saturation)
+    private val lightnessPalette = preparePalette(lightness)
+    private val saturationPalette = preparePalette(saturation)
+
+    val lightness: List<Double> get() = lightnessPalette.values
+    val saturation: List<Double> get() = saturationPalette.values
 
     /** Immutable snapshot of the interpolation endpoints in selection order. */
     val hueRanges: List<HueRange> = hueRanges
@@ -40,8 +43,8 @@ class ColorHash private constructor(
         fun withHueRanges(
             string: String,
             hueRanges: List<HueRange>,
-            lightness: List<Double> = DEFAULT_PALETTE,
-            saturation: List<Double> = DEFAULT_PALETTE
+            lightness: List<Double> = DEFAULT_PALETTE.values,
+            saturation: List<Double> = DEFAULT_PALETTE.values
         ): ColorHash {
             val ranges = hueRanges as? HueRangeSnapshot ?: HueRangeSnapshot(ArrayList(hueRanges))
             require(ranges.isNotEmpty()) { "hueRanges must contain at least one entry" }
@@ -115,10 +118,10 @@ class ColorHash private constructor(
     private fun validatePalettes() {
         require(saturation.isNotEmpty()) { "saturation must contain at least one entry" }
         require(lightness.isNotEmpty()) { "lightness must contain at least one entry" }
-        require(saturationValidation.hasOnlyFiniteValues) { "saturation must contain only finite values" }
-        require(lightnessValidation.hasOnlyFiniteValues) { "lightness must contain only finite values" }
-        require(saturationValidation.hasOnlyUnitIntervalValues) { "saturation entries must be between 0.0 and 1.0" }
-        require(lightnessValidation.hasOnlyUnitIntervalValues) { "lightness entries must be between 0.0 and 1.0" }
+        require(saturationPalette.validation.hasOnlyFiniteValues) { "saturation must contain only finite values" }
+        require(lightnessPalette.validation.hasOnlyFiniteValues) { "lightness must contain only finite values" }
+        require(saturationPalette.validation.hasOnlyUnitIntervalValues) { "saturation entries must be between 0.0 and 1.0" }
+        require(lightnessPalette.validation.hasOnlyUnitIntervalValues) { "lightness entries must be between 0.0 and 1.0" }
     }
 
     private inline fun <T> withHSL(convert: (Double, Double, Double) -> T): T {
@@ -134,12 +137,6 @@ class ColorHash private constructor(
         return withHashHSL(hash, lightness, saturation, hue, convert)
     }
 
-    private fun snapshotPalette(palette: List<Double>): List<Double> =
-        if (palette === DEFAULT_PALETTE || palette is PreparedPalette) palette
-        else Collections.unmodifiableList(ArrayList(palette))
-
-    private val lightnessValidation = this.lightness.paletteValidation()
-    private val saturationValidation = this.saturation.paletteValidation()
     private val rawHash by lazy { bkdrHash(string) }
 }
 
@@ -187,9 +184,7 @@ private class AvailableSwatches(private val size: Int, assignmentCount: Int) {
     }
 }
 
-private val DEFAULT_PALETTE: List<Double> =
-    Collections.unmodifiableList(listOf(0.35, 0.5, 0.65))
-private val DEFAULT_PALETTE_VALIDATION = PaletteValidation(DEFAULT_PALETTE)
+private val DEFAULT_PALETTE = copyPalette(listOf(0.35, 0.5, 0.65))
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 private val DEFAULT_HUE_RANGES =
@@ -205,10 +200,17 @@ private fun hashIndex(rawHash: Long, size: Int): Int =
 private fun interpolateHue(rawHash: Long, minHue: Int, maxHue: Int): Double =
     (rawHash % HUE_BUCKET_COUNT).toDouble() / HUE_BUCKET_COUNT * (maxHue.toDouble() - minHue) + minHue
 
-private fun List<Double>.paletteValidation(): PaletteValidation = when {
-    this === DEFAULT_PALETTE -> DEFAULT_PALETTE_VALIDATION
-    this is PreparedPalette -> validation
-    else -> PaletteValidation(this)
+private class PaletteSnapshot(val values: List<Double>, val validation: PaletteValidation)
+
+private fun preparePalette(values: List<Double>): PaletteSnapshot = when {
+    values === DEFAULT_PALETTE.values -> DEFAULT_PALETTE
+    values is PreparedPalette -> PaletteSnapshot(values, values.validation)
+    else -> copyPalette(values)
+}
+
+private fun copyPalette(values: List<Double>): PaletteSnapshot {
+    val prepared = PreparedPalette(values)
+    return PaletteSnapshot(Collections.unmodifiableList(prepared), prepared.validation)
 }
 
 private inline fun <T> withHashHSL(
