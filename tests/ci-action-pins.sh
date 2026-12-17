@@ -23,17 +23,34 @@ def pinned?(value, lines)
   suffix.match?(/\A(?:[ \t]*[}\]])*\s+# v\d+\.\d+\.\d+\s*\z/)
 end
 
+def each_entry(node, name = nil)
+  return unless node.mapping?
+
+  node.children.each_slice(2) do |key, value|
+    yield key, value if key.scalar? && (name.nil? || key.value == name)
+  end
+end
+
+def each_reference(workflow, &check)
+  each_entry(workflow, 'jobs') do |_, jobs|
+    each_entry(jobs) do |_, job|
+      each_entry(job, 'uses', &check)
+      each_entry(job, 'steps') do |_, steps|
+        next unless steps.sequence?
+
+        steps.children.each { |step| each_entry(step, 'uses', &check) }
+      end
+    end
+  end
+end
+
 count = 0
 failed = false
 ARGV.each do |path|
   source = File.read(path)
   lines = source.lines
-  YAML.parse_stream(source, filename: path).each do |node|
-    next unless node.mapping?
-
-    node.children.each_slice(2) do |key, value|
-      next unless key.scalar? && key.value == 'uses'
-
+  YAML.parse_stream(source, filename: path) do |document|
+    each_reference(document.root) do |key, value|
       count += 1
       next if pinned?(value, lines)
 
