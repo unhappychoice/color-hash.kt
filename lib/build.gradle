@@ -24,7 +24,12 @@ rootProject.file('gradle/android-sdk.properties').withInputStream { androidSdk.l
 
 android {
     namespace = 'com.github.unhappychoice.colorhash'
-    compileSdk androidSdk.getProperty('android_compile_sdk').toBigDecimal().intValueExact()
+    compileSdk {
+        def (major, minor) = androidSdk.getProperty('android_compile_sdk').split('\\.')
+        version = release(major.toInteger()) {
+            minorApiLevel = minor.toInteger()
+        }
+    }
     buildToolsVersion androidSdk.getProperty('android_build_tools')
 
     lint {
