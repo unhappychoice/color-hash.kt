@@ -1,5 +1,6 @@
 package com.github.unhappychoice.colorhash
 
+import java.util.Collections
 import java.util.LinkedList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,6 +11,27 @@ import org.junit.Test
 
 class FixedPaletteTest {
     private val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
+
+    @Test
+    fun assignRGB_keepsTheFirstCopyOfTheOnlyDistinctSwatch() {
+        val id = "z".repeat(100_000)
+        val swatch = palette.first()
+        val duplicates = listOf(swatch, swatch.copy())
+
+        listOf(listOf(swatch), duplicates, PreparedRGBPalette(duplicates)).forEach { swatches ->
+            val assigned = ColorHash.assignRGB(listOf(id, id), swatches)
+
+            assertEquals(listOf(id), assigned.keys.toList())
+            assertSame(swatch, assigned.getValue(id))
+        }
+    }
+
+    @Test
+    fun assignRGB_usesTheFinalIdsHashWhenSwatchesRemain() {
+        val assigned = ColorHash.assignRGB(listOf("c", "a", "c"), palette)
+
+        assertEquals(listOf("a" to palette[0], "c" to palette[2]), assigned.toList())
+    }
 
     @Test
     fun assignRGB_resolvesCollisionsInNaturalStringOrder() {
@@ -32,6 +54,31 @@ class FixedPaletteTest {
         val assigned = ColorHash.assignRGB(ids, withDuplicates)
         assertEquals(mapOf("a" to swatches[1], "b" to swatches[0]), assigned)
         assertSame(swatches[0], assigned.getValue("b"))
+    }
+
+    @Test
+    fun assignRGB_handlesAMillionCopiesOfOneSwatch() {
+        val copies = Collections.nCopies(1_000_000, palette[0])
+
+        assertSame(palette[0], ColorHash.assignRGB(listOf("a"), copies).getValue("a"))
+    }
+
+    @Test
+    fun assignRGB_keepsFirstInstancesAndOrderInDuplicateHeavyPalettes() {
+        val duplicates = palette.map { it.copy() }
+        val source = palette + List(10_000) { duplicates[it % duplicates.size] }
+        val prepared = PreparedRGBPalette(source)
+        val ids = listOf("色🌈", "a", "")
+
+        listOf(source, prepared).forEach { swatches ->
+            val assigned = ColorHash.assignRGB(ids, swatches)
+            assertEquals(listOf("", "a", "色🌈"), assigned.keys.toList())
+            assigned.values.forEachIndexed { index, swatch -> assertSame(palette[index], swatch) }
+        }
+
+        val cached = prepared.distinctSwatches
+        ColorHash.assignRGB(ids, prepared)
+        assertSame(cached, prepared.distinctSwatches)
     }
 
     @Test
@@ -212,6 +259,22 @@ class FixedPaletteTest {
             assertSame(palette[0], hash.toRGB(palette))
             assertSame(palette[2], hash.toRGB(palette.reversed()))
         }
+    }
+
+    @Test
+    fun toRGB_defersPreparedPaletteValidationUntilHSLConversion() {
+        val entries = PreparedPalette(listOf(Double.NaN))
+        val hash = ColorHash("a", saturation = entries)
+        val field = PaletteValidation::class.java.getDeclaredField("result\$delegate")
+        field.isAccessible = true
+        val result = field.get(entries.validation) as Lazy<*>
+
+        assertFalse(result.isInitialized())
+        assertSame(palette[0], hash.toRGB(palette))
+        assertFalse(result.isInitialized())
+        val error = assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }
+        assertEquals("saturation must contain only finite values", error.message)
+        assertTrue(result.isInitialized())
     }
 
     @Test

@@ -15,10 +15,13 @@ end
 
 version = ARGV.fetch(0)
 changelog = File.read(File.expand_path('../CHANGELOG.md', __dir__))
-heading = /^## \[#{Regexp.escape(version)}\]\(/
-sections = release_sections(changelog).select { |section| section.first.match?(heading) }
-notes = sections.first.to_a.drop(1).join.strip
+prefix = "## [#{version}]("
+sections = release_sections(changelog).select { |section| section.first.start_with?(prefix) }
+heading, *body = sections.first
+notes = body.join.strip
 
-abort "Expected one nonempty changelog section for #{version}" unless sections.one? && !notes.empty?
+unless sections.one? && heading.delete_prefix(prefix).match?(/\A[^\s()]+\)/) && !notes.empty?
+  abort "Expected one nonempty changelog section for #{version}"
+end
 
 puts "## Release #{version}", '', notes

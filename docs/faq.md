@@ -14,4 +14,8 @@ In the current source, HSL-based conversions validate every entry in both lists.
 
 ## Which output should I use for an Android view or for CSS?
 
-Use `toColor()` with Android APIs such as `View.setBackgroundColor()`. Use `toHexString()` on a `ColorHash` instance to get a CSS hex color in `#rrggbb` format.
+Use `ColorHash(userId).toColor()` with Android APIs such as `View.setBackgroundColor()`. Use `ColorHash(userId).toHexString()` to get a CSS hex color in `#rrggbb` format.
+
+## Why does `HSL.toColor()` give me a different color in `0.2.0`?
+
+In `0.2.0`, `HSL.toColor()` passes lightness to Android's `Color.HSVToColor()` as the HSV value. If you already have an `HSL` instance, use `hsl.toRGB().toColor()` to match the color from `ColorHash.toColor()`. In the current source, `HSL.toColor()` and `HSL.toRGB()` use the same HSL conversion.
