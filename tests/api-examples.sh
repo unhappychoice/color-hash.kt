@@ -11,6 +11,7 @@ getting_started=docs/getting-started.md
 source_dir=lib/src/main/java/com/github/unhappychoice/colorhash
 
 . ./tests/extract-example.sh
+. ./tests/check-fixed-rgb.sh
 
 extract_sources() {
     mkdir "$test_dir/$2"
@@ -99,17 +100,15 @@ extract_sources "$fixed_revision" fixed
 extract_example fixed-rgb-palette "$api_reference" > "$test_dir/FixedPaletteExample.kt"
 cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
 
-fun main(args: Array<String>) {
-    val expected = args.single()
-    check(hex == expected) { "Expected $expected, got $hex" }
-}
+fun main() = println(hex)
 KOTLIN
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/fixed.jar" \
     "$test_dir/fixed/$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
-java -jar "$test_dir/fixed.jar" "#ea4335"
+pinned_output=$(java -jar "$test_dir/fixed.jar")
 "${KOTLINC:-kotlinc}" -classpath "$android_jar" -include-runtime -d "$test_dir/current-fixed.jar" \
     "$source_dir/"*.kt "$test_dir/FixedPaletteExample.kt"
-java -jar "$test_dir/current-fixed.jar" "#1a73e8"
+current_output=$(java -jar "$test_dir/current-fixed.jar")
+check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$api_reference" "$pinned_output" "$current_output"
 
 prepared_revision=$(extract_source_revision prepared-rgb-source < "$api_reference")
 extract_sources "$prepared_revision" prepared-rgb
