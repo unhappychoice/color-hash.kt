@@ -15,17 +15,48 @@ abort 'Expected a missing version to fail without writing notes' unless
 Dir.mktmpdir('release-notes', root) do |dir|
   FileUtils.mkdir_p(File.join(dir, 'scripts'))
   FileUtils.cp(File.join(root, notes_script), File.join(dir, notes_script))
+  changelog = File.join(dir, 'CHANGELOG.md')
   heading = '## [1.2.3](https://example.com/release)'
+  next_release = "## [1.2.2](url)\n\n- Older fix\n"
+  examples = [
+    <<~'MARKDOWN',
+      Example:
+      ```sh
+      ## Setup
+      echo test
+      ```
+
+      - Bug fix
+    MARKDOWN
+    <<~'MARKDOWN'
+      Example:
+        ~~~~markdown
+      ~~~
+      ```
+      ## [1.2.3](url)
+        ~~~~~
+
+      - Bug fix
+    MARKDOWN
+  ]
+  examples.each do |example|
+    File.write(changelog, "#{heading}\n\n#{example}\n#{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort 'Expected the complete fenced example and only the requested release' unless
+      status.success? && notes == "## Release 1.2.3\n\n#{example}"
+  end
+
   {
+    'heading inside a fence' => "```markdown\n#{heading}\nExample\n```\n",
     'empty destination' => "## [1.2.3]()\n\n- Shipped",
     'blank destination' => "## [1.2.3]( )\n\n- Shipped",
     'unfinished link' => "## [1.2.3](\n\n- Shipped",
     'missing closing parenthesis' => "## [1.2.3](https://example.com/release\n\n- Shipped (today)",
     'duplicate sections' => "#{heading}\n\n- First\n\n#{heading}\n\n- Second",
     'malformed duplicate' => "#{heading}\n\n- First\n\n## [1.2.3]()\n\n- Second",
-    'empty section' => "#{heading}\n\n"
-  }.each do |failure, changelog|
-    File.write(File.join(dir, 'CHANGELOG.md'), changelog)
+    'empty section' => "#{heading}\n  \n"
+  }.each do |failure, content|
+    File.write(changelog, "#{content}\n#{next_release}")
     notes, error, status = Open3.capture3('ruby', notes_script, '1.2.3', chdir: dir)
     abort "Expected #{failure} to fail without writing notes" unless
       !status.success? && notes.empty? && error.include?('1.2.3')
