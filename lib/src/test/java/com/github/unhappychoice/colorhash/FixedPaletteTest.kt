@@ -1,5 +1,6 @@
 package com.github.unhappychoice.colorhash
 
+import java.util.Collections
 import java.util.LinkedList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,31 @@ class FixedPaletteTest {
         val assigned = ColorHash.assignRGB(ids, withDuplicates)
         assertEquals(mapOf("a" to swatches[1], "b" to swatches[0]), assigned)
         assertSame(swatches[0], assigned.getValue("b"))
+    }
+
+    @Test
+    fun assignRGB_handlesAMillionCopiesOfOneSwatch() {
+        val copies = Collections.nCopies(1_000_000, palette[0])
+
+        assertSame(palette[0], ColorHash.assignRGB(listOf("a"), copies).getValue("a"))
+    }
+
+    @Test
+    fun assignRGB_keepsFirstInstancesAndOrderInDuplicateHeavyPalettes() {
+        val duplicates = palette.map { it.copy() }
+        val source = palette + List(10_000) { duplicates[it % duplicates.size] }
+        val prepared = PreparedRGBPalette(source)
+        val ids = listOf("色🌈", "a", "")
+
+        listOf(source, prepared).forEach { swatches ->
+            val assigned = ColorHash.assignRGB(ids, swatches)
+            assertEquals(listOf("", "a", "色🌈"), assigned.keys.toList())
+            assigned.values.forEachIndexed { index, swatch -> assertSame(palette[index], swatch) }
+        }
+
+        val cached = prepared.distinctSwatches
+        ColorHash.assignRGB(ids, prepared)
+        assertSame(cached, prepared.distinctSwatches)
     }
 
     @Test
