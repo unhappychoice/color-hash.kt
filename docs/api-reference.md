@@ -157,9 +157,13 @@ val swatchesById = ColorHash.assignRGB(listOf("books", "music", "games"), palett
 val gamesSwatch = swatchesById.getValue("games")
 ```
 
-The method snapshots the inputs, visits distinct IDs in Kotlin's natural string order, and keeps the first occurrence of each equal RGB swatch. It computes the same hash-derived starting index as `toRGB(palette)` would on the deduplicated palette, then scans forward for an unused swatch, wrapping at the end.
+The method visits distinct IDs in Kotlin's natural string order and keeps the first occurrence of each equal RGB swatch. It computes the same hash-derived starting index as `toRGB(palette)` would on the deduplicated palette, then scans forward for an unused swatch, wrapping at the end.
 
-Reordering the IDs produces the same assignments. Changing the set of IDs or the order of the distinct swatches can change assignments. An undersized palette throws `IllegalArgumentException`. An empty set of IDs returns an empty map even with an empty palette.
+Reordering the IDs produces the same assignments. Changing the set of IDs or the order of the distinct swatches can change assignments.
+
+If there are fewer distinct swatches than distinct IDs, `assignRGB()` throws `IllegalArgumentException`. For example, two copies of the same RGB value can cover only one distinct ID.
+
+In the current source, `assignRGB()` stops reading `ids` at the first distinct ID that exceeds the palette capacity. If `ids` is empty, it returns an empty map without reading the palette. The README's source revision `f323b2a` reads all IDs and then deduplicates the palette before checking capacity.
 
 See [Architecture](architecture.md) for the implementation and where to start contributing.
 
