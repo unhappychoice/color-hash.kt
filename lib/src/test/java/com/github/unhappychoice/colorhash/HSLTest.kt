@@ -1,5 +1,7 @@
 package com.github.unhappychoice.colorhash
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -87,6 +89,20 @@ class HSLTest {
         ).forEach { (lightness, expected) ->
             listOf(0.0, 120.0, 240.0).forEach { hue ->
                 assertEquals("Hue $hue, lightness $lightness", expected, HSL(hue, 0.0, lightness).toRGB())
+            }
+        }
+    }
+
+    @Test
+    fun toRGB_shouldRoundGrayscaleExactlyAroundEveryHalfStep() {
+        repeat(255) { lower ->
+            val boundary = (lower + 0.5) / 255
+            listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary)).forEach { lightness ->
+                val gray = (BigDecimal(lightness) * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
+                val expected = RGB(gray, gray, gray)
+                val fixed = ColorHash("gray", listOf(lightness), listOf(0.0))
+                assertEquals("HSL lightness $lightness", expected, HSL(120.0, 0.0, lightness).toRGB())
+                assertEquals("Fixed lightness $lightness", expected, fixed.toRGB())
             }
         }
     }

@@ -28,9 +28,7 @@ internal inline fun <T> withRGBChannels(
     require(lightness in 0.0..1.0) { "lightness must be between 0.0 and 1.0: $lightness" }
 
     if (saturation == 0.0) {
-        val gray = roundChannel(lightness) {
-            (BigDecimal(lightness) * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
-        }
+        val gray = grayscaleChannel(lightness)
         return convert(gray, gray, gray)
     }
 
@@ -57,8 +55,9 @@ internal inline fun <T> withRGBChannels(
     )
 }
 
-internal fun grayscaleChannel(lightness: Double): Int = roundChannel(lightness) {
-    (BigDecimal(lightness) * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
+internal fun grayscaleChannel(lightness: Double): Int = roundChannel(lightness) { lower ->
+    // Near the half step, scaling by 256 and subtracting the nearby midpoint are both exact.
+    if (lightness * 256 - (lower + 0.5) >= lightness) lower + 1 else lower
 }
 
 private const val NEEDS_EXACT = -1
@@ -79,10 +78,11 @@ private fun channel(hue: Double, p: Double, q: Double): Int {
     return roundChannel(value) { NEEDS_EXACT }
 }
 
-private inline fun roundChannel(value: Double, exact: () -> Int): Int {
+private inline fun roundChannel(value: Double, exact: (Int) -> Int): Int {
     val scaled = value * 255
+    val lower = floor(scaled)
     // Recalculate near half steps, where floating-point error can change the rounding direction.
-    return if (abs(scaled - floor(scaled) - 0.5) < 1e-12) exact()
+    return if (abs(scaled - lower - 0.5) < 1e-12) exact(lower.toInt())
     else Math.max(0, Math.round(scaled).toInt())
 }
 
