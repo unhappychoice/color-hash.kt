@@ -157,7 +157,9 @@ val swatchesById = ColorHash.assignRGB(listOf("books", "music", "games"), palett
 val gamesSwatch = swatchesById.getValue("games")
 ```
 
-The method visits distinct IDs in Kotlin's natural string order and keeps the first occurrence of each equal RGB swatch. It computes the same hash-derived starting index as `toRGB(palette)` would on the deduplicated palette, then scans forward for an unused swatch, wrapping at the end.
+The method visits distinct IDs in Kotlin's natural string order and keeps the first occurrence of each equal RGB swatch. The README's pinned revision `f323b2a` hashes every distinct ID to choose a starting index in the deduplicated palette, then scans forward for an unused swatch, wrapping at the end.
+
+The current source skips hashing only when one distinct swatch remains unused. Every starting index leads to that swatch, so the assignments are unchanged. In the example above, it hashes `books` and `games` and assigns the last swatch to `music` without hashing it. With just one distinct ID and one distinct swatch, it computes no hashes. With fewer distinct IDs than distinct swatches, it hashes every distinct ID, including the last.
 
 Reordering the IDs produces the same assignments. Changing the set of IDs or the order of the distinct swatches can change assignments.
 
