@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from xml.etree import ElementTree
@@ -22,6 +23,9 @@ pom_dependencies = {
 metadata = json.loads((publication / "module.json").read_text())
 expected_version = os.environ.get("EXPECTED_RELEASE_VERSION")
 if expected_version:
+    number = r"(?:0|[1-9][0-9]*)"
+    if not re.fullmatch(rf"{number}\.{number}\.{number}", expected_version):
+        raise SystemExit(f"Invalid release tag {expected_version!r}: expected MAJOR.MINOR.PATCH without leading zeros")
     for source, version in (
         ("POM", pom.findtext("m:version", namespaces=namespace)),
         ("Gradle module metadata", metadata["component"]["version"]),

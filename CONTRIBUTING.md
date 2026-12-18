@@ -33,7 +33,7 @@ Spotless removes trailing whitespace and adds missing final newlines in Kotlin s
 
 The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the release POM declares a non-optional `kotlin-stdlib` dependency with compile (including the default) or runtime scope. It also requires at least one Gradle `java-runtime` variant outside the `documentation` category and checks that each such variant declares `kotlin-stdlib`.
 
-Before pushing a release tag such as `1.2.3`, add a nonempty section for that version to [CHANGELOG.md](CHANGELOG.md) using the existing linked heading format. The tag workflow runs the same checks, verifies that both the release POM and Gradle module metadata use the tag as their version, and writes that section to the workflow run summary as release notes. Preview the notes locally with `ruby scripts/release-notes.rb 1.2.3`. JitPack builds the tagged release on demand.
+Use `MAJOR.MINOR.PATCH` release tags with no leading zeros in any component. Before pushing a release tag such as `1.2.3`, add a nonempty section for that version to [CHANGELOG.md](CHANGELOG.md) using the existing linked heading format. The tag workflow runs the same checks, verifies that both the release POM and Gradle module metadata use the tag as their version, and writes that section to the workflow run summary as release notes. Preview the notes locally with `ruby scripts/release-notes.rb 1.2.3`. JitPack builds the tagged release on demand.
 
 Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 

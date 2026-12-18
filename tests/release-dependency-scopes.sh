@@ -4,14 +4,14 @@ set -eu
 cd "$(dirname "$0")/.."
 fixture_dir=$(mktemp -d "$PWD/.release-dependency-test.XXXXXX")
 trap 'rm -rf "$fixture_dir"' EXIT
-export EXPECTED_RELEASE_VERSION=1.2.3
+export EXPECTED_RELEASE_VERSION=0.10.0
 
 stdlib='{"group": "org.jetbrains.kotlin", "module": "kotlin-stdlib"}'
 
 write_module() {
     cat > "$fixture_dir/module.json" <<JSON
 {
-    "component": {"version": "1.2.3"},
+    "component": {"version": "$EXPECTED_RELEASE_VERSION"},
     "variants": [{
         "name": "first",
         "attributes": {"org.gradle.usage": "$1"},
@@ -34,7 +34,7 @@ JSON
 write_pom() {
     cat > "$fixture_dir/pom-default.xml" <<POM
 <project xmlns="http://maven.apache.org/POM/4.0.0">
-    <version>1.2.3</version>
+    <version>$EXPECTED_RELEASE_VERSION</version>
     <dependencies>
         <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
@@ -86,3 +86,9 @@ write_module java-api "$stdlib" "$stdlib"
 expect_failure "Gradle module metadata has no non-documentation java-runtime variants"
 write_module java-api "$stdlib" "$stdlib" java-api
 expect_failure "Gradle module metadata has no non-documentation java-runtime variants"
+
+for EXPECTED_RELEASE_VERSION in 01.2.3 1.02.3 1.2.03; do
+    write_pom ''
+    write_module java-runtime "$stdlib" "$stdlib"
+    expect_failure "Invalid release tag '$EXPECTED_RELEASE_VERSION': expected MAJOR.MINOR.PATCH without leading zeros"
+done
