@@ -23,6 +23,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
       Example:
       ```sh
       ## Setup
+        ## [1.2.3](url)
       echo test
       ```
 
@@ -46,7 +47,18 @@ Dir.mktmpdir('release-notes', root) do |dir|
       status.success? && notes == "## Release 1.2.3\n\n#{example}"
   end
 
+  (1..3).each do |spaces|
+    indent = ' ' * spaces
+    body = "- Shipped\n\n    ## Code example\n"
+    File.write(changelog, "# Changelog\n\n#{indent}#{heading}\n\n#{body}\n#{indent}#{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected the release to match with indentation width #{spaces}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}"
+  end
+
   {
+    'empty section before an indented release' => "#{heading}\n\n  #{next_release}",
+    'four-space code indentation' => "    #{heading}\n\n- Example",
     'heading inside a fence' => "```markdown\n#{heading}\nExample\n```\n",
     'empty destination' => "## [1.2.3]()\n\n- Shipped",
     'blank destination' => "## [1.2.3]( )\n\n- Shipped",
