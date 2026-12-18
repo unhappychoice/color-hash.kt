@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Breaking change since 0.2.0:** Invalid color inputs now throw `IllegalArgumentException` at the following points.
+  - The `RGB` constructor requires each channel to be in `0..255`.
+  - `HSL` defers validation until you call `toRGB()` or `toColor()`. Hue must be finite. Saturation and lightness must each be in `0.0..1.0`.
+  - When you call `toHSL()`, `toRGB()`, `toHexString()`, `toColor()`, or `toColorPair()` on a `ColorHash`, both saturation and lightness palettes must be nonempty. Every entry must be finite and in `0.0..1.0`, even if the hash selects a different entry.
+
 - Hue interpolation now divides the hue bucket by 359 instead of 1000. When upgrading from 0.2.0, the same ASCII ID and options can produce a different HSL-derived color. With default options, `ColorHash("(").toHSL().hue` changes from about 120.24° to 334.93°.
 - Encode non-ASCII UTF-16 code units before hashing to prevent adjacent values from cancelling. The encoding may change HSL colors and fixed RGB swatches for strings containing non-ASCII characters.
 - When the hash accumulator exceeds `MAX_SAFE_LONG`, reduce it modulo `MAX_SAFE_LONG`. If you persist fixed RGB assignments, upgrading from a source revision that used integer division by 137 can select a different swatch for the same ASCII ID and ordered palette.
