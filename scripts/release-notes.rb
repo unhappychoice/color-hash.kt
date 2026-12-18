@@ -1,3 +1,5 @@
+LEVEL_TWO_HEADING = /\A {0,3}## /
+
 def release_sections(changelog)
   closing_fence = nil
   changelog.each_line.slice_before do |line|
@@ -9,18 +11,18 @@ def release_sections(changelog)
     if (fence = line[/\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/, 1])
       closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
     end
-    line.start_with?('## ')
+    line.match?(LEVEL_TWO_HEADING)
   end
 end
 
 version = ARGV.fetch(0)
 changelog = File.read(File.expand_path('../CHANGELOG.md', __dir__))
-prefix = "## [#{version}]("
-sections = release_sections(changelog).select { |section| section.first.start_with?(prefix) }
+prefix = /#{LEVEL_TWO_HEADING}\[#{Regexp.escape(version)}\]\(/
+sections = release_sections(changelog).select { |section| section.first.match?(prefix) }
 heading, *body = sections.first
 notes = body.join.strip
 
-unless sections.one? && heading.delete_prefix(prefix).match?(/\A[^\s()]+\)/) && !notes.empty?
+unless sections.one? && heading.match?(/#{prefix}[^\s()]+\)/) && !notes.empty?
   abort "Expected one nonempty changelog section for #{version}"
 end
 
