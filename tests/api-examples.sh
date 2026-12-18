@@ -13,35 +13,59 @@ main_dir=lib/src/main
 . ./tests/extract-example.sh
 . ./tests/check-fixed-rgb.sh
 
-extract_sources() {
+build_revision() {
     mkdir "$test_dir/$2"
     git archive "$1" "$main_dir" | tar -x -C "$test_dir/$2"
+    compile_library "$2" "$test_dir/$2"
 }
 
-compile_examples() (
-    main="$1/$main_dir"
-    shift
+compile_library() (
+    library="$test_dir/$1-library.jar"
+    main="$2/$main_dir"
+    shift 2
     # kotlinc recursively compiles source directories. Older revisions only have java.
     for root in "$main/java" "$main/kotlin"; do
         if [ -d "$root" ]; then
             set -- "$@" "$root"
         fi
     done
-    "${KOTLINC:-kotlinc}" -classpath "$android_jar" "$@"
+    "${KOTLINC:-kotlinc}" -classpath "$android_jar" -d "$library" "$@"
 )
+
+compile_examples() (
+    name=$1
+    shift
+    "${KOTLINC:-kotlinc}" -classpath "$test_dir/$name-library.jar:$android_jar" \
+        -d "$test_dir/$name.jar" "$@"
+)
+
+run_examples() {
+    java -cp "$test_dir/$1.jar:$test_dir/$1-library.jar" "$2"
+}
 
 fixture="$test_dir/fixture"
 mkdir -p "$fixture/$main_dir/java/example/nested" "$fixture/$main_dir/kotlin/example/nested" \
     "$fixture/lib/src/test/kotlin"
 echo 'package example.nested; const val first = 1' > "$fixture/$main_dir/java/example/nested/First.kt"
 echo 'package example.nested; const val second = 2' > "$fixture/$main_dir/kotlin/example/nested/Second.kt"
+echo 'package example.nested; internal fun hidden() = 3' > "$fixture/$main_dir/kotlin/example/nested/Hidden.kt"
 echo 'error("Test sources must be excluded")' > "$fixture/lib/src/test/kotlin/Excluded.kt"
 echo 'val sum = example.nested.first + example.nested.second' > "$fixture/Example.kt"
-compile_examples "$fixture" -d "$fixture/example.jar" "$fixture/Example.kt"
+compile_library fixture "$fixture"
+compile_examples fixture "$fixture/Example.kt"
+echo 'val value = example.nested.hidden()' > "$fixture/InternalExample.kt"
+if compile_examples fixture "$fixture/InternalExample.kt" 2> "$fixture/errors"; then
+    echo "Examples must not access internal library declarations" >&2
+    exit 1
+fi
+grep -Ei 'cannot access.*hidden.*internal' "$fixture/errors" > /dev/null || {
+    cat "$fixture/errors" >&2
+    exit 1
+}
 
 version=$(extract_release_version < "$getting_started")
 grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
-extract_sources "$version" release
+build_revision "$version" release
 {
     printf 'package com.github.unhappychoice.example\n\n'
     extract_example readme-usage README.md
@@ -83,13 +107,13 @@ fun main() {
     check(kotlin.math.abs(hsl.hue - 340.08) < 0.01) { "Expected about 340.08°, got \${hsl.hue}" }
 }
 KOTLIN
-compile_examples "$test_dir/release" -include-runtime -d "$test_dir/release.jar" \
+compile_examples release -include-runtime \
     "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
-java -jar "$test_dir/release.jar"
+run_examples release HexExampleKt
 
 revision=$(extract_source_revision newer-source < "$api_reference")
-extract_sources "$revision" newer
+build_revision "$revision" newer
 extract_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
 cat >> "$test_dir/HueExample.kt" <<'KOTLIN'
 
@@ -105,43 +129,44 @@ set --
 if [ "$avatar_revision" = "$revision" ]; then
     set -- "$test_dir/AvatarExample.kt"
 fi
-compile_examples "$test_dir/newer" -include-runtime -d "$test_dir/newer.jar" \
+compile_examples newer -include-runtime \
     "$test_dir/PreparedPaletteExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$@"
-java -jar "$test_dir/newer.jar"
+run_examples newer HueExampleKt
 
 if [ "$avatar_revision" != "$revision" ]; then
-    extract_sources "$avatar_revision" avatar
-    compile_examples "$test_dir/avatar" -d "$test_dir/avatar.jar" \
+    build_revision "$avatar_revision" avatar
+    compile_examples avatar \
         "$test_dir/AvatarExample.kt"
 fi
 
 fixed_revision=$(extract_source_revision fixed-rgb-source < "$api_reference")
-extract_sources "$fixed_revision" fixed
+build_revision "$fixed_revision" fixed
 extract_example fixed-rgb-palette "$api_reference" > "$test_dir/FixedPaletteExample.kt"
 cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
 
 fun main() = println(hex)
 KOTLIN
-compile_examples "$test_dir/fixed" -include-runtime -d "$test_dir/fixed.jar" \
+compile_examples fixed -include-runtime \
     "$test_dir/FixedPaletteExample.kt"
-pinned_output=$(java -jar "$test_dir/fixed.jar")
-compile_examples . -include-runtime -d "$test_dir/current-fixed.jar" \
+pinned_output=$(run_examples fixed FixedPaletteExampleKt)
+compile_library current-fixed .
+compile_examples current-fixed -include-runtime \
     "$test_dir/FixedPaletteExample.kt"
-current_output=$(java -jar "$test_dir/current-fixed.jar")
+current_output=$(run_examples current-fixed FixedPaletteExampleKt)
 check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$api_reference" "$pinned_output" "$current_output"
 
 prepared_revision=$(extract_source_revision prepared-rgb-source < "$api_reference")
-extract_sources "$prepared_revision" prepared-rgb
+build_revision "$prepared_revision" prepared-rgb
 extract_example prepared-rgb-palette "$api_reference" > "$test_dir/PreparedRGBPaletteExample.kt"
-compile_examples "$test_dir/prepared-rgb" -d "$test_dir/prepared-rgb.jar" \
+compile_examples prepared-rgb \
     "$test_dir/PreparedRGBPaletteExample.kt"
 
 source_revision=$(extract_source_checkout < README.md)
 test "${#source_revision}" -eq 40
-extract_sources "$source_revision" source
+build_revision "$source_revision" source
 extract_example multiple-hue-ranges "$api_reference" > "$test_dir/MultipleHueRangesExample.kt"
 extract_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesExample.kt"
-compile_examples "$test_dir/source" -d "$test_dir/source.jar" \
+compile_examples source \
     "$test_dir/MultipleHueRangesExample.kt" \
     "$test_dir/DistinctSwatchesExample.kt"
