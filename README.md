@@ -17,6 +17,8 @@ A Kotlin port of [color-hash](https://github.com/zenozeng/color-hash) for Androi
 
 ![Color swatch for the string “hex color” with default options (#c5b587)](docs/color-swatch.svg)
 
+The swatch shows `ColorHash("hex color").toHexString()` in version `0.2.0` (`#c5b587`). With the same default options, the current source returns `#78623a`.
+
 <!-- checked-example: readme-usage -->
 
 ```kotlin
