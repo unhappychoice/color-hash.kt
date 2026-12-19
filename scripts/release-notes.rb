@@ -1,4 +1,4 @@
-LEVEL_TWO_HEADING = /\A {0,3}## /
+LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/
 
 def release_sections(changelog)
