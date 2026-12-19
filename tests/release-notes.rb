@@ -20,6 +20,24 @@ Dir.mktmpdir('release-notes', root) do |dir|
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
   examples = [
     <<~'MARKDOWN',
+      - Documented the `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Use ``a ` literal <!--`` in examples.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - See `<!--` here. <!--
+      ## Draft
+      An unmatched ` inside the comment --> and `<!--` outside.
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Unmatched ` before <!--
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
       Example:
       ```sh
       ## Setup

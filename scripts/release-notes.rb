@@ -1,4 +1,5 @@
 LEVEL_TWO_HEADING = /\A {0,3}## /
+CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/
 
 def release_sections(changelog)
   closing_fence = nil
@@ -15,9 +16,18 @@ def release_sections(changelog)
     end
 
     heading = !in_comment && line.match?(LEVEL_TWO_HEADING)
-    line.scan(/<!--|-->/) { |marker| in_comment = marker == '<!--' }
+    in_comment = comment_open_after?(line, in_comment)
     heading
   end
+end
+
+def comment_open_after?(line, in_comment)
+  offset = 0
+  while (token = (in_comment ? /-->/ : CODE_SPAN_OR_COMMENT).match(line, offset))
+    in_comment = token[0] == '<!--'
+    offset = token.end(0)
+  end
+  in_comment
 end
 
 version = ARGV.fetch(0)
