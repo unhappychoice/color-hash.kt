@@ -209,7 +209,13 @@ class FixedPaletteTest {
 
     @Test
     fun toRGB_selectsExactSwatchesRegardlessOfLookupOrder() {
-        val expected = listOf("" to palette[0], "b" to palette[1], "a" to palette[0], "色🌈" to palette[0])
+        val expected = listOf(
+            "" to palette[0],
+            "\u0000" to palette[2],
+            "b" to palette[1],
+            "a" to palette[0],
+            "色🌈" to palette[0]
+        )
 
         expected.forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
         expected.reversed().forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
