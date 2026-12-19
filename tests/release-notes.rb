@@ -19,6 +19,25 @@ Dir.mktmpdir('release-notes', root) do |dir|
   heading = '## [1.2.3](https://example.com/release)'
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
   examples = [
+    "<!--\n##\t[1.2.3](url)\n-->\n- Shipped\n",
+    <<~'MARKDOWN',
+      - Documented the `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Use ``a ` literal <!--`` in examples.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - See `<!--` here. <!--
+      ## Draft
+      An unmatched ` inside the comment --> and `<!--` outside.
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Unmatched ` before <!--
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
     <<~'MARKDOWN',
       Example:
       ```sh
@@ -29,7 +48,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
       - Bug fix
     MARKDOWN
-    <<~'MARKDOWN'
+    <<~'MARKDOWN',
       Example:
         ~~~~markdown
       ~~~
@@ -39,11 +58,28 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
       - Bug fix
     MARKDOWN
+    <<~'MARKDOWN',
+      <!--
+      ## Draft
+      -->
+      - Actual fix
+    MARKDOWN
+    <<~'MARKDOWN'
+      <!-- Draft --> <!--
+      ```markdown
+      ## [1.2.3](url)
+      -->
+      - Shipped
+
+      ```html
+      <!--
+      ```
+    MARKDOWN
   ]
   examples.each do |example|
     File.write(changelog, "#{heading}\n\n#{example}\n#{next_release}")
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
-    abort 'Expected the complete fenced example and only the requested release' unless
+    abort 'Expected the complete example and only the requested release' unless
       status.success? && notes == "## Release 1.2.3\n\n#{example}"
   end
 
@@ -70,6 +106,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
     'empty section before an indented release' => "#{heading}\n\n  #{next_release}",
     'four-space code indentation' => "    #{heading}\n\n- Example",
     'heading inside a fence' => "```markdown\n#{heading}\nExample\n```\n",
+    'commented release' => "<!--\n#{heading}\n- Draft\n-->\n",
     'empty destination' => "## [1.2.3]()\n\n- Shipped",
     'blank destination' => "## [1.2.3]( )\n\n- Shipped",
     'unfinished link' => "## [1.2.3](\n\n- Shipped",
