@@ -167,6 +167,18 @@ test "${#source_revision}" -eq 40
 build_revision "$source_revision" source
 extract_example multiple-hue-ranges "$api_reference" > "$test_dir/MultipleHueRangesExample.kt"
 extract_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesExample.kt"
-compile_examples source \
+cat >> "$test_dir/DistinctSwatchesExample.kt" <<'KOTLIN'
+
+fun main() {
+    println(swatchesById)
+    println(ColorHash.assignRGB(listOf("books"), palette.take(1)))
+    println(ColorHash.assignRGB(listOf("a", "c"), palette))
+}
+KOTLIN
+compile_examples source -include-runtime \
     "$test_dir/MultipleHueRangesExample.kt" \
     "$test_dir/DistinctSwatchesExample.kt"
+compile_examples current-fixed -include-runtime "$test_dir/DistinctSwatchesExample.kt"
+run_examples source DistinctSwatchesExampleKt > "$test_dir/pinned.txt"
+run_examples current-fixed DistinctSwatchesExampleKt > "$test_dir/current.txt"
+diff -u "$test_dir/pinned.txt" "$test_dir/current.txt"
