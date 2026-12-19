@@ -418,7 +418,7 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_rejectsOutOfRangeEntriesEvenWhenTheHashSkipsThem() {
+    fun conversions_rejectOutOfRangeEntriesEvenWhenTheHashSkipsThem() {
         // The empty string selects index zero in both palettes.
         listOf(-0.5, 1.5).forEach { value ->
             val palette = listOf(0.5, value)
@@ -426,8 +426,18 @@ class ColorHashTest {
                 "lightness" to ColorHash("", lightness = palette),
                 "saturation" to ColorHash("", saturation = palette)
             ).forEach { (name, colorHash) ->
-                val error = assertThrows(IllegalArgumentException::class.java) { colorHash.toHSL() }
-                assertEquals("$name entries must be between 0.0 and 1.0", error.message)
+                listOf(
+                    colorHash::toHSL,
+                    colorHash::toRGB,
+                    colorHash::toHexString,
+                    colorHash::toColor,
+                    colorHash::toColorPair
+                ).forEach { convert ->
+                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                        val _ = convert()
+                    }
+                    assertEquals(convert.name, "$name entries must be between 0.0 and 1.0", error.message)
+                }
             }
         }
     }
