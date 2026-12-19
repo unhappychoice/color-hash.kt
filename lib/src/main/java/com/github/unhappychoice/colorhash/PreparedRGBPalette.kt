@@ -9,7 +9,14 @@ class PreparedRGBPalette(values: List<RGB>) : AbstractList<RGB>(), RandomAccess 
 
     private val snapshot = ArrayList(values)
 
-    internal val distinctSwatches: List<RGB> by lazy { snapshot.distinctSwatches() }
+    internal val distinctSwatches: List<RGB> by lazy {
+        val seen = HashSet<RGB>()
+        val duplicate = snapshot.indexOfFirst { !seen.add(it) }
+        if (duplicate == -1) return@lazy this
+
+        val distinct = snapshot.subList(0, duplicate).toMutableList()
+        snapshot.subList(duplicate + 1, size).filterTo(distinct, seen::add)
+    }
 }
 
 internal fun List<RGB>.distinctSwatches(): List<RGB> {
