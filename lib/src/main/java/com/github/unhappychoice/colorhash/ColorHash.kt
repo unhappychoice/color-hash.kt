@@ -1,6 +1,5 @@
 package com.github.unhappychoice.colorhash
 
-import android.graphics.Color
 import java.util.Collections
 
 fun String.toColor(): Int {
@@ -94,24 +93,31 @@ class ColorHash private constructor(
 
     fun toHexString(): String = withRenderedChannels(::hexFromChannels)
 
-    fun toColor(): Int = withRenderedChannels(Color::rgb)
+    fun toColor(): Int = renderedColor
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
     fun toColorPair(): ColorPair = withRenderedChannels(::colorPairFromChannels)
 
     private inline fun <T> withRenderedChannels(convert: (Int, Int, Int) -> T): T {
+        val color = renderedColor
+        return convert((color ushr 16) and 0xff, (color ushr 8) and 0xff, color and 0xff)
+    }
+
+    private val renderedColor by lazy { renderColor() }
+
+    private fun renderColor(): Int {
         validatePalettes()
         if (lightness.size == 1) {
             val value = lightness[0]
-            if (value == 0.0) return convert(0, 0, 0)
-            if (value == 1.0) return convert(255, 255, 255)
+            if (value == 0.0) return packColor(0, 0, 0)
+            if (value == 1.0) return packColor(255, 255, 255)
             if (saturation.size == 1 && saturation[0] == 0.0) {
                 val channel = grayscaleChannel(value)
-                return convert(channel, channel, channel)
+                return packColor(channel, channel, channel)
             }
         }
         return withHSL { hue, saturation, lightness ->
-            withRGBChannels(hue, saturation, lightness, convert)
+            withRGBChannels(hue, saturation, lightness, ::packColor)
         }
     }
 
@@ -139,6 +145,9 @@ class ColorHash private constructor(
 
     private val rawHash by lazy { bkdrHash(string) }
 }
+
+private fun packColor(red: Int, green: Int, blue: Int): Int =
+    (0xff shl 24) or (red shl 16) or (green shl 8) or blue
 
 private fun snapshotHueRange(minHue: Int, maxHue: Int): HueRangeSnapshot =
     if (minHue == DEFAULT_MIN_HUE && maxHue == DEFAULT_MAX_HUE) DEFAULT_HUE_RANGES
