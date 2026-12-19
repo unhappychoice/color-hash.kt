@@ -73,6 +73,7 @@ build_revision "$version" release
 extract_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
 extract_example android-view "$getting_started" > "$test_dir/ViewExample.kt"
 extract_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
+extract_example large-hue-endpoints "$api_reference" > "$test_dir/Endpoints.kt"
 expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\1|p' "$test_dir/HexExample.kt")
 test -n "$expected_hex"
 grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
@@ -103,15 +104,24 @@ cat >> "$test_dir/HexExample.kt" <<KOTLIN
 
 fun main() {
     check(hex == "$expected_hex") { "Expected $expected_hex, got \$hex" }
+    check(extremeHue == -2147483648.0) { "Unexpected extreme hue: \$extremeHue" }
+    check(fixedHue == 16777216.0) { "Unexpected fixed hue: \$fixedHue" }
     checkPaletteMutation(expectedLightness = 0.2, expectedSaturation = 0.9)
     check(kotlin.math.abs(hsl.hue - 340.08) < 0.01) { "Expected about 340.08°, got \${hsl.hue}" }
 }
 KOTLIN
 compile_examples release -include-runtime \
-    "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
+    "$test_dir/Endpoints.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 run_examples release HexExampleKt
 
+cat >> "$test_dir/Endpoints.kt" <<'KOTLIN'
+
+fun main() {
+    check(kotlin.math.abs(extremeHue + 711839983.93) < 0.01) { "Unexpected extreme hue: $extremeHue" }
+    check(fixedHue == 16777217.0) { "Unexpected fixed hue: $fixedHue" }
+}
+KOTLIN
 revision=$(extract_source_revision newer-source < "$api_reference")
 build_revision "$revision" newer
 extract_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
@@ -130,9 +140,10 @@ if [ "$avatar_revision" = "$revision" ]; then
     set -- "$test_dir/AvatarExample.kt"
 fi
 compile_examples newer -include-runtime \
-    "$test_dir/PreparedPaletteExample.kt" \
+    "$test_dir/Endpoints.kt" "$test_dir/PreparedPaletteExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$@"
 run_examples newer HueExampleKt
+run_examples newer EndpointsKt
 
 if [ "$avatar_revision" != "$revision" ]; then
     build_revision "$avatar_revision" avatar
@@ -152,7 +163,8 @@ compile_examples fixed -include-runtime \
 pinned_output=$(run_examples fixed FixedPaletteExampleKt)
 compile_library current-fixed .
 compile_examples current-fixed -include-runtime \
-    "$test_dir/FixedPaletteExample.kt"
+    "$test_dir/Endpoints.kt" "$test_dir/FixedPaletteExample.kt"
+run_examples current-fixed EndpointsKt
 current_output=$(run_examples current-fixed FixedPaletteExampleKt)
 check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$api_reference" "$pinned_output" "$current_output"
 
