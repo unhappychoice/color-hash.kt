@@ -20,10 +20,11 @@ changelog = File.read(File.expand_path('../CHANGELOG.md', __dir__))
 prefix = /#{LEVEL_TWO_HEADING}\[#{Regexp.escape(version)}\]\(/
 sections = release_sections(changelog).select { |section| section.first.match?(prefix) }
 heading, *body = sections.first
-notes = body.join.strip
+body.shift while !body.empty? && body.first.strip.empty?
+body.pop while !body.empty? && body.last.strip.empty?
 
-unless sections.one? && heading.match?(/#{prefix}[^\s()]+\)/) && !notes.empty?
+unless sections.one? && heading.match?(/#{prefix}[^\s()]+\)/) && !body.empty?
   abort "Expected one nonempty changelog section for #{version}"
 end
 
-puts "## Release #{version}", '', notes
+puts "## Release #{version}", '', body.join

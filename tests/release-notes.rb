@@ -19,6 +19,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
   heading = '## [1.2.3](https://example.com/release)'
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
   examples = [
+    "    ## Setup\n    echo example\n",
     <<~'MARKDOWN',
       Example:
       ```sh
@@ -43,7 +44,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
   examples.each do |example|
     File.write(changelog, "#{heading}\n\n#{example}\n#{next_release}")
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
-    abort 'Expected the complete fenced example and only the requested release' unless
+    abort 'Expected the complete code example and only the requested release' unless
       status.success? && notes == "## Release 1.2.3\n\n#{example}"
   end
 
