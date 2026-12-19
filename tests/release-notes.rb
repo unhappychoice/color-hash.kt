@@ -56,7 +56,17 @@ Dir.mktmpdir('release-notes', root) do |dir|
       status.success? && notes == "## Release 1.2.3\n\n#{body}"
   end
 
+  tab_release = "##\t[1.2.2](url)\n- Older\n"
+  File.write(changelog, "#{heading}\n\n- Shipped\n\n#{tab_release}")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected notes to stop at a tab-separated heading' unless
+    status.success? && notes == "## Release 1.2.3\n\n- Shipped\n"
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
+  abort 'Expected a tab-separated release to match directly' unless
+    status.success? && notes == "## Release 1.2.2\n\n- Older\n"
+
   {
+    'empty section before a tab-separated release' => "#{heading}\n\n#{tab_release}",
     'empty section before an indented release' => "#{heading}\n\n  #{next_release}",
     'four-space code indentation' => "    #{heading}\n\n- Example",
     'heading inside a fence' => "```markdown\n#{heading}\nExample\n```\n",
