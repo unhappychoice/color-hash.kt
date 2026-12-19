@@ -146,6 +146,19 @@ class ColorHashTest {
     }
 
     @Test
+    fun colorHash_sharesOneSnapshotWhenBothPalettesUseTheSameList() {
+        val values = mutableListOf(0.2, 0.4, 0.6)
+        val expected = ColorHash("avatar", values.toList(), values.toList())
+        val hash = ColorHash("avatar", values, values)
+
+        values.clear()
+
+        assertSame(hash.lightness, hash.saturation)
+        assertEquals(expected.toHSL(), hash.toHSL())
+        assertEquals(expected.toRGB(), hash.toRGB())
+    }
+
+    @Test
     fun colorHash_reusesPreparedPalettesAcrossIds() {
         val lightness = PreparedPalette(listOf(0.2, 0.4, 0.6))
         val saturation = PreparedPalette(listOf(0.3, 0.7))

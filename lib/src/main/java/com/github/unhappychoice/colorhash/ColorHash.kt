@@ -24,7 +24,7 @@ class ColorHash private constructor(
     ) : this(string, lightness, saturation, snapshotHueRange(minHue, maxHue))
 
     private val lightnessPalette = preparePalette(lightness)
-    private val saturationPalette = preparePalette(saturation)
+    private val saturationPalette = if (saturation === lightness) lightnessPalette else preparePalette(saturation)
 
     val lightness: List<Double> get() = lightnessPalette.values
     val saturation: List<Double> get() = saturationPalette.values
