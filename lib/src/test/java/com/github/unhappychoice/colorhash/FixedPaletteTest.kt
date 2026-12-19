@@ -64,9 +64,20 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun assignRGB_reusesThePreparedSnapshotWhenAllSwatchesAreDistinct() {
+        val prepared = PreparedRGBPalette(List(65_536) { RGB(it ushr 8, it and 255, 0) })
+
+        listOf("a", "b").forEach { id ->
+            ColorHash.assignRGB(listOf(id), prepared)
+            assertSame(prepared, prepared.distinctSwatches)
+        }
+    }
+
+    @Test
     fun assignRGB_keepsFirstInstancesAndOrderInDuplicateHeavyPalettes() {
         val duplicates = palette.map { it.copy() }
-        val source = palette + List(10_000) { duplicates[it % duplicates.size] }
+        val prefix = listOf(palette[0], palette[1], duplicates[0], palette[2])
+        val source = prefix + List(10_000) { duplicates[it % duplicates.size] }
         val prepared = PreparedRGBPalette(source)
         val ids = listOf("色🌈", "a", "")
 
