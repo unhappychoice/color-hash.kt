@@ -42,6 +42,19 @@ Dir.mktmpdir('release-notes', root) do |dir|
     MARKDOWN
     <<~'MARKDOWN',
       Unmatched `
+      > Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > Unmatched `
+      >   >Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > Documented `open <!--
+      lazy continuation
+      > marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      Unmatched `
       <!-- Draft `
       ## Draft
       -->

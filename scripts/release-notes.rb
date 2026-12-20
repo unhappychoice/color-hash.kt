@@ -6,9 +6,18 @@ LIST_ITEM = /\A {0,3}(?:[-+*]|\d+[.)])[ \t]+/
 CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
+  depth = nil
   changelog.each_line.chunk_while do |line, following|
-    !line.match?(STANDALONE_LINE) && !following.match?(STANDALONE_LINE) && !following.match?(LIST_ITEM)
+    depth ||= quote_depth(line)
+    boundary = line.match?(STANDALONE_LINE) || following.match?(STANDALONE_LINE) ||
+      following.match?(LIST_ITEM) || quote_depth(following) > depth
+    depth = nil if boundary
+    !boundary
   end.lazy.map(&:join)
+end
+
+def quote_depth(line)
+  line[/\A(?: {0,3}>[ \t]?)+/].to_s.count('>')
 end
 
 def release_sections(changelog)
