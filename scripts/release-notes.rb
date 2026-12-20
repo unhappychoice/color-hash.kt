@@ -7,7 +7,7 @@ STANDALONE_LINE = Regexp.union(
 )
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
-CODE_SPAN_OR_COMMENT = /\\[\\`]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
+CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
   items = []

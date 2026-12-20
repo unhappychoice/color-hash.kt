@@ -25,6 +25,15 @@ Dir.mktmpdir('release-notes', root) do |dir|
     "```html\n<!-- TODO -->\n```\n",
     "<!--\n##\t[1.2.3](url)\n-->\n- Shipped\n",
     <<~'MARKDOWN',
+      - Documented \<!-- and \\\<!-- as literal markers.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Shipped \\<!--
+      ## Draft
+      -->
+      - Another fix
+    MARKDOWN
+    <<~'MARKDOWN',
       - Documented the `<!--` marker.
     MARKDOWN
     <<~'MARKDOWN',
