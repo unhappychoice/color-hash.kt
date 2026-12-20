@@ -29,7 +29,7 @@ To run Android lint or check formatting on its own, use the same Gradle tasks as
 - Formatting check: `./gradlew spotlessCheck`
 - Apply formatting fixes: `./gradlew spotlessApply`
 
-Spotless removes trailing whitespace and adds missing final newlines in Kotlin sources and Gradle scripts.
+Spotless removes trailing whitespace and adds missing final newlines in Kotlin sources, Gradle scripts, and the Java, Python, Ruby, and shell files under `scripts/` and `tests/`.
 
 The release dependency check uses Python 3 to verify that the release POM and Gradle module metadata omit `kotlin-reflect` and that the release POM declares a non-optional `kotlin-stdlib` dependency with compile (including the default) or runtime scope. It also requires at least one Gradle `java-runtime` variant outside the `documentation` category and checks that each such variant declares `kotlin-stdlib`.
 
