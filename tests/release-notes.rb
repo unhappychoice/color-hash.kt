@@ -19,6 +19,10 @@ Dir.mktmpdir('release-notes', root) do |dir|
   heading = '## [1.2.3](https://example.com/release)'
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
   examples = [
+    "<!-- Draft --> Shipped <!-- Details -->\n",
+    "<!-- Draft\n--> Shipped\n",
+    "`<!-- TODO -->`\n",
+    "```html\n<!-- TODO -->\n```\n",
     "<!--\n##\t[1.2.3](url)\n-->\n- Shipped\n",
     <<~'MARKDOWN',
       - Documented the `<!--` marker.
@@ -102,6 +106,10 @@ Dir.mktmpdir('release-notes', root) do |dir|
     status.success? && notes == "## Release 1.2.2\n\n- Older\n"
 
   {
+    'single-line comment only' => "#{heading}\n\n<!-- TODO -->\n",
+    'multiline comment only' => "#{heading}\n\n<!--\n- Draft\n-->\n",
+    'multiple comments only' => "#{heading}\n \t<!-- One --> <!-- Two\n-->\n\n<!-- Three -->",
+    'comment starting in the heading' => "#{heading} <!--\n- Draft\n-->\n",
     'empty section before a tab-separated release' => "#{heading}\n\n#{tab_release}",
     'empty section before an indented release' => "#{heading}\n\n  #{next_release}",
     'four-space code indentation' => "    #{heading}\n\n- Example",
