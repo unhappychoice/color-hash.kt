@@ -63,6 +63,16 @@ Dir.mktmpdir('release-notes', root) do |dir|
     MARKDOWN
     <<~'MARKDOWN',
       - Parent
+        - Unmatched `
+          ### Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
+        - Documented `open <!--
+              ### marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
           1. First
              - Unmatched `
           2. Documented `<!--` marker.

@@ -6,7 +6,7 @@ STANDALONE_LINE = Regexp.union(
   /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE
 )
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
-LIST_ITEM = /\A(?<spaces> *)(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
+LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
 CODE_SPAN_OR_COMMENT = /\\[\\`]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
@@ -18,24 +18,22 @@ def markdown_blocks(changelog)
     quotes = line[QUOTE_PREFIX].count('>')
     items.clear if quotes > depth
     new_block = standalone || quotes > depth
-    standalone = text.match?(STANDALONE_LINE)
+    indent = text[/\A */].length
+    level = items.count { |entry| entry.end(0) <= indent }
+    parent_indent = level.zero? ? 0 : items[level - 1].end(0)
+    standalone = text[parent_indent..].match?(STANDALONE_LINE)
     if (new_block || standalone) && text.match?(/\S/)
-      indent = text[/\A */].length
-      items.pop while items.any? && items.last.end(0) > indent
+      items.slice!(level..)
     end
-    boundary = starts_item?(items, text, new_block) || new_block || standalone
+    item = LIST_ITEM.match(text, parent_indent)
+    boundary = starts_item?(items, item, level, new_block) || new_block || standalone
     depth = quotes if boundary
     boundary
   end.lazy.map(&:join)
 end
 
-def starts_item?(items, text, new_block)
-  item = LIST_ITEM.match(text)
+def starts_item?(items, item, level, new_block)
   return false unless item
-  indent = item[:spaces].length
-  level = items.count { |entry| entry.end(0) <= indent }
-  parent_indent = level.zero? ? 0 : items[level - 1].end(0)
-  return false if indent > parent_indent + 3
   if item[:number] && item[:number].to_i != 1 && !new_block
     return false unless items[level]&.[](:delimiter) == item[:delimiter]
   end
