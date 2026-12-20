@@ -10,6 +10,8 @@ data class RGB(val red: Int, val green: Int, val blue: Int) {
         require(blue in 0..255) { "blue must be in 0..255: $blue" }
     }
 
+    override fun hashCode(): Int = (red shl 16) or (green shl 8) or blue
+
     fun toHex(): String = hexFromChannels(red, green, blue)
 
     fun toColor(): Int = Color.rgb(red, green, blue)
