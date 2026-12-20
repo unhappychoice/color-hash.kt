@@ -16,13 +16,23 @@ abort 'Expected the test job to run on Ubuntu for every CI event' unless
 abort 'Expected read-only contents access in the test job' unless job['permissions'] == { 'contents' => 'read' }
 
 steps = job.fetch('steps')
-kotlin_setup = steps.find { |step| step['name'] == 'Set up Kotlin compiler' }.fetch('run')
-download, checksum, extract = kotlin_setup.gsub(/\\\n\s*/, ' ').lines
+setup_index = steps.index { |step| step['name'] == 'Set up Kotlin compiler' }
+cache = steps.fetch(setup_index - 1)
+setup = steps.fetch(setup_index)
+archive = cache.dig('with', 'key')
+abort 'Expected the Kotlin compiler ZIP to be cached in the setup directory' unless
+  cache['uses']&.start_with?('actions/cache@') && archive&.match?(/\Akotlin-compiler-\d+\.\d+\.\d+\.zip\z/) &&
+  setup['working-directory'] == '${{ runner.temp }}' && cache.dig('with', 'path') == "#{setup['working-directory']}/#{archive}"
+
+kotlin_setup = setup.fetch('run')
+guard, download, close, checksum, extract = kotlin_setup.gsub(/\\\n\s*/, ' ').lines.map(&:strip)
+abort 'Expected only the download to be skipped for a cached compiler ZIP' unless
+  guard == "if [ ! -f #{archive} ]; then" && download&.include?("--output #{archive} ") && close == 'fi'
 retry_options = ['--retry 3', '--max-time 60', '--retry-max-time 180']
 abort 'Expected Kotlin downloads to retry with a 60-second transfer limit and a 180-second retry window' unless
   download&.start_with?('curl ') && retry_options.all? { |option| download.include?(" #{option} ") }
 abort 'Expected the Kotlin ZIP checksum to be verified before extraction' unless
-  checksum&.include?('| sha256sum --check') && extract&.start_with?('unzip ')
+  checksum&.include?("#{archive}' | sha256sum --check") && extract == "unzip -q #{archive}"
 
 check_step = steps.find { |step| step['run'] == './scripts/check.sh' }
 abort 'Expected release version checks to use the pushed tag' unless
