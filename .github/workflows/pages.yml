@@ -12,6 +12,11 @@ name: Documentation
 permissions:
   contents: read
 
+# Serialize builds too, so a slow build cannot deploy after a newer push.
+concurrency:
+  group: github-pages-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -49,9 +54,6 @@ jobs:
     permissions:
       pages: write
       id-token: write
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
