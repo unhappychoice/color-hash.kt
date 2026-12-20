@@ -83,7 +83,7 @@ class ColorHash private constructor(
         return withHSL(::HSL)
     }
 
-    fun toRGB(): RGB = withRenderedChannels(::RGB)
+    fun toRGB(): RGB = renderedColor.withChannels(::RGB)
 
     fun toRGB(palette: List<RGB>): RGB {
         require(palette.isNotEmpty()) { "palette must contain at least one entry" }
@@ -91,16 +91,14 @@ class ColorHash private constructor(
         return palette[hashIndex(rawHash, palette.size)]
     }
 
-    fun toHexString(): String = withRenderedChannels(::hexFromChannels)
+    fun toHexString(): String = renderedColor.withChannels(::hexFromChannels)
 
     fun toColor(): Int = renderedColor
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
-    fun toColorPair(): ColorPair = withRenderedChannels(::colorPairFromChannels)
-
-    private inline fun <T> withRenderedChannels(convert: (Int, Int, Int) -> T): T {
-        val color = renderedColor
-        return convert((color ushr 16) and 0xff, (color ushr 8) and 0xff, color and 0xff)
+    fun toColorPair(): ColorPair {
+        val background = renderedColor
+        return ColorPair(background, background.withChannels(::foregroundFromChannels))
     }
 
     private val renderedColor by lazy { renderColor() }
@@ -116,9 +114,7 @@ class ColorHash private constructor(
                 return packColor(channel, channel, channel)
             }
         }
-        return withHSL { hue, saturation, lightness ->
-            withRGBChannels(hue, saturation, lightness, ::packColor)
-        }
+        return withHSL(::packHSL)
     }
 
     private fun validatePalettes() {
@@ -145,9 +141,6 @@ class ColorHash private constructor(
 
     private val rawHash by lazy { bkdrHash(string) }
 }
-
-private fun packColor(red: Int, green: Int, blue: Int): Int =
-    (0xff shl 24) or (red shl 16) or (green shl 8) or blue
 
 private fun snapshotHueRange(minHue: Int, maxHue: Int): HueRangeSnapshot =
     if (minHue == DEFAULT_MIN_HUE && maxHue == DEFAULT_MAX_HUE) DEFAULT_HUE_RANGES

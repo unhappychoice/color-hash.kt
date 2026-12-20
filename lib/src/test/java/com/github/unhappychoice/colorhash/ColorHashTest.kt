@@ -11,6 +11,20 @@ import org.junit.Test
 class ColorHashTest {
 
     @Test
+    fun conversions_renderWithoutAndroidFrameworkCalls() {
+        val hash = ColorHash("color hash")
+        val expected = 0xffb9c587.toInt()
+        assertEquals(RGB(185, 197, 135), hash.toRGB())
+        assertEquals("#b9c587", hash.toHexString())
+        assertEquals(expected, hash.string.toColor())
+        assertEquals(expected, hash.toHSL().toColor())
+        assertEquals(expected, hash.toRGB().toColor())
+        assertEquals(expected, hash.toColor())
+        assertEquals(expected, hash.toColorPair().background)
+        assertEquals(expected, hash.toRGB().toColorPair().background)
+    }
+
+    @Test
     fun bkdrHash_distinguishesLeadingNullCharacters() {
         val inputs = listOf("", "\u0000", "alice", "\u0000alice", "\u0000\u0000alice")
         assertEquals(inputs.size, inputs.map(::bkdrHash).toSet().size)
