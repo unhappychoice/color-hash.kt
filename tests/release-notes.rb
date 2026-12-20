@@ -28,6 +28,10 @@ Dir.mktmpdir('release-notes', root) do |dir|
       - Documented the `<!--` marker.
     MARKDOWN
     <<~'MARKDOWN',
+      - Documented `open <!--
+        marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
       - Use ``a ` literal <!--`` in examples.
     MARKDOWN
     <<~'MARKDOWN',
@@ -38,6 +42,14 @@ Dir.mktmpdir('release-notes', root) do |dir|
     MARKDOWN
     <<~'MARKDOWN',
       - Unmatched ` before <!--
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Unmatched ` before <!--
+
+      A separate paragraph with a ` inside the comment.
       ## Draft
       -->
       - Shipped
@@ -85,6 +97,9 @@ Dir.mktmpdir('release-notes', root) do |dir|
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort 'Expected the complete example and only the requested release' unless
       status.success? && notes == "## Release 1.2.3\n\n#{example}"
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
+    abort 'Expected the older release to be independently extractable' unless
+      status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
   end
 
   (1..3).each do |spaces|

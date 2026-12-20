@@ -1,44 +1,53 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
-CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/
+FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
+STANDALONE_LINE = Regexp.union(/\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, FENCE)
+LIST_ITEM = /\A {0,3}(?:[-+*]|\d+[.)])[ \t]+/
+CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
+
+def markdown_blocks(changelog)
+  changelog.each_line.chunk_while do |line, following|
+    !line.match?(STANDALONE_LINE) && !following.match?(STANDALONE_LINE) && !following.match?(LIST_ITEM)
+  end.lazy.map(&:join)
+end
 
 def release_sections(changelog)
   closing_fence = nil
   in_comment = false
-  changelog.each_line.slice_before do |line|
+  markdown_blocks(changelog).slice_before do |block|
     if closing_fence
-      closing_fence = nil if line.chomp.match?(closing_fence)
+      closing_fence = nil if block.chomp.match?(closing_fence)
       next false
     end
 
-    if !in_comment && (fence = line[/\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/, 1])
+    if !in_comment && (fence = block[FENCE, 1])
       closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
       next false
     end
 
-    heading = !in_comment && line.match?(LEVEL_TWO_HEADING)
-    in_comment, = scan_comments(line, in_comment)
+    heading = !in_comment && block.match?(LEVEL_TWO_HEADING)
+    in_comment, = scan_comments(block, in_comment)
     heading
   end
 end
 
-def scan_comments(line, in_comment)
+def scan_comments(block, in_comment)
   offset = 0
   content = false
-  while (token = (in_comment ? /-->/ : CODE_SPAN_OR_COMMENT).match(line, offset))
+  while (token = (in_comment ? /-->/ : CODE_SPAN_OR_COMMENT).match(block, offset))
     unless in_comment
-      content ||= !token[1].nil? || line[offset...token.begin(0)].match?(/\S/)
+      content ||= !token[1].nil? || block[offset...token.begin(0)].match?(/\S/)
     end
     in_comment = token[0] == '<!--'
     offset = token.end(0)
   end
-  content ||= line.match?(/\S/, offset) unless in_comment
+  content ||= block.match?(/\S/, offset) unless in_comment
   [in_comment, content]
 end
 
 def release_content?(heading, body)
   in_comment, = scan_comments(heading, false)
-  body.any? do |line|
-    in_comment, content = scan_comments(line, in_comment)
+  body.any? do |block|
+    in_comment, content = scan_comments(block, in_comment)
     content
   end
 end
