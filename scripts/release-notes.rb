@@ -6,32 +6,42 @@ STANDALONE_LINE = Regexp.union(
   /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE
 )
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
-LIST_ITEM = /\A {0,3}(?:[-+*]|(\d{1,9})([.)]))[ \t]+/
+LIST_ITEM = /\A(?<spaces> *)(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
 CODE_SPAN_OR_COMMENT = /\\[\\`]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
-  first = nil
-  changelog.each_line.chunk_while do |line, following|
-    first ||= line
-    next_text = following.sub(QUOTE_PREFIX, '')
-    boundary = line.sub(QUOTE_PREFIX, '').match?(STANDALONE_LINE) || next_text.match?(STANDALONE_LINE) ||
-      quote_depth(following) > quote_depth(first) || starts_item?(first, next_text)
-    first = nil if boundary
-    !boundary
+  items = []
+  depth = 0
+  standalone = true
+  changelog.each_line.slice_before do |line|
+    text = line.sub(QUOTE_PREFIX, '')
+    quotes = line[QUOTE_PREFIX].count('>')
+    items.clear if quotes > depth
+    new_block = standalone || quotes > depth
+    standalone = text.match?(STANDALONE_LINE)
+    if (new_block || standalone) && text.match?(/\S/)
+      indent = text[/\A */].length
+      items.pop while items.any? && items.last.end(0) > indent
+    end
+    boundary = starts_item?(items, text, new_block) || new_block || standalone
+    depth = quotes if boundary
+    boundary
   end.lazy.map(&:join)
 end
 
-def starts_item?(first, text)
+def starts_item?(items, text, new_block)
   item = LIST_ITEM.match(text)
   return false unless item
-  number, delimiter = item.captures
-  return true if number.nil? || number.to_i == 1
+  indent = item[:spaces].length
+  level = items.count { |entry| entry.end(0) <= indent }
+  parent_indent = level.zero? ? 0 : items[level - 1].end(0)
+  return false if indent > parent_indent + 3
+  if item[:number] && item[:number].to_i != 1 && !new_block
+    return false unless items[level]&.[](:delimiter) == item[:delimiter]
+  end
 
-  first.sub(QUOTE_PREFIX, '')[LIST_ITEM, 2] == delimiter
-end
-
-def quote_depth(line)
-  line[QUOTE_PREFIX].count('>')
+  items[level..] = [item]
+  true
 end
 
 def release_sections(changelog)
