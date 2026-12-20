@@ -31,13 +31,21 @@ jobs:
       - name: Set up Android SDK packages
         run: sh scripts/setup-android-sdk.sh
 
+      - name: Cache Kotlin compiler ZIP
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kotlin-compiler-2.5.0.zip
+          key: kotlin-compiler-2.5.0.zip
+
       - name: Set up Kotlin compiler
         working-directory: ${{ runner.temp }}
         run: |
-          curl --fail --silent --show-error --location --retry 3 \
-            --max-time 60 --retry-max-time 180 \
-            --output kotlin-compiler-2.5.0.zip \
-            https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
+          if [ ! -f kotlin-compiler-2.5.0.zip ]; then
+            curl --fail --silent --show-error --location --retry 3 \
+              --max-time 60 --retry-max-time 180 \
+              --output kotlin-compiler-2.5.0.zip \
+              https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip
+          fi
           echo 'eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27  kotlin-compiler-2.5.0.zip' | sha256sum --check
           unzip -q kotlin-compiler-2.5.0.zip
           echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
