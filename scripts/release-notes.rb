@@ -1,6 +1,6 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
-STANDALONE_LINE = Regexp.union(/\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, FENCE)
+STANDALONE_LINE = Regexp.union(/\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, FENCE)
 LIST_ITEM = /\A {0,3}(?:[-+*]|\d+[.)])[ \t]+/
 CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 

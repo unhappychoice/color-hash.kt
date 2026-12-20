@@ -41,6 +41,13 @@ Dir.mktmpdir('release-notes', root) do |dir|
       - Shipped
     MARKDOWN
     <<~'MARKDOWN',
+      Unmatched `
+      <!-- Draft `
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
       - Unmatched ` before <!--
       ## Draft
       -->
