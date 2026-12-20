@@ -107,8 +107,15 @@ end
 guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
 abort 'Expected the documented local checks to match CI' unless documented_checks_match?(guide, check_command)
 
-pages = YAML.safe_load_file(File.expand_path('../.github/workflows/pages.yml', __dir__)).fetch('jobs')
+documentation = YAML.safe_load_file(File.expand_path('../.github/workflows/pages.yml', __dir__))
+abort 'Expected documentation builds and deployments to run serially per ref' unless
+  documentation.dig('concurrency', 'group') == 'github-pages-${{ github.ref }}' &&
+  documentation.dig('concurrency', 'cancel-in-progress') == false
+
+pages = documentation.fetch('jobs')
 build = pages.fetch('build')
+abort 'Expected pull requests to build documentation' unless
+  documentation.dig('on', 'pull_request', 'branches') == ['master'] && !build.key?('if')
 steps = build.fetch('steps')
 python_setup = steps.find { |step| step['uses']&.start_with?('actions/setup-python@') }
 abort 'Expected the documentation build to cache pip dependencies using requirements.txt' unless
