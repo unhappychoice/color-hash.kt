@@ -16,18 +16,31 @@ def release_sections(changelog)
     end
 
     heading = !in_comment && line.match?(LEVEL_TWO_HEADING)
-    in_comment = comment_open_after?(line, in_comment)
+    in_comment, = scan_comments(line, in_comment)
     heading
   end
 end
 
-def comment_open_after?(line, in_comment)
+def scan_comments(line, in_comment)
   offset = 0
+  content = false
   while (token = (in_comment ? /-->/ : CODE_SPAN_OR_COMMENT).match(line, offset))
+    unless in_comment
+      content ||= !token[1].nil? || line[offset...token.begin(0)].match?(/\S/)
+    end
     in_comment = token[0] == '<!--'
     offset = token.end(0)
   end
-  in_comment
+  content ||= line.match?(/\S/, offset) unless in_comment
+  [in_comment, content]
+end
+
+def release_content?(heading, body)
+  in_comment, = scan_comments(heading, false)
+  body.any? do |line|
+    in_comment, content = scan_comments(line, in_comment)
+    content
+  end
 end
 
 version = ARGV.fetch(0)
@@ -35,10 +48,9 @@ changelog = File.read(File.expand_path('../CHANGELOG.md', __dir__))
 prefix = /#{LEVEL_TWO_HEADING}\[#{Regexp.escape(version)}\]\(/
 sections = release_sections(changelog).select { |section| section.first.match?(prefix) }
 heading, *body = sections.first
-notes = body.join.strip
 
-unless sections.one? && heading.match?(/#{prefix}[^\s()]+\)/) && !notes.empty?
+unless sections.one? && heading.match?(/#{prefix}[^\s()]+\)/) && release_content?(heading, body)
   abort "Expected one nonempty changelog section for #{version}"
 end
 
-puts "## Release #{version}", '', notes
+puts "## Release #{version}", '', body.join.strip
