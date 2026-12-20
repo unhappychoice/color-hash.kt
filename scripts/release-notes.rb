@@ -2,7 +2,8 @@ LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(/\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, FENCE)
-LIST_ITEM = /\A {0,3}(?:[-+*]|\d+[.)])[ \t]+/
+QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
+LIST_ITEM = /#{QUOTE_PREFIX} {0,3}(?:[-+*]|\d+[.)])[ \t]+/
 CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
@@ -17,7 +18,7 @@ def markdown_blocks(changelog)
 end
 
 def quote_depth(line)
-  line[/\A(?: {0,3}>[ \t]?)+/].to_s.count('>')
+  line[QUOTE_PREFIX].count('>')
 end
 
 def release_sections(changelog)
