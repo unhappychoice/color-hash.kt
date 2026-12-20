@@ -463,6 +463,21 @@ class ColorHashTest {
     }
 
     @Test
+    fun toRGB_selectsSaturationWhenHueAndLightnessAreFixed() {
+        val colors = listOf("a", "c").map { id ->
+            ColorHash(
+                id,
+                lightness = listOf(0.5),
+                saturation = listOf(0.0, 1.0),
+                minHue = 0,
+                maxHue = 0
+            ).toRGB()
+        }
+
+        assertEquals(listOf(RGB(255, 0, 0), RGB(128, 128, 128)), colors)
+    }
+
+    @Test
     fun toRGB_shouldSelectCustomPaletteEntries() {
         val colorHash = ColorHash(
             "a",
