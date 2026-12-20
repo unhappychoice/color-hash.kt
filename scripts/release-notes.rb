@@ -1,20 +1,33 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
-STANDALONE_LINE = Regexp.union(/\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, FENCE)
+SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
+STANDALONE_LINE = Regexp.union(
+  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE
+)
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
-LIST_ITEM = /#{QUOTE_PREFIX} {0,3}(?:[-+*]|\d+[.)])[ \t]+/
-CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
+LIST_ITEM = /\A {0,3}(?:[-+*]|(\d{1,9})([.)]))[ \t]+/
+CODE_SPAN_OR_COMMENT = /\\[\\`]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
-  depth = nil
+  first = nil
   changelog.each_line.chunk_while do |line, following|
-    depth ||= quote_depth(line)
-    boundary = line.match?(STANDALONE_LINE) || following.match?(STANDALONE_LINE) ||
-      following.match?(LIST_ITEM) || quote_depth(following) > depth
-    depth = nil if boundary
+    first ||= line
+    next_text = following.sub(QUOTE_PREFIX, '')
+    boundary = line.sub(QUOTE_PREFIX, '').match?(STANDALONE_LINE) || next_text.match?(STANDALONE_LINE) ||
+      quote_depth(following) > quote_depth(first) || starts_item?(first, next_text)
+    first = nil if boundary
     !boundary
   end.lazy.map(&:join)
+end
+
+def starts_item?(first, text)
+  item = LIST_ITEM.match(text)
+  return false unless item
+  number, delimiter = item.captures
+  return true if number.nil? || number.to_i == 1
+
+  first.sub(QUOTE_PREFIX, '')[LIST_ITEM, 2] == delimiter
 end
 
 def quote_depth(line)
@@ -46,7 +59,7 @@ def scan_comments(block, in_comment)
   content = false
   while (token = (in_comment ? /-->/ : CODE_SPAN_OR_COMMENT).match(block, offset))
     unless in_comment
-      content ||= !token[1].nil? || block[offset...token.begin(0)].match?(/\S/)
+      content ||= token[0] != '<!--' || block[offset...token.begin(0)].match?(/\S/)
     end
     in_comment = token[0] == '<!--'
     offset = token.end(0)

@@ -86,7 +86,40 @@ Dir.mktmpdir('release-notes', root) do |dir|
       -->
       - Shipped
     MARKDOWN
-    *['***', '---', '  _ _ _ _'].map do |separator|
+    <<~'MARKDOWN',
+      > Unmatched `
+      >
+      > Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > > Unmatched ` before <!--
+      > >
+      > > Another ` inside comment.
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      Documented `open <!--
+      2. marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      3) Unmatched `
+         continued
+      4) Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Escaped \` before <!--
+        Draft ` text
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      Documented \\`open <!--
+      marker\` syntax.
+    MARKDOWN
+    *['===', '--', '***', '---', '  _ _ _ _'].map do |separator|
       <<~MARKDOWN
         Unmatched ` before <!--
         #{separator}
