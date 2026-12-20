@@ -161,6 +161,8 @@ class ColorTest {
             assertEquals("RGB color for [$input]", expected, rgb.toColor())
             assertEquals("ColorHash color for [$input]", expected, hash.toColor())
             assertEquals("Shortcut color for [$input]", expected, input.toColor())
+            assertEquals("Hash background for [$input]", expected, hash.toColorPair().background)
+            assertEquals("RGB background for [$input]", expected, rgb.toColorPair().background)
         }
     }
 
@@ -197,11 +199,10 @@ class ColorTest {
     }
 
     @Test fun toColorPair_switchesTextColorAtTheContrastCrossover() {
-        val below = ColorHash("avatar", lightness = listOf(117 / 255.0), saturation = listOf(0.0))
-        val above = ColorHash("avatar", lightness = listOf(118 / 255.0), saturation = listOf(0.0))
-
-        assertEquals(ColorPair(Color.rgb(117, 117, 117), Color.WHITE), below.toColorPair())
-        assertEquals(ColorPair(Color.rgb(118, 118, 118), Color.BLACK), above.toColorPair())
+        listOf(117 to Color.WHITE, 118 to Color.BLACK).forEach { (channel, foreground) ->
+            val hash = ColorHash("avatar", lightness = listOf(channel / 255.0), saturation = listOf(0.0))
+            assertPackedConversions(hash, ColorPair(Color.rgb(channel, channel, channel), foreground))
+        }
     }
 
     @Test fun toColorPair_weightsRgbChannelsWhenChoosingTextColor() {
@@ -212,7 +213,7 @@ class ColorTest {
         ).forEach { (hue, expected) ->
             val hash = ColorHash("", listOf(0.5), listOf(1.0), minHue = hue, maxHue = hue)
 
-            assertEquals("Color pair for hue $hue", expected, hash.toColorPair())
+            assertPackedConversions(hash, expected)
         }
     }
 
@@ -272,5 +273,14 @@ class ColorTest {
         val expected = Color.rgb(0, 255, 128)
         assertEquals(expected, HSL(870.0, 1.0, 0.5).toColor())
         assertEquals(expected, HSL(-570.0, 1.0, 0.5).toColor())
+    }
+
+    private fun assertPackedConversions(hash: ColorHash, expected: ColorPair) {
+        assertEquals(expected, hash.toColorPair())
+        assertEquals(expected.background, hash.toColor())
+        assertEquals(expected.background, hash.toHSL().toColor())
+        val rgb = hash.toRGB()
+        assertEquals(expected.background, rgb.toColor())
+        assertEquals(expected, rgb.toColorPair())
     }
 }
