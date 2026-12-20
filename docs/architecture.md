@@ -13,7 +13,9 @@ For HSL-based conversions, [`PaletteValidation.kt`](https://github.com/unhappych
 
 After palette validation, `toRGB()`, `toHexString()`, `toColor()`, and `toColorPair()` skip hashing when a single lightness entry of `0.0` or `1.0` yields black or white. They also skip hashing when saturation has a single entry of `0.0` and lightness has a single entry between `0.0` and `1.0`. In that case, each channel is the lightness multiplied by 255 and rounded to the nearest integer.
 
-`toHSL()` validates the palettes and skips the hash lookup only when `minHue` equals `maxHue` and the saturation and lightness palettes each contain exactly one entry. The RGB channel conversions also skip the hash lookup under these conditions.
+After validation, `toHSL()` and the general RGB rendering path both call `withHSL()`. It skips hashing when `hueRanges` contains exactly one range with equal endpoints and the saturation and lightness palettes each contain one entry.
+
+With multiple ranges, `withHSL()` uses `hashIndex()` to select a range, then passes the same raw hash and the selected endpoints to `interpolateHue()`. Even if each range has equal endpoints, the hash still selects which fixed hue to use. See [`HueRangeTest.kt`](https://github.com/unhappychoice/color-hash.kt/blob/master/lib/src/test/java/com/github/unhappychoice/colorhash/HueRangeTest.kt) for both cases.
 
 `ColorHash.toRGB(palette)` uses the cached raw hash to select an index in an ordered RGB palette. A single-swatch palette returns its only swatch without computing the hash. [`PreparedRGBPalette.kt`](https://github.com/unhappychoice/color-hash.kt/blob/master/lib/src/main/java/com/github/unhappychoice/colorhash/PreparedRGBPalette.kt) snapshots those swatches for reuse. To trace this path, start with [`FixedPaletteTest.kt`](https://github.com/unhappychoice/color-hash.kt/blob/master/lib/src/test/java/com/github/unhappychoice/colorhash/FixedPaletteTest.kt).
 
