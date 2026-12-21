@@ -97,8 +97,18 @@ abort 'Expected checkout, JDK, Gradle and Android SDK setup, and ./scripts/check
   tracked_commands.size == expected.size &&
   expected.zip(tracked_commands).all? { |pattern, command| pattern.match?(command) }
 
+def unconditional?(step)
+  !step.key?('if')
+end
+
 sdk_setup = steps.find { |step| step['run'] == sdk_setup_command }
-abort 'Expected Android SDK setup to run unconditionally' if sdk_setup.key?('if')
+abort 'Expected Android SDK setup to run unconditionally' unless unconditional?(sdk_setup)
+abort 'Expected project checks to run unconditionally' unless unconditional?(check_step)
+
+["github.event_name == 'push'", "github.ref_type == 'tag'"].each do |condition|
+  abort "Expected project checks restricted by #{condition} to fail validation" if
+    unconditional?(check_step.merge('if' => condition))
+end
 
 def documented_checks_match?(guide, command)
   normalized = guide.gsub("\r\n", "\n")
