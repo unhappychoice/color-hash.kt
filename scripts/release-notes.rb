@@ -1,17 +1,24 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
+PRE_OPEN = /\A {0,3}<pre(?=[\s>]|\z)/i
+PRE_CLOSE = %r{</pre\s*>}i
 CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/
 
 def release_sections(changelog)
-  closing_fence = nil
+  block_end = nil
   in_comment = false
   changelog.each_line.slice_before do |line|
-    if closing_fence
-      closing_fence = nil if line.chomp.match?(closing_fence)
+    if block_end
+      block_end = nil if line.chomp.match?(block_end)
+      next false
+    end
+
+    if !in_comment && line.match?(PRE_OPEN)
+      block_end = PRE_CLOSE unless line.match?(PRE_CLOSE)
       next false
     end
 
     if !in_comment && (fence = line[/\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/, 1])
-      closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
+      block_end = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
       next false
     end
 
