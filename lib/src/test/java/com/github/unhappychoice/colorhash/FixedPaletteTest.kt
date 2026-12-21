@@ -88,6 +88,7 @@ class FixedPaletteTest {
         }
 
         val cached = prepared.distinctSwatches()
+        assertEquals(palette, cached)
         ColorHash.assignRGB(ids, prepared)
         assertSame(cached, prepared.distinctSwatches())
     }
