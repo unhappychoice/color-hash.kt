@@ -87,6 +87,11 @@ Dir.mktmpdir('release-notes', root) do |dir|
       status.success? && notes == "## Release 1.2.3\n\n#{example}"
   end
 
+  File.write(changelog, "#{heading} <!--\n- Hidden draft\n-->\n- Shipped\n\n#{next_release}")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected only the item after the heading comment' unless
+    status.success? && notes == "## Release 1.2.3\n\n- Shipped\n"
+
   (1..3).each do |spaces|
     indent = ' ' * spaces
     body = "- Shipped\n\n    ## Code example\n"
