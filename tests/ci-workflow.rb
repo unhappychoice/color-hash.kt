@@ -134,6 +134,12 @@ abort 'Expected documentation builds and deployments to run serially per ref' un
 
 pages = documentation.fetch('jobs')
 build = pages.fetch('build')
+{ 'CI' => job, 'Pages' => build }.each do |name, build_job|
+  checkouts = build_job.fetch('steps').select { |step| step['uses']&.start_with?('actions/checkout@') }
+  abort "Expected #{name} to check out without persisting credentials" unless
+    checkouts.one? && checkouts.first.dig('with', 'persist-credentials') == false
+end
+
 abort 'Expected pull requests to build documentation' unless
   documentation.dig('on', 'pull_request', 'branches') == ['master'] && !build.key?('if')
 steps = build.fetch('steps')
