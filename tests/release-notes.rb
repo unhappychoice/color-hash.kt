@@ -19,6 +19,24 @@ Dir.mktmpdir('release-notes', root) do |dir|
   heading = '## [1.2.3](https://example.com/release)'
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
   examples = [
+    "<pre>inline example</pre>\n",
+    <<~'MARKDOWN',
+      <pre>
+      ## Setup
+      example
+      </pre>
+
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      <PRE class="markdown">
+      ## [1.2.2](url)
+      <!--
+      ```
+      </PRE>
+
+      - Shipped
+    MARKDOWN
     "<!-- Draft --> Shipped <!-- Details -->\n",
     "<!-- Draft\n--> Shipped\n",
     "`<!-- TODO -->`\n",
@@ -85,6 +103,9 @@ Dir.mktmpdir('release-notes', root) do |dir|
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort 'Expected the complete example and only the requested release' unless
       status.success? && notes == "## Release 1.2.3\n\n#{example}"
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
+    abort 'Expected the following release to be independently extractable' unless
+      status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
   end
 
   (1..3).each do |spaces|
