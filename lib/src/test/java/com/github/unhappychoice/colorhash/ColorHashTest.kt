@@ -176,6 +176,41 @@ class ColorHashTest {
     }
 
     @Test
+    fun colorHash_preservesListSemanticsForPaletteViews() {
+        val values = listOf(0.2, 0.4, 0.6)
+        val view = ColorHash("template", lightness = values).lightness
+
+        assertEquals(view, values)
+        assertEquals(values.hashCode(), view.hashCode())
+        assertEquals(values.toString(), view.toString())
+    }
+
+    @Test
+    fun colorHash_reusesGetterSnapshotsAndValidationAcrossIds() {
+        val lightness = mutableListOf(0.2, 0.4, 0.6)
+        val saturation = mutableListOf(0.3, 0.7)
+        val template = ColorHash("template", lightness, saturation)
+        template.toHSL()
+        lightness.clear()
+        saturation[0] = Double.NaN
+
+        listOf("", "a", "account").forEach { id ->
+            val reused = ColorHash(id, template.lightness, template.saturation)
+            val expected = ColorHash(id, listOf(0.2, 0.4, 0.6), listOf(0.3, 0.7))
+
+            assertSame(template.lightness, reused.lightness)
+            assertSame(template.saturation, reused.saturation)
+            listOf("lightnessPalette", "saturationPalette").forEach { name ->
+                val field = ColorHash::class.java.getDeclaredField(name)
+                field.isAccessible = true
+                assertSame(field.get(template), field.get(reused))
+            }
+            assertEquals(expected.toHSL(), reused.toHSL())
+            assertEquals(expected.toColor(), reused.toColor())
+        }
+    }
+
+    @Test
     fun conversions_preserveValidationOrderForOrdinaryAndPreparedPalettes() {
         val empty = emptyList<Double>()
         val nonFinite = listOf(1.5, Double.NaN)
@@ -195,8 +230,10 @@ class ColorHashTest {
         )
 
         cases.forEach { (lightness, saturation, message) ->
+            val first = ColorHash("first", lightness, saturation)
             listOf(
-                ColorHash("first", lightness, saturation),
+                first,
+                ColorHash("reused", first.lightness, first.saturation),
                 ColorHash("second", PreparedPalette(lightness), PreparedPalette(saturation))
             ).forEach { hash ->
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
