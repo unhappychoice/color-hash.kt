@@ -59,7 +59,7 @@ class ColorHash private constructor(
             val iterator = ids.iterator()
             if (!iterator.hasNext()) return emptyMap()
 
-            val swatches = if (palette is PreparedRGBPalette) palette.distinctSwatches else palette.distinctSwatches()
+            val swatches = palette.distinctSwatches()
             val orderedIds = sortedSetOf<String>()
             iterator.forEach { id ->
                 orderedIds.add(id)

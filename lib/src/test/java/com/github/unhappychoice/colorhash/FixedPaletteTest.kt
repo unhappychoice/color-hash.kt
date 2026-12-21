@@ -65,11 +65,11 @@ class FixedPaletteTest {
 
     @Test
     fun assignRGB_reusesThePreparedSnapshotWhenAllSwatchesAreDistinct() {
-        val prepared = PreparedRGBPalette(List(65_536) { RGB(it ushr 8, it and 255, 0) })
+        val prepared: List<RGB> = PreparedRGBPalette(List(65_536) { RGB(it ushr 8, it and 255, 0) })
 
         listOf("a", "b").forEach { id ->
             ColorHash.assignRGB(listOf(id), prepared)
-            assertSame(prepared, prepared.distinctSwatches)
+            assertSame(prepared, prepared.distinctSwatches())
         }
     }
 
@@ -78,7 +78,7 @@ class FixedPaletteTest {
         val duplicates = palette.map { it.copy() }
         val prefix = listOf(palette[0], palette[1], duplicates[0], palette[2])
         val source = prefix + List(10_000) { duplicates[it % duplicates.size] }
-        val prepared = PreparedRGBPalette(source)
+        val prepared: List<RGB> = PreparedRGBPalette(source)
         val ids = listOf("色🌈", "a", "")
 
         listOf(source, prepared).forEach { swatches ->
@@ -87,9 +87,10 @@ class FixedPaletteTest {
             assigned.values.forEachIndexed { index, swatch -> assertSame(palette[index], swatch) }
         }
 
-        val cached = prepared.distinctSwatches
+        val cached = prepared.distinctSwatches()
+        assertEquals(palette, cached)
         ColorHash.assignRGB(ids, prepared)
-        assertSame(cached, prepared.distinctSwatches)
+        assertSame(cached, prepared.distinctSwatches())
     }
 
     @Test
@@ -183,7 +184,8 @@ class FixedPaletteTest {
     @Test
     fun assignRGB_doesNotReadSwatchesForNoIds() {
         val swatches = object : AbstractList<RGB>() {
-            override val size: Int = 2
+            override val size: Int
+                get() = throw AssertionError("Unexpected palette size access")
 
             override fun get(index: Int): RGB =
                 throw AssertionError("Unexpected palette access at index $index")
