@@ -11,6 +11,8 @@ def release_sections(changelog)
       next false
     end
 
+    next false if !in_comment && line.match?(/\A(?: {4}| {0,3}\t)/)
+
     if !in_comment && (fence = line[/\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/, 1])
       closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
       next false

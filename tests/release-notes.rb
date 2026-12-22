@@ -24,6 +24,9 @@ Dir.mktmpdir('release-notes', root) do |dir|
     "`<!-- TODO -->`\n",
     "```html\n<!-- TODO -->\n```\n",
     "<!--\n##\t[1.2.3](url)\n-->\n- Shipped\n",
+    "Example:\n\n    <!--\n\n- Fix\n",
+    "Example:\n\n\t<!--\n\n- Fix\n",
+    "<!--\n## Draft\n    -->\n- Shipped\n",
     <<~'MARKDOWN',
       - Documented the `<!--` marker.
     MARKDOWN
@@ -87,6 +90,9 @@ Dir.mktmpdir('release-notes', root) do |dir|
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort 'Expected the complete example and only the requested release' unless
       status.success? && notes == "## Release 1.2.3\n\n#{example}"
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
+    abort 'Expected the older release to match independently' unless
+      status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
   end
 
   (1..3).each do |spaces|
