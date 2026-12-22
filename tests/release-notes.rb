@@ -18,6 +18,18 @@ Dir.mktmpdir('release-notes', root) do |dir|
   changelog = File.join(dir, 'CHANGELOG.md')
   heading = '## [1.2.3](https://example.com/release)'
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
+  (1..3).each do |count|
+    opener = '\\' * count + '<!--'
+    body = count.odd? ? "- Render #{opener} literally.\n" : "- Shipped #{opener}\n## Draft\n-->\n"
+    File.write(changelog, "#{heading}\n\n#{body}\n#{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected the release boundary after #{count} backslashes" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}"
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
+    abort "Expected the older release to be visible after #{count} backslashes" unless
+      status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
+  end
+
   examples = [
     "<pre>example</pre>\n",
     <<~'MARKDOWN',
@@ -30,6 +42,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
       - Shipped
     MARKDOWN
     <<~'MARKDOWN',
+      Example:
       <PRE class="example">
       ## [1.2.2](url)
         example
@@ -37,16 +50,31 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
       - Shipped
     MARKDOWN
+    "    ## Setup\n    echo example\n",
     "<!-- Draft --> Shipped <!-- Details -->\n",
     "<!-- Draft\n--> Shipped\n",
     "`<!-- TODO -->`\n",
     "```html\n<!-- TODO -->\n```\n",
     "<!--\n##\t[1.2.3](url)\n-->\n- Shipped\n",
     "Example:\n\n    <!--\n\n- Fix\n",
+    "Example:\n\n    <!-- Code example\nShipped <!-- Draft\n## Draft\n-->\n- Fix\n",
     "Example:\n\n\t<!--\n\n- Fix\n",
     "<!--\n## Draft\n    -->\n- Shipped\n",
     <<~'MARKDOWN',
+      - Documented \<!-- and \\\<!-- as literal markers.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Shipped \\<!--
+      ## Draft
+      -->
+      - Another fix
+    MARKDOWN
+    <<~'MARKDOWN',
       - Documented the `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Documented `open <!--
+        marker` syntax.
     MARKDOWN
     <<~'MARKDOWN',
       - Use ``a ` literal <!--`` in examples.
@@ -58,10 +86,128 @@ Dir.mktmpdir('release-notes', root) do |dir|
       - Shipped
     MARKDOWN
     <<~'MARKDOWN',
+      Unmatched `
+      > Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > Unmatched `
+      >   >Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > - Unmatched `
+      > - Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > > 1. Unmatched `
+      > > 2. Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
+          - Unmatched `
+          - Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
+        - Unmatched `
+          ### Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
+        - Documented `open <!--
+              ### marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
+          1. First
+             - Unmatched `
+          2. Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
+          - Documented `open <!--
+            marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      Documented `open <!--
+          - marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > - Documented `open <!--
+      >   marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > Documented `open <!--
+      lazy continuation
+      > marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      Unmatched `
+      <!-- Draft `
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
       - Unmatched ` before <!--
       ## Draft
       -->
       - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Unmatched ` before <!--
+
+      A separate paragraph with a ` inside the comment.
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      > Unmatched `
+      >
+      > Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      > > Unmatched ` before <!--
+      > >
+      > > Another ` inside comment.
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      Documented `open <!--
+      2. marker` syntax.
+    MARKDOWN
+    <<~'MARKDOWN',
+      3) Unmatched `
+         continued
+      4) Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Escaped \` before <!--
+        Draft ` text
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      Documented \\`open <!--
+      marker\` syntax.
+    MARKDOWN
+    *['===', '--', '***', '---', '  _ _ _ _'].map do |separator|
+      <<~MARKDOWN
+        Unmatched ` before <!--
+        #{separator}
+        Another ` inside the comment.
+        ## Draft
+        -->
+        - Shipped
+      MARKDOWN
+    end,
+    <<~'MARKDOWN',
+      Documented `open <!--
+      **bold**
+      marker` syntax.
     MARKDOWN
     <<~'MARKDOWN',
       Example:
