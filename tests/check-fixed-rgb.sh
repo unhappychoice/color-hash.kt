@@ -1,19 +1,25 @@
 check_fixed_rgb_outputs() {
-    pinned_hex=$(sed -n 's|^val hex = swatch\.toHex() // \(#[0-9a-f]\{6\}\)$|\1|p' "$1") || return 1
-    current_hex=$(sed -n -e "s/$(printf '\r')\$//" \
-        -e 's|^.*The current source .*ordered palette select `\(#[0-9a-f]\{6\}\)`\.$|\1|p' "$2") || return 1
-
-    check_fixed_rgb_hex pinned "$pinned_hex" "$3" &&
-        check_fixed_rgb_hex current "$current_hex" "$4"
+    check_fixed_rgb_hex pinned "$1" 'val hex = swatch.toHex() //' "$2" &&
+        check_fixed_rgb_hex current "$1" '// Current source:' "$3"
 }
 
 check_fixed_rgb_hex() {
-    if [ -z "$2" ]; then
-        printf 'Missing or malformed %s fixed RGB hex value\n' "$1" >&2
+    expected=$(awk -v marker="$3" '
+        index($0, marker) == 1 {
+            count++
+            value = substr($0, length(marker) + 1)
+        }
+        END {
+            if (count == 1 && length(value) == 8 && value ~ /^ #[0-9a-f]+$/)
+                print substr(value, 2)
+        }
+    ' "$2") || return 1
+    if [ -z "$expected" ]; then
+        printf 'Missing, malformed, or ambiguous %s fixed RGB hex value\n' "$1" >&2
         return 1
     fi
-    if [ "$2" != "$3" ]; then
-        printf 'Expected %s fixed RGB hex %s, got %s\n' "$1" "$2" "$3" >&2
+    if [ "$expected" != "$4" ]; then
+        printf 'Expected %s fixed RGB hex %s, got %s\n' "$1" "$expected" "$4" >&2
         return 1
     fi
 }

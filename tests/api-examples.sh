@@ -180,7 +180,7 @@ compile_library current-fixed .
 compile_examples current-fixed -include-runtime \
     "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt"
 current_output=$(run_examples current-fixed FixedPaletteChecksKt)
-check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$api_reference" "$pinned_output" "$current_output"
+check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$pinned_output" "$current_output"
 
 prepared_revision=$(extract_source_revision prepared-rgb-source < "$api_reference")
 build_revision "$prepared_revision" prepared-rgb
