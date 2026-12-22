@@ -32,6 +32,19 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
   examples = [
     "<pre>example</pre>\n",
+    "<pre>example</pre><!-- Draft\n## Draft\n-->\n- Shipped\n",
+    "<pre>\n<!-- literal\n</pre> <!-- Draft\n## Draft\n-->\n- Shipped\n",
+    "- <pre>\n  ## [1.2.2](url)\n  </pre>\n- Shipped\n",
+    "1. <PRE class=example>\n   ## Setup\n   </PRE>\n- Shipped\n",
+    <<~'MARKDOWN',
+      - Parent
+        - Example
+          <pre>
+          </pre><!-- Draft
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
     <<~'MARKDOWN',
       <pre>
       # Example

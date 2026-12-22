@@ -17,7 +17,7 @@ def markdown_blocks(changelog)
   items = []
   depth = 0
   standalone = true
-  changelog.each_line.slice_before do |line|
+  changelog.each_line.lazy.map do |line|
     text = line.sub(QUOTE_PREFIX, '')
     quotes = line[QUOTE_PREFIX].count('>')
     items.clear if quotes > depth
@@ -25,16 +25,23 @@ def markdown_blocks(changelog)
     indent = text[/\A */].length
     level = items.count { |entry| entry.end(0) <= indent }
     parent_indent = level.zero? ? 0 : items[level - 1].end(0)
-    standalone = text[parent_indent..].match?(STANDALONE_LINE)
+    content = text[parent_indent..]
+    standalone = content.match?(STANDALONE_LINE)
     standalone ||= new_block && line.match?(INDENTED_CODE)
     if (new_block || standalone) && text.match?(/\S/)
       items.slice!(level..)
     end
     item = LIST_ITEM.match(text, parent_indent)
-    boundary = starts_item?(items, item, level, new_block) || new_block || standalone
+    starts_item = starts_item?(items, item, level, new_block)
+    content = text[item.end(0)..] if starts_item
+    pre = quotes.zero? && content.match?(PRE_OPEN)
+    standalone ||= pre
+    boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    boundary
-  end.lazy.map(&:join)
+    [line, boundary, pre]
+  end.slice_before { |_, boundary, _| boundary }.map do |lines|
+    [lines.map(&:first).join, lines.first.last]
+  end
 end
 
 def starts_item?(items, item, level, new_block)
@@ -48,30 +55,33 @@ def starts_item?(items, item, level, new_block)
 end
 
 def release_sections(changelog)
-  block_end = nil
+  closing_fence = nil
+  in_pre = false
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block|
-    if block_end
-      block_end = nil if block.chomp.match?(block_end)
+  markdown_blocks(changelog).slice_before do |block, pre|
+    if closing_fence
+      closing_fence = nil if block.chomp.match?(closing_fence)
+      next false
+    end
+
+    if in_pre || (!in_comment && pre)
+      closing = PRE_CLOSE.match(block)
+      in_pre = closing.nil?
+      in_comment, = scan_comments(closing.post_match, false) if closing
       next false
     end
 
     next false if !in_comment && block.match?(INDENTED_CODE)
 
-    if !in_comment && block.match?(PRE_OPEN)
-      block_end = PRE_CLOSE unless block.match?(PRE_CLOSE)
-      next false
-    end
-
     if !in_comment && (fence = block[FENCE, 1])
-      block_end = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
+      closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
       next false
     end
 
     heading = !in_comment && block.match?(SECTION_BOUNDARY)
     in_comment, = scan_comments(block, in_comment)
     heading
-  end
+  end.map { |section| section.map(&:first) }.eager
 end
 
 def scan_comments(block, in_comment)
@@ -99,7 +109,7 @@ end
 
 def release_content?(body)
   in_comment = false
-  markdown_blocks(body).any? do |block|
+  markdown_blocks(body).any? do |block, _|
     in_comment, content = scan_comments(block, in_comment)
     content
   end
