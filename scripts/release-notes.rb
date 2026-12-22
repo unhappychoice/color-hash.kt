@@ -1,4 +1,6 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
+SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
+INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
 SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
@@ -22,6 +24,7 @@ def markdown_blocks(changelog)
     level = items.count { |entry| entry.end(0) <= indent }
     parent_indent = level.zero? ? 0 : items[level - 1].end(0)
     standalone = text[parent_indent..].match?(STANDALONE_LINE)
+    standalone ||= new_block && line.match?(INDENTED_CODE)
     if (new_block || standalone) && text.match?(/\S/)
       items.slice!(level..)
     end
@@ -51,12 +54,14 @@ def release_sections(changelog)
       next false
     end
 
+    next false if !in_comment && block.match?(INDENTED_CODE)
+
     if !in_comment && (fence = block[FENCE, 1])
       closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
       next false
     end
 
-    heading = !in_comment && block.match?(LEVEL_TWO_HEADING)
+    heading = !in_comment && block.match?(SECTION_BOUNDARY)
     in_comment, = scan_comments(block, in_comment)
     heading
   end
@@ -76,9 +81,18 @@ def scan_comments(block, in_comment)
   [in_comment, content]
 end
 
-def release_content?(heading, body)
+def release_body(section, prefix)
+  heading, *lines = section
+  return unless heading.match?(/#{prefix}[^\s()]+\)/)
+
   in_comment, = scan_comments(heading, false)
-  body.any? do |block|
+  body = lines.join
+  in_comment ? body.partition('-->').last : body
+end
+
+def release_content?(body)
+  in_comment = false
+  markdown_blocks(body).any? do |block|
     in_comment, content = scan_comments(block, in_comment)
     content
   end
@@ -88,10 +102,10 @@ version = ARGV.fetch(0)
 changelog = File.read(File.expand_path('../CHANGELOG.md', __dir__))
 prefix = /#{LEVEL_TWO_HEADING}\[#{Regexp.escape(version)}\]\(/
 sections = release_sections(changelog).select { |section| section.first.match?(prefix) }
-heading, *body = sections.first
+body = release_body(sections.first, prefix) if sections.one?
 
-unless sections.one? && heading.match?(/#{prefix}[^\s()]+\)/) && release_content?(heading, body)
+unless body && release_content?(body)
   abort "Expected one nonempty changelog section for #{version}"
 end
 
-puts "## Release #{version}", '', body.join.strip
+puts "## Release #{version}", '', body.strip

@@ -2,10 +2,24 @@ package com.github.unhappychoice.colorhash
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PaletteValidationTest {
+    @Test
+    fun colorHash_sharesValidationOnlyForIdenticalInputs() {
+        val values = CountingPalette()
+        val shared = ColorHash("avatar", values, values)
+        assertEquals(values.size, values.reads)
+        assertSame(shared.snapshot("lightnessPalette"), shared.snapshot("saturationPalette"))
+
+        val distinct = ColorHash("avatar", values, CountingPalette())
+        assertNotSame(distinct.lightness, distinct.saturation)
+        assertNotSame(distinct.snapshot("lightnessPalette"), distinct.snapshot("saturationPalette"))
+    }
+
     @Test
     fun validation_scansValuesOnceForBothChecks() {
         val values = CountingPalette()
@@ -24,6 +38,12 @@ class PaletteValidationTest {
 
         assertFalse(validation.hasOnlyUnitIntervalValues)
         assertFalse(validation.hasOnlyFiniteValues)
+    }
+
+    private fun ColorHash.snapshot(name: String): Any {
+        val field = ColorHash::class.java.getDeclaredField(name)
+        field.isAccessible = true
+        return checkNotNull(field.get(this))
     }
 
     private class CountingPalette : AbstractList<Double>() {

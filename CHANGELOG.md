@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+- **Breaking change since 0.2.0:** Invalid color inputs now throw `IllegalArgumentException` at the following points.
+  - The `RGB` constructor requires each channel to be in `0..255`.
+  - `HSL` defers validation until you call `toRGB()` or `toColor()`. Hue must be finite. Saturation and lightness must each be in `0.0..1.0`.
+  - When you call `toHSL()`, `toRGB()`, `toHexString()`, `toColor()`, or `toColorPair()` on a `ColorHash`, both saturation and lightness palettes must be nonempty. Every entry must be finite and in `0.0..1.0`, even if the hash selects a different entry.
+
 - Hue interpolation now divides the hue bucket by 359 instead of 1000. When upgrading from 0.2.0, the same ASCII ID and options can produce a different HSL-derived color. With default options, `ColorHash("(").toHSL().hue` changes from about 120.24° to 334.93°.
+- Corrected HSL-to-RGB rounding can change RGB values, hex strings, and packed Android colors independently of hashing and hue interpolation. For example, `ColorHash("id", listOf(0.5), listOf(1.0), 150, 150).toHexString()` returns `#00ff7f` in 0.2.0 and `#00ff80` now. Both versions select HSL `(150.0, 1.0, 0.5)`, but the blue channel now rounds from 127.5 to 128.
 - Encode non-ASCII UTF-16 code units before hashing to prevent adjacent values from cancelling. The encoding may change HSL colors and fixed RGB swatches for strings containing non-ASCII characters.
+- For IDs starting with NUL (U+0000), the initial hash value changed from 0 to 129. This change alone can alter HSL colors and fixed RGB assignments even for short ASCII IDs. For example, with the three swatches in the [API reference](docs/api-reference.md#fixed-rgb-palettes), `ColorHash("\u0000").toRGB(palette)` selected `#1a73e8` at revision `5a794b2` and now selects `#ea4335`.
 - When the hash accumulator exceeds `MAX_SAFE_LONG`, reduce it modulo `MAX_SAFE_LONG`. If you persist fixed RGB assignments, upgrading from a source revision that used integer division by 137 can select a different swatch for the same ASCII ID and ordered palette.
 
 ## [0.2.0](https://github.com/unhappychoice/color-hash.kt/compare/0.1.1...0.2.0) (2026-02-04)

@@ -24,6 +24,10 @@ Dir.mktmpdir('release-notes', root) do |dir|
     "`<!-- TODO -->`\n",
     "```html\n<!-- TODO -->\n```\n",
     "<!--\n##\t[1.2.3](url)\n-->\n- Shipped\n",
+    "Example:\n\n    <!--\n\n- Fix\n",
+    "Example:\n\n    <!-- Code example\nShipped <!-- Draft\n## Draft\n-->\n- Fix\n",
+    "Example:\n\n\t<!--\n\n- Fix\n",
+    "<!--\n## Draft\n    -->\n- Shipped\n",
     <<~'MARKDOWN',
       - Documented \<!-- and \\\<!-- as literal markers.
     MARKDOWN
@@ -176,6 +180,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
     <<~'MARKDOWN',
       Example:
       ```sh
+      # Example
       ## Setup
         ## [1.2.3](url)
       echo test
@@ -195,6 +200,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
     MARKDOWN
     <<~'MARKDOWN',
       <!--
+      # Draft
       ## Draft
       -->
       - Actual fix
@@ -217,9 +223,14 @@ Dir.mktmpdir('release-notes', root) do |dir|
     abort 'Expected the complete example and only the requested release' unless
       status.success? && notes == "## Release 1.2.3\n\n#{example}"
     notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
-    abort 'Expected the older release to be independently extractable' unless
+    abort 'Expected the older release to match independently' unless
       status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
   end
+
+  File.write(changelog, "#{heading} <!--\n- Hidden draft\n-->\n- Shipped\n\n#{next_release}")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected only the item after the heading comment' unless
+    status.success? && notes == "## Release 1.2.3\n\n- Shipped\n"
 
   (1..3).each do |spaces|
     indent = ' ' * spaces
@@ -229,6 +240,13 @@ Dir.mktmpdir('release-notes', root) do |dir|
     abort "Expected the release to match with indentation width #{spaces}" unless
       status.success? && notes == "## Release 1.2.3\n\n#{body}"
   end
+
+  policy = "# Maintenance policy\n\n- Unrelated text\n"
+  subsection = "### Fixed\n\n- Shipped\n"
+  File.write(changelog, "#{heading}\n\n#{subsection}\n#{policy}\n#{next_release}")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected notes to include the subsection and stop at the level-one heading' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{subsection}"
 
   tab_release = "##\t[1.2.2](url)\n- Older\n"
   File.write(changelog, "#{heading}\n\n- Shipped\n\n#{tab_release}")
@@ -244,6 +262,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
     'multiline comment only' => "#{heading}\n\n<!--\n- Draft\n-->\n",
     'multiple comments only' => "#{heading}\n \t<!-- One --> <!-- Two\n-->\n\n<!-- Three -->",
     'comment starting in the heading' => "#{heading} <!--\n- Draft\n-->\n",
+    'empty section before a level-one heading' => "#{heading}\n\n#{policy}",
+    'level-one release heading' => "# [1.2.3](url)\n\n- Shipped",
     'empty section before a tab-separated release' => "#{heading}\n\n#{tab_release}",
     'empty section before an indented release' => "#{heading}\n\n  #{next_release}",
     'four-space code indentation' => "    #{heading}\n\n- Example",
