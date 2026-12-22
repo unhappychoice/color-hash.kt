@@ -9,6 +9,7 @@
 
 - Hue interpolation now divides the hue bucket by 359 instead of 1000. When upgrading from 0.2.0, the same ASCII ID and options can produce a different HSL-derived color. With default options, `ColorHash("(").toHSL().hue` changes from about 120.24° to 334.93°.
 - Encode non-ASCII UTF-16 code units before hashing to prevent adjacent values from cancelling. The encoding may change HSL colors and fixed RGB swatches for strings containing non-ASCII characters.
+- For IDs starting with NUL (U+0000), the initial hash value changed from 0 to 129. This change alone can alter HSL colors and fixed RGB assignments even for short ASCII IDs. For example, with the three swatches in the [API reference](docs/api-reference.md#fixed-rgb-palettes), `ColorHash("\u0000").toRGB(palette)` selected `#1a73e8` at revision `5a794b2` and now selects `#ea4335`.
 - When the hash accumulator exceeds `MAX_SAFE_LONG`, reduce it modulo `MAX_SAFE_LONG`. If you persist fixed RGB assignments, upgrading from a source revision that used integer division by 137 can select a different swatch for the same ASCII ID and ordered palette.
 
 ## [0.2.0](https://github.com/unhappychoice/color-hash.kt/compare/0.1.1...0.2.0) (2026-02-04)
