@@ -1,4 +1,5 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
+SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
 CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/
 
 def release_sections(changelog)
@@ -15,7 +16,7 @@ def release_sections(changelog)
       next false
     end
 
-    heading = !in_comment && line.match?(LEVEL_TWO_HEADING)
+    heading = !in_comment && line.match?(SECTION_BOUNDARY)
     in_comment, = scan_comments(line, in_comment)
     heading
   end
