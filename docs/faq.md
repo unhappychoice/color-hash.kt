@@ -18,6 +18,13 @@ Different inputs can map to the same color. A stable ID gives the same result wi
 
 In the current source, HSL-based conversions validate every entry in both lists. Supply at least one value per list and keep every value finite and within `0.0` to `1.0`, inclusive. Omit either list to use its defaults. See the [constructor options](api-reference.md#constructor-options) for the defaults.
 
+## Why do my RGB or HSL values throw `IllegalArgumentException` after upgrading from `0.2.0`?
+
+The current source checks manually supplied colors at different points.
+
+- `RGB(red, green, blue)` and `RGB.copy()` check each channel immediately. Use integers from `0` to `255`, inclusive.
+- `HSL(hue, saturation, lightness)` defers validation until you call `toRGB()` or `toColor()`. Use a finite hue in degrees and finite saturation and lightness values from `0.0` to `1.0`, inclusive. For example, pass `HSL(120.0, 1.0, 0.5)` for 120° hue, 100% saturation, and 50% lightness.
+
 ## Which output should I use for an Android view or for CSS?
 
 Use `ColorHash(userId).toColor()` with Android APIs such as `View.setBackgroundColor()`. Use `ColorHash(userId).toHexString()` to get a CSS hex color in `#rrggbb` format.
