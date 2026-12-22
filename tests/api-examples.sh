@@ -99,6 +99,7 @@ write_example readme-usage README.md > "$test_dir/ReadmeExample.kt"
 write_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
 write_example android-view "$getting_started" > "$test_dir/ViewExample.kt"
 write_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
+write_example large-hue-endpoints "$api_reference" > "$test_dir/Endpoints.kt"
 expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\1|p' "$test_dir/HexExample.kt")
 test -n "$expected_hex"
 grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
@@ -137,23 +138,36 @@ fun main(args: Array<String>) {
 KOTLIN
 cat > "$test_dir/ReleaseChecks.kt" <<KOTLIN
 import examples.hex_color.hex
+import examples.large_hue_endpoints.extremeHue
+import examples.large_hue_endpoints.fixedHue
 import examples.wrapped_hue.hsl
 
 fun main() {
     check(hex == "$expected_hex") { "Expected $expected_hex, got \$hex" }
+    check(extremeHue == -2147483648.0) { "Unexpected extreme hue: \$extremeHue" }
+    check(fixedHue == 16777216.0) { "Unexpected fixed hue: \$fixedHue" }
     checkPaletteMutation(expectedLightness = 0.2, expectedSaturation = 0.9)
     check(kotlin.math.abs(hsl.hue - 340.08) < 0.01) { "Expected about 340.08°, got \${hsl.hue}" }
 }
 KOTLIN
 compile_examples release -include-runtime \
     "$test_dir/FixedHslChecks.kt" "$test_dir/ReleaseChecks.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
-    "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
+    "$test_dir/Endpoints.kt" "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 run_examples release ReleaseChecksKt
 run_examples release FixedHslChecksKt '#00ff7f'
 
 revision=$(extract_source_revision newer-source < "$api_reference")
 build_revision "$revision" newer
 write_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
+cat > "$test_dir/EndpointChecks.kt" <<'KOTLIN'
+import examples.large_hue_endpoints.extremeHue
+import examples.large_hue_endpoints.fixedHue
+
+fun main() {
+    check(kotlin.math.abs(extremeHue + 711839983.93) < 0.01) { "Unexpected extreme hue: $extremeHue" }
+    check(fixedHue == 16777217.0) { "Unexpected fixed hue: $fixedHue" }
+}
+KOTLIN
 cat > "$test_dir/NewerChecks.kt" <<'KOTLIN'
 import examples.wrapped_hue.hsl
 
@@ -170,8 +184,10 @@ if [ "$avatar_revision" = "$revision" ]; then
     set -- "$test_dir/AvatarExample.kt"
 fi
 compile_examples newer -include-runtime \
+    "$test_dir/EndpointChecks.kt" "$test_dir/Endpoints.kt" \
     "$test_dir/NewerChecks.kt" "$test_dir/PreparedPaletteExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$@"
+run_examples newer EndpointChecksKt
 run_examples newer NewerChecksKt
 
 if [ "$avatar_revision" != "$revision" ]; then
@@ -191,7 +207,9 @@ compile_examples fixed -include-runtime \
 pinned_output=$(run_examples fixed FixedPaletteChecksKt)
 compile_library current-fixed .
 compile_examples current-fixed -include-runtime \
+    "$test_dir/EndpointChecks.kt" "$test_dir/Endpoints.kt" \
     "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt" "$test_dir/FixedHslChecks.kt"
+run_examples current-fixed EndpointChecksKt
 run_examples current-fixed FixedHslChecksKt '#00ff80'
 current_output=$(run_examples current-fixed FixedPaletteChecksKt)
 check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$pinned_output" "$current_output"
