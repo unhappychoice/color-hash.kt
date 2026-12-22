@@ -2,10 +2,12 @@ LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
 INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
+PRE_START = /\A {0,3}<pre(?=[\s>])/i
+PRE_END_LINE = %r{</pre\s*>.*$}i
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
 SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(
-  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE
+  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, PRE_START
 )
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
@@ -47,10 +49,18 @@ end
 
 def release_sections(changelog)
   closing_fence = nil
+  in_pre = false
   in_comment = false
   markdown_blocks(changelog).slice_before do |block|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
+      next false
+    end
+
+    if in_pre || (!in_comment && block.match?(PRE_START))
+      _, closing_line, remainder = block.partition(PRE_END_LINE)
+      in_pre = closing_line.empty?
+      in_comment, = scan_comments(remainder, false) unless in_pre
       next false
     end
 
