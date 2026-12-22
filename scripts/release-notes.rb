@@ -1,5 +1,7 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
-CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/
+# Keep paired backslashes in the release text and match only the unescaped opener.
+COMMENT_OPENER = /(?<!\\)(?:\\\\)*\K<!--/
+CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|#{COMMENT_OPENER}/
 
 def release_sections(changelog)
   closing_fence = nil

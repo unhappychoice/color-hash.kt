@@ -18,6 +18,18 @@ Dir.mktmpdir('release-notes', root) do |dir|
   changelog = File.join(dir, 'CHANGELOG.md')
   heading = '## [1.2.3](https://example.com/release)'
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
+  (1..3).each do |count|
+    opener = '\\' * count + '<!--'
+    body = count.odd? ? "- Render #{opener} literally.\n" : "- Shipped #{opener}\n## Draft\n-->\n"
+    File.write(changelog, "#{heading}\n\n#{body}\n#{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected the release boundary after #{count} backslashes" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}"
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
+    abort "Expected the older release to be visible after #{count} backslashes" unless
+      status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
+  end
+
   examples = [
     "<!-- Draft --> Shipped <!-- Details -->\n",
     "<!-- Draft\n--> Shipped\n",
