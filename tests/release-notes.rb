@@ -19,6 +19,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
   heading = '## [1.2.3](https://example.com/release)'
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
   examples = [
+    "    ## Setup\n    echo example\n",
     "<!-- Draft --> Shipped <!-- Details -->\n",
     "<!-- Draft\n--> Shipped\n",
     "`<!-- TODO -->`\n",

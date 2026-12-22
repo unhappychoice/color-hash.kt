@@ -108,4 +108,7 @@ unless body && release_content?(body)
   abort "Expected one nonempty changelog section for #{version}"
 end
 
-puts "## Release #{version}", '', body.strip
+lines = body.lines
+lines.shift while lines.first.match?(/\A\s*\z/)
+lines.pop while lines.last.match?(/\A\s*\z/)
+puts "## Release #{version}", '', lines.join
