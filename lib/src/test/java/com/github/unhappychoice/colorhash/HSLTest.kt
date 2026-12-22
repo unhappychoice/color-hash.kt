@@ -57,6 +57,29 @@ class HSLTest {
     }
 
     @Test
+    fun toRGB_shouldRoundConstantEndpointsAcrossTurns() {
+        listOf(11.0, 731.0, -709.0).forEach { hue ->
+            assertEquals("Hue $hue", RGB(230, 63, 25), HSL(hue, 0.8, 0.5).toRGB())
+        }
+    }
+
+    @Test
+    fun toRGB_shouldPreserveInterpolationWhenHueRoundsOntoASectorBoundary() {
+        mapOf(
+            60.0 to RGB(230, 230, 25),
+            Math.nextUp(60.0) to RGB(229, 230, 25),
+            Math.nextDown(120.0) to RGB(26, 230, 25),
+            120.0 to RGB(25, 230, 25),
+            Math.nextUp(240.0) to RGB(26, 25, 230),
+            Math.nextDown(-60.0) to RGB(229, 25, 230),
+            -60.0 to RGB(230, 25, 230),
+            Math.nextUp(-60.0) to RGB(230, 25, 229)
+        ).forEach { (hue, expected) ->
+            assertEquals("Hue $hue", expected, HSL(hue, 0.8, 0.5).toRGB())
+        }
+    }
+
+    @Test
     fun toRGB_shouldRoundExactInterpolationTieUpAndFormatAsHex() {
         val rgb = HSL(22.0, 0.75, 0.125).toRGB()
         assertEquals(RGB(56, 26, 8), rgb)
@@ -65,8 +88,10 @@ class HSLTest {
     }
 
     @Test
-    fun toRGB_shouldRoundDownImmediatelyBelowInterpolationTies() {
+    fun toRGB_shouldRoundAdjacentValuesOnBothSidesOfInterpolationTies() {
         assertEquals(RGB(56, 25, 8), HSL(Math.nextDown(22.0), 0.75, 0.125).toRGB())
+        assertEquals(RGB(56, 26, 8), HSL(Math.nextUp(22.0), 0.75, 0.125).toRGB())
+        assertEquals(RGB(26, 56, 8), HSL(Math.nextDown(98.0), 0.75, 0.125).toRGB())
         assertEquals(RGB(25, 56, 8), HSL(Math.nextUp(98.0), 0.75, 0.125).toRGB())
     }
 
