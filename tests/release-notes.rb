@@ -44,6 +44,28 @@ Dir.mktmpdir('release-notes', root) do |dir|
       Documented `open <!--
       </pre> marker` syntax.
     MARKDOWN
+    "<pre>example</pre><!-- Draft\n## Draft\n-->\n- Shipped\n",
+    "<pre>\n<!-- literal\n</pre> <!-- Draft\n## Draft\n-->\n- Shipped\n",
+    "- <pre>\n  ## [1.2.2](url)\n  </pre>\n- Shipped\n",
+    "1. <PRE class=example>\n   ## Setup\n   </PRE>\n- Shipped\n",
+    <<~'MARKDOWN',
+      - Parent
+        - Example
+          <pre>
+          </pre><!-- Draft
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      Example:
+      <PRE class="example">
+      ## [1.2.2](url)
+        example
+      </Pre>
+
+      - Shipped
+    MARKDOWN
     "<pre>inline example</pre>\n",
     <<~'MARKDOWN',
       <pre>

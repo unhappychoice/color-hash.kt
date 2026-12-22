@@ -1,13 +1,13 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
+PRE_OPEN = /\A {0,3}<pre(?=[\s>]|\z)/i
+PRE_CLOSE = %r{</pre\s*>}i
 INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
-PRE_START = /\A {0,3}<pre(?=[\s>])/i
-PRE_END_LINE = %r{</pre\s*>.*$}i
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
 SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(
-  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, PRE_START
+  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, PRE_OPEN
 )
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
@@ -17,7 +17,7 @@ def markdown_blocks(changelog)
   items = []
   depth = 0
   standalone = true
-  changelog.each_line.slice_before do |line|
+  changelog.each_line.lazy.map do |line|
     text = line.sub(QUOTE_PREFIX, '')
     quotes = line[QUOTE_PREFIX].count('>')
     items.clear if quotes > depth
@@ -25,16 +25,23 @@ def markdown_blocks(changelog)
     indent = text[/\A */].length
     level = items.count { |entry| entry.end(0) <= indent }
     parent_indent = level.zero? ? 0 : items[level - 1].end(0)
-    standalone = text[parent_indent..].match?(STANDALONE_LINE)
+    content = text[parent_indent..]
+    standalone = content.match?(STANDALONE_LINE)
     standalone ||= new_block && line.match?(INDENTED_CODE)
     if (new_block || standalone) && text.match?(/\S/)
       items.slice!(level..)
     end
     item = LIST_ITEM.match(text, parent_indent)
-    boundary = starts_item?(items, item, level, new_block) || new_block || standalone
+    starts_item = starts_item?(items, item, level, new_block)
+    content = text[item.end(0)..] if starts_item
+    pre = quotes.zero? && content.match?(PRE_OPEN)
+    standalone ||= pre
+    boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    boundary
-  end.lazy.map(&:join)
+    [line, boundary, pre]
+  end.slice_before { |_, boundary, _| boundary }.map do |lines|
+    [lines.map(&:first).join, lines.first.last]
+  end
 end
 
 def starts_item?(items, item, level, new_block)
@@ -51,16 +58,16 @@ def release_sections(changelog)
   closing_fence = nil
   in_pre = false
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block|
+  markdown_blocks(changelog).slice_before do |block, pre|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
       next false
     end
 
-    if in_pre || (!in_comment && block.match?(PRE_START))
-      _, closing_line, remainder = block.partition(PRE_END_LINE)
-      in_pre = closing_line.empty?
-      in_comment, = scan_comments(remainder, false) unless in_pre
+    if in_pre || (!in_comment && pre)
+      closing = PRE_CLOSE.match(block)
+      in_pre = closing.nil?
+      in_comment, = scan_comments(closing.post_match, false) if closing
       next false
     end
 
@@ -74,7 +81,7 @@ def release_sections(changelog)
     heading = !in_comment && block.match?(SECTION_BOUNDARY)
     in_comment, = scan_comments(block, in_comment)
     heading
-  end
+  end.map { |section| section.map(&:first) }.eager
 end
 
 def scan_comments(block, in_comment)
@@ -102,7 +109,7 @@ end
 
 def release_content?(body)
   in_comment = false
-  markdown_blocks(body).any? do |block|
+  markdown_blocks(body).any? do |block, _|
     in_comment, content = scan_comments(block, in_comment)
     content
   end
