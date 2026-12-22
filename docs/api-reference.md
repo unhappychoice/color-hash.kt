@@ -27,7 +27,7 @@ Use non-empty lightness and saturation lists with values between `0.0` and `1.0`
 
 ### Hue ranges that cross zero
 
-The hash is interpolated linearly from `minHue` toward `maxHue`. In `0.2.0`, the hue bucket ranges from 0 to 358 and is divided by 1000, so the hue moves at most 35.8% of the distance toward `maxHue`. With `minHue = 300, maxHue = 420`, that limits the hue to about 343°.
+For typical hue ranges, the hash selects a point by linear interpolation from `minHue` toward `maxHue`. In `0.2.0`, the hue bucket ranges from 0 to 358 and is divided by 1000, so the hue moves at most 35.8% of the distance toward `maxHue`. With `minHue = 300, maxHue = 420`, that limits the hue to about 343°.
 
 In [source revision `a199800`][newer-source], the divisor is 359. Use `minHue = 300, maxHue = 60` to follow the decreasing arc through 180°, or `minHue = 300, maxHue = 420` (60° + 360°) to follow the increasing arc through 0°. `toHSL()` returns the interpolated hue as-is. RGB conversion wraps it modulo 360°.
 
@@ -38,6 +38,23 @@ import com.github.unhappychoice.colorhash.ColorHash
 
 val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° in a199800
 ```
+
+### Large hue endpoints
+
+In `0.2.0`, `maxHue - minHue` is calculated as an `Int`. If the difference falls outside the `Int` range, it overflows. Interpolation then uses `Float`, so even equal endpoints can round to a different value before `toHSL()` converts the hue to `Double`.
+
+<!-- checked-example: large-hue-endpoints -->
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+
+val extremeHue = ColorHash("", minHue = Int.MIN_VALUE, maxHue = Int.MAX_VALUE).toHSL().hue
+val fixedHue = ColorHash("", minHue = 16777217, maxHue = 16777217).toHSL().hue
+```
+
+The empty string selects bucket 120. In `0.2.0`, the difference overflows to `-1`, so adding `-0.12` to the lower endpoint rounds back to `-2147483648.0`. The fixed hue rounds to `16777216.0` because `Float` cannot represent `16777217` exactly.
+
+[Source revision `a199800`][newer-source] and the current implementation convert `maxHue` to `Double` before subtraction and interpolate in `Double`. The extreme hue is 120/359 of the way across the range (about `-711839983.93`), and the fixed hue is exactly `16777217.0`.
 
 ### Select from multiple hue ranges
 
@@ -158,7 +175,9 @@ val swatchesById = ColorHash.assignRGB(listOf("books", "music", "games"), palett
 val gamesSwatch = swatchesById.getValue("games")
 ```
 
-The method visits distinct IDs in Kotlin's natural string order and keeps the first occurrence of each equal RGB swatch. It computes the same hash-derived starting index as `toRGB(palette)` would on the deduplicated palette, then scans forward for an unused swatch, wrapping at the end.
+The method visits distinct IDs in Kotlin's natural string order and keeps the first occurrence of each equal RGB swatch. The README's pinned revision `f323b2a` hashes every distinct ID to choose a starting index in the deduplicated palette, then scans forward for an unused swatch, wrapping at the end.
+
+The current source skips hashing only when one distinct swatch remains unused. Every starting index leads to that swatch, so the assignments are unchanged. In the example above, it hashes `books` and `games` and assigns the last swatch to `music` without hashing it. With just one distinct ID and one distinct swatch, it computes no hashes. With fewer distinct IDs than distinct swatches, it hashes every distinct ID, including the last.
 
 Reordering the IDs produces the same assignments. Changing the set of IDs or the order of the distinct swatches can change assignments.
 
