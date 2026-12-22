@@ -103,9 +103,7 @@ expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\
 test -n "$expected_hex"
 grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
 grep -Fq "val hex = ColorHash(\"hex color\").toHexString() // $expected_hex in $version" README.md
-grep -Fq "<title id=\"title\">ColorHash output for “hex color”: $expected_hex</title>" docs/color-swatch.svg
-grep -Eq "<rect [^>]*fill=\"$expected_hex\"" docs/color-swatch.svg
-grep -Eq "<text [^>]*>$expected_hex</text>" docs/color-swatch.svg
+python3 tests/check-color-swatch.py docs/color-swatch.svg "$expected_hex"
 cat > "$test_dir/PaletteMutation.kt" <<'KOTLIN'
 import com.github.unhappychoice.colorhash.ColorHash
 

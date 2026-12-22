@@ -10,6 +10,7 @@ ruby tests/setup-android-sdk.rb
 sh tests/ci-action-pins.sh
 sh tests/release-dependency-scopes.sh
 ruby tests/jitpack-jdk.rb
+sh tests/color-swatch.sh
 ./tests/installation-repositories.sh
 sh tests/api-example-extraction.sh
 sh tests/readme-example-extraction.sh
