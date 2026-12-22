@@ -123,20 +123,34 @@ done
 . ./tests/check-fixed-rgb.sh
 
 check_palette_fixture() {
-    printf 'val hex = swatch.toHex() // %s\n' "$1" > "$test_dir/palette.kt"
-    printf 'The current source uses a different hash, so the same ASCII ID and ordered palette select `%s`.\r\n' \
-        "$2" > "$test_dir/palette.md"
-    check_fixed_rgb_outputs "$test_dir/palette.kt" "$test_dir/palette.md" '#123abc' '#456def'
+    {
+        printf '<!-- checked-example: fixed-rgb-palette -->\n```kotlin\n%s\n%s\n```\n' "$1" "$2"
+        printf '%s\n' "${3:-The selected swatch depends on the revision.}"
+    } | to_crlf > "$test_dir/palette.md"
+    extract_example fixed-rgb-palette "$test_dir/palette.md" > "$test_dir/palette.kt" || return 1
+    check_fixed_rgb_outputs "$test_dir/palette.kt" '#123abc' '#456def'
 }
 
-check_palette_fixture '#123abc' '#456def'
+expect_palette_failure() {
+    if check_palette_fixture "$1" "$2" 2>/dev/null; then
+        printf 'Accepted invalid fixed RGB expectations: %s and %s\n' "$1" "$2" >&2
+        exit 1
+    fi
+}
+
+pinned='val hex = swatch.toHex() // #123abc'
+current='// Current source: #456def'
+check_palette_fixture "$pinned" "$current"
+check_palette_fixture "$pinned" "$current" 'The hash changed, so
+the same input now selects another swatch!'
+
+expect_palette_failure 'val hex = swatch.toHex()' "$current"
+expect_palette_failure "$pinned" ''
+expect_palette_failure "$pinned
+$pinned" "$current"
+expect_palette_failure "$pinned" "$current
+$current"
 for invalid in '#000000' '' '#123abc0' '#zzzzzz' '123abc'; do
-    if check_palette_fixture "$invalid" '#456def' 2>/dev/null; then
-        printf 'Accepted invalid pinned fixed RGB value: %s\n' "$invalid" >&2
-        exit 1
-    fi
-    if check_palette_fixture '#123abc' "$invalid" 2>/dev/null; then
-        printf 'Accepted invalid current fixed RGB value: %s\n' "$invalid" >&2
-        exit 1
-    fi
+    expect_palette_failure "val hex = swatch.toHex() // $invalid" "$current"
+    expect_palette_failure "$pinned" "// Current source: $invalid"
 done
