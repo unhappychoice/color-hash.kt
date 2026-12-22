@@ -64,7 +64,14 @@ for scope in '' '<scope>compile</scope>' '<scope>runtime</scope>'; do
         write_pom "$scope$optional"
         python3 tests/check-release-dependencies.py "$fixture_dir"
     done
+    write_pom "$scope<type>jar</type>"
+    python3 tests/check-release-dependencies.py "$fixture_dir"
     write_pom "$scope<optional>true</optional>"
+    expect_failure "POM is missing non-optional kotlin-stdlib with compile or runtime scope"
+done
+
+for artifact in '<classifier>sources</classifier>' '<classifier>javadoc</classifier>' '<type>pom</type>'; do
+    write_pom "$artifact"
     expect_failure "POM is missing non-optional kotlin-stdlib with compile or runtime scope"
 done
 

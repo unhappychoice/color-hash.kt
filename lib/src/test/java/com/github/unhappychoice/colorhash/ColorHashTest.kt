@@ -160,6 +160,19 @@ class ColorHashTest {
     }
 
     @Test
+    fun colorHash_sharesOneSnapshotWhenBothPalettesUseTheSameList() {
+        val values = mutableListOf(0.2, 0.4, 0.6)
+        val expected = ColorHash("avatar", values.toList(), values.toList())
+        val hash = ColorHash("avatar", values, values)
+
+        values.clear()
+
+        assertSame(hash.lightness, hash.saturation)
+        assertEquals(expected.toHSL(), hash.toHSL())
+        assertEquals(expected.toRGB(), hash.toRGB())
+    }
+
+    @Test
     fun colorHash_reusesPreparedPalettesAcrossIds() {
         val lightness = PreparedPalette(listOf(0.2, 0.4, 0.6))
         val saturation = PreparedPalette(listOf(0.3, 0.7))
@@ -172,6 +185,41 @@ class ColorHashTest {
             val expected = ColorHash(id, listOf(0.2, 0.4, 0.6), listOf(0.3, 0.7))
             assertEquals(expected.toHSL(), colorHash.toHSL())
             assertEquals(expected.toHexString(), colorHash.toHexString())
+        }
+    }
+
+    @Test
+    fun colorHash_preservesListSemanticsForPaletteViews() {
+        val values = listOf(0.2, 0.4, 0.6)
+        val view = ColorHash("template", lightness = values).lightness
+
+        assertEquals(view, values)
+        assertEquals(values.hashCode(), view.hashCode())
+        assertEquals(values.toString(), view.toString())
+    }
+
+    @Test
+    fun colorHash_reusesGetterSnapshotsAndValidationAcrossIds() {
+        val lightness = mutableListOf(0.2, 0.4, 0.6)
+        val saturation = mutableListOf(0.3, 0.7)
+        val template = ColorHash("template", lightness, saturation)
+        template.toHSL()
+        lightness.clear()
+        saturation[0] = Double.NaN
+
+        listOf("", "a", "account").forEach { id ->
+            val reused = ColorHash(id, template.lightness, template.saturation)
+            val expected = ColorHash(id, listOf(0.2, 0.4, 0.6), listOf(0.3, 0.7))
+
+            assertSame(template.lightness, reused.lightness)
+            assertSame(template.saturation, reused.saturation)
+            listOf("lightnessPalette", "saturationPalette").forEach { name ->
+                val field = ColorHash::class.java.getDeclaredField(name)
+                field.isAccessible = true
+                assertSame(field.get(template), field.get(reused))
+            }
+            assertEquals(expected.toHSL(), reused.toHSL())
+            assertEquals(expected.toColor(), reused.toColor())
         }
     }
 
@@ -195,8 +243,10 @@ class ColorHashTest {
         )
 
         cases.forEach { (lightness, saturation, message) ->
+            val first = ColorHash("first", lightness, saturation)
             listOf(
-                ColorHash("first", lightness, saturation),
+                first,
+                ColorHash("reused", first.lightness, first.saturation),
                 ColorHash("second", PreparedPalette(lightness), PreparedPalette(saturation))
             ).forEach { hash ->
                 assertEquals(message, assertThrows(IllegalArgumentException::class.java) { hash.toHSL() }.message)
@@ -432,7 +482,7 @@ class ColorHashTest {
     }
 
     @Test
-    fun toHSL_rejectsOutOfRangeEntriesEvenWhenTheHashSkipsThem() {
+    fun conversions_rejectOutOfRangeEntriesEvenWhenTheHashSkipsThem() {
         // The empty string selects index zero in both palettes.
         listOf(-0.5, 1.5).forEach { value ->
             val palette = listOf(0.5, value)
@@ -440,8 +490,18 @@ class ColorHashTest {
                 "lightness" to ColorHash("", lightness = palette),
                 "saturation" to ColorHash("", saturation = palette)
             ).forEach { (name, colorHash) ->
-                val error = assertThrows(IllegalArgumentException::class.java) { colorHash.toHSL() }
-                assertEquals("$name entries must be between 0.0 and 1.0", error.message)
+                listOf(
+                    colorHash::toHSL,
+                    colorHash::toRGB,
+                    colorHash::toHexString,
+                    colorHash::toColor,
+                    colorHash::toColorPair
+                ).forEach { convert ->
+                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                        val _ = convert()
+                    }
+                    assertEquals(convert.name, "$name entries must be between 0.0 and 1.0", error.message)
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 PRE_END = %r{</pre\s*>}i
+SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
 CODE_SPAN_OR_COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/
 
 def release_sections(changelog)
@@ -16,12 +17,14 @@ def release_sections(changelog)
       next false
     end
 
+    next false if !in_comment && line.match?(/\A(?: {4}| {0,3}\t)/)
+
     if !in_comment && (fence = line[/\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/, 1])
       block_end = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
       next false
     end
 
-    heading = !in_comment && line.match?(LEVEL_TWO_HEADING)
+    heading = !in_comment && line.match?(SECTION_BOUNDARY)
     in_comment, = scan_comments(line, in_comment)
     heading
   end
@@ -41,9 +44,18 @@ def scan_comments(line, in_comment)
   [in_comment, content]
 end
 
-def release_content?(heading, body)
+def release_body(section, prefix)
+  heading, *lines = section
+  return unless heading.match?(/#{prefix}[^\s()]+\)/)
+
   in_comment, = scan_comments(heading, false)
-  body.any? do |line|
+  body = lines.join
+  in_comment ? body.partition('-->').last : body
+end
+
+def release_content?(body)
+  in_comment = false
+  body.each_line.any? do |line|
     in_comment, content = scan_comments(line, in_comment)
     content
   end
@@ -53,10 +65,10 @@ version = ARGV.fetch(0)
 changelog = File.read(File.expand_path('../CHANGELOG.md', __dir__))
 prefix = /#{LEVEL_TWO_HEADING}\[#{Regexp.escape(version)}\]\(/
 sections = release_sections(changelog).select { |section| section.first.match?(prefix) }
-heading, *body = sections.first
+body = release_body(sections.first, prefix) if sections.one?
 
-unless sections.one? && heading.match?(/#{prefix}[^\s()]+\)/) && release_content?(heading, body)
+unless body && release_content?(body)
   abort "Expected one nonempty changelog section for #{version}"
 end
 
-puts "## Release #{version}", '', body.join.strip
+puts "## Release #{version}", '', body.strip
