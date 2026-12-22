@@ -13,6 +13,11 @@ main_dir=lib/src/main
 . ./tests/extract-example.sh
 . ./tests/check-fixed-rgb.sh
 
+write_example() {
+    printf 'package examples.%s\n\n' "$(printf '%s' "$1" | tr '-' '_')"
+    extract_example "$1" "$2"
+}
+
 build_revision() {
     mkdir "$test_dir/$2"
     git archive "$1" "$main_dir" | tar -x -C "$test_dir/$2"
@@ -40,7 +45,9 @@ compile_examples() (
 )
 
 run_examples() {
-    java -cp "$test_dir/$1.jar:$test_dir/$1-library.jar" "$2"
+    classpath="$test_dir/$1.jar:$test_dir/$1-library.jar"
+    shift
+    java -cp "$classpath" "$@"
 }
 
 fixture="$test_dir/fixture"
@@ -50,9 +57,31 @@ echo 'package example.nested; const val first = 1' > "$fixture/$main_dir/java/ex
 echo 'package example.nested; const val second = 2' > "$fixture/$main_dir/kotlin/example/nested/Second.kt"
 echo 'package example.nested; internal fun hidden() = 3' > "$fixture/$main_dir/kotlin/example/nested/Hidden.kt"
 echo 'error("Test sources must be excluded")' > "$fixture/lib/src/test/kotlin/Excluded.kt"
-echo 'val sum = example.nested.first + example.nested.second' > "$fixture/Example.kt"
+cat > "$fixture/examples.md" <<'MARKDOWN'
+<!-- checked-example: first -->
+```kotlin
+val sum = example.nested.first + example.nested.second
+val color = "blue"
+```
+<!-- checked-example: second -->
+```kotlin
+val sum = 3
+```
+MARKDOWN
+write_example first "$fixture/examples.md" > "$fixture/First.kt"
+write_example second "$fixture/examples.md" > "$fixture/Second.kt"
 compile_library fixture "$fixture"
-compile_examples fixture "$fixture/Example.kt"
+compile_examples fixture "$fixture/First.kt" "$fixture/Second.kt"
+echo 'val selectedColor = color' >> "$fixture/Second.kt"
+if compile_examples fixture "$fixture/First.kt" "$fixture/Second.kt" 2> "$fixture/errors"; then
+    echo "Examples must not implicitly access declarations in other snippets" >&2
+    exit 1
+fi
+grep -Ei 'unresolved reference.*color' "$fixture/errors" > /dev/null || {
+    cat "$fixture/errors" >&2
+    exit 1
+}
+
 echo 'val value = example.nested.hidden()' > "$fixture/InternalExample.kt"
 if compile_examples fixture "$fixture/InternalExample.kt" 2> "$fixture/errors"; then
     echo "Examples must not access internal library declarations" >&2
@@ -66,13 +95,10 @@ grep -Ei 'cannot access.*hidden.*internal' "$fixture/errors" > /dev/null || {
 version=$(extract_release_version < "$getting_started")
 grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
 build_revision "$version" release
-{
-    printf 'package com.github.unhappychoice.example\n\n'
-    extract_example readme-usage README.md
-} > "$test_dir/ReadmeExample.kt"
-extract_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
-extract_example android-view "$getting_started" > "$test_dir/ViewExample.kt"
-extract_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
+write_example readme-usage README.md > "$test_dir/ReadmeExample.kt"
+write_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
+write_example android-view "$getting_started" > "$test_dir/ViewExample.kt"
+write_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
 expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\1|p' "$test_dir/HexExample.kt")
 test -n "$expected_hex"
 grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
@@ -99,7 +125,21 @@ fun checkPaletteMutation(expectedLightness: Double, expectedSaturation: Double) 
     check(copied.toHSL() == original)
 }
 KOTLIN
-cat >> "$test_dir/HexExample.kt" <<KOTLIN
+cat > "$test_dir/FixedHslChecks.kt" <<'KOTLIN'
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.HSL
+
+fun main(args: Array<String>) {
+    val color = ColorHash("id", listOf(0.5), listOf(1.0), 150, 150)
+    val hsl = color.toHSL()
+    check(hsl == HSL(150.0, 1.0, 0.5)) { "Unexpected HSL: $hsl" }
+    val hex = color.toHexString()
+    check(hex == args.single()) { "Expected ${args.single()}, got $hex" }
+}
+KOTLIN
+cat > "$test_dir/ReleaseChecks.kt" <<KOTLIN
+import examples.hex_color.hex
+import examples.wrapped_hue.hsl
 
 fun main() {
     check(hex == "$expected_hex") { "Expected $expected_hex, got \$hex" }
@@ -108,14 +148,16 @@ fun main() {
 }
 KOTLIN
 compile_examples release -include-runtime \
-    "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
+    "$test_dir/FixedHslChecks.kt" "$test_dir/ReleaseChecks.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
-run_examples release HexExampleKt
+run_examples release ReleaseChecksKt
+run_examples release FixedHslChecksKt '#00ff7f'
 
 revision=$(extract_source_revision newer-source < "$api_reference")
 build_revision "$revision" newer
-extract_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
-cat >> "$test_dir/HueExample.kt" <<'KOTLIN'
+write_example prepared-palette "$api_reference" > "$test_dir/PreparedPaletteExample.kt"
+cat > "$test_dir/NewerChecks.kt" <<'KOTLIN'
+import examples.wrapped_hue.hsl
 
 fun main() {
     check(kotlin.math.abs(hsl.hue - 411.64) < 0.01) { "Expected about 411.64°, got ${hsl.hue}" }
@@ -124,15 +166,15 @@ fun main() {
 }
 KOTLIN
 avatar_revision=$(extract_source_revision avatar-source < README.md)
-extract_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
+write_example initials-avatar README.md > "$test_dir/AvatarExample.kt"
 set --
 if [ "$avatar_revision" = "$revision" ]; then
     set -- "$test_dir/AvatarExample.kt"
 fi
 compile_examples newer -include-runtime \
-    "$test_dir/PreparedPaletteExample.kt" \
+    "$test_dir/NewerChecks.kt" "$test_dir/PreparedPaletteExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$@"
-run_examples newer HueExampleKt
+run_examples newer NewerChecksKt
 
 if [ "$avatar_revision" != "$revision" ]; then
     build_revision "$avatar_revision" avatar
@@ -142,31 +184,31 @@ fi
 
 fixed_revision=$(extract_source_revision fixed-rgb-source < "$api_reference")
 build_revision "$fixed_revision" fixed
-extract_example fixed-rgb-palette "$api_reference" > "$test_dir/FixedPaletteExample.kt"
-cat >> "$test_dir/FixedPaletteExample.kt" <<'KOTLIN'
-
-fun main() = println(hex)
+write_example fixed-rgb-palette "$api_reference" > "$test_dir/FixedPaletteExample.kt"
+cat > "$test_dir/FixedPaletteChecks.kt" <<'KOTLIN'
+fun main() = println(examples.fixed_rgb_palette.hex)
 KOTLIN
 compile_examples fixed -include-runtime \
-    "$test_dir/FixedPaletteExample.kt"
-pinned_output=$(run_examples fixed FixedPaletteExampleKt)
+    "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt"
+pinned_output=$(run_examples fixed FixedPaletteChecksKt)
 compile_library current-fixed .
 compile_examples current-fixed -include-runtime \
-    "$test_dir/FixedPaletteExample.kt"
-current_output=$(run_examples current-fixed FixedPaletteExampleKt)
-check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$api_reference" "$pinned_output" "$current_output"
+    "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt" "$test_dir/FixedHslChecks.kt"
+run_examples current-fixed FixedHslChecksKt '#00ff80'
+current_output=$(run_examples current-fixed FixedPaletteChecksKt)
+check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$pinned_output" "$current_output"
 
 prepared_revision=$(extract_source_revision prepared-rgb-source < "$api_reference")
 build_revision "$prepared_revision" prepared-rgb
-extract_example prepared-rgb-palette "$api_reference" > "$test_dir/PreparedRGBPaletteExample.kt"
+write_example prepared-rgb-palette "$api_reference" > "$test_dir/PreparedRGBPaletteExample.kt"
 compile_examples prepared-rgb \
     "$test_dir/PreparedRGBPaletteExample.kt"
 
 source_revision=$(extract_source_checkout < README.md)
 test "${#source_revision}" -eq 40
 build_revision "$source_revision" source
-extract_example multiple-hue-ranges "$api_reference" > "$test_dir/MultipleHueRangesExample.kt"
-extract_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesExample.kt"
+write_example multiple-hue-ranges "$api_reference" > "$test_dir/MultipleHueRangesExample.kt"
+write_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesExample.kt"
 cat >> "$test_dir/DistinctSwatchesExample.kt" <<'KOTLIN'
 
 fun main() {
@@ -179,6 +221,6 @@ compile_examples source -include-runtime \
     "$test_dir/MultipleHueRangesExample.kt" \
     "$test_dir/DistinctSwatchesExample.kt"
 compile_examples current-fixed -include-runtime "$test_dir/DistinctSwatchesExample.kt"
-run_examples source DistinctSwatchesExampleKt > "$test_dir/pinned.txt"
-run_examples current-fixed DistinctSwatchesExampleKt > "$test_dir/current.txt"
+run_examples source examples.distinct_swatches.DistinctSwatchesExampleKt > "$test_dir/pinned.txt"
+run_examples current-fixed examples.distinct_swatches.DistinctSwatchesExampleKt > "$test_dir/current.txt"
 diff -u "$test_dir/pinned.txt" "$test_dir/current.txt"

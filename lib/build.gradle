@@ -33,6 +33,7 @@ android {
     buildToolsVersion androidSdk.getProperty('android_build_tools')
 
     lint {
+        checkTestSources = true
         warningsAsErrors = true
     }
 
