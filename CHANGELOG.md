@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Hue interpolation now divides the hue bucket by 359 instead of 1000. When upgrading from 0.2.0, the same ASCII ID and options can produce a different HSL-derived color. With default options, `ColorHash("(").toHSL().hue` changes from about 120.24° to 334.93°.
+- Corrected HSL-to-RGB rounding can change RGB values, hex strings, and packed Android colors independently of hashing and hue interpolation. For example, `ColorHash("id", listOf(0.5), listOf(1.0), 150, 150).toHexString()` returns `#00ff7f` in 0.2.0 and `#00ff80` now. Both versions select HSL `(150.0, 1.0, 0.5)`, but the blue channel now rounds from 127.5 to 128.
 - Encode non-ASCII UTF-16 code units before hashing to prevent adjacent values from cancelling. The encoding may change HSL colors and fixed RGB swatches for strings containing non-ASCII characters.
 - When the hash accumulator exceeds `MAX_SAFE_LONG`, reduce it modulo `MAX_SAFE_LONG`. If you persist fixed RGB assignments, upgrading from a source revision that used integer division by 137 can select a different swatch for the same ASCII ID and ordered palette.
 
