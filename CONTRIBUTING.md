@@ -7,7 +7,7 @@
 3. Set `ANDROID_HOME` to your Android SDK directory and run `sh scripts/setup-android-sdk.sh` to install the SDK platform and Build-Tools declared in [gradle/android-sdk.properties](gradle/android-sdk.properties). The script uses the SDK command-line tools installed under `cmdline-tools/latest`.
 4. Install Kotlin compiler 2.5.0 and put `kotlinc` on your path. The versioned documentation check needs the release tags and history for the revisions cited in the docs. If you cloned with `--depth`, run `git fetch --unshallow --tags`.
 5. Install Ruby with `YAML.safe_load_file` support and put `ruby` on your path for the CI workflow check.
-6. Install Python 3 and put `python3` on your path for the release dependency checks.
+6. Install Python 3 and put `python3` on your path for the color swatch and release dependency checks.
 
 Run commands from the repository root. The Gradle wrapper uses the version pinned in the repository.
 
@@ -36,6 +36,8 @@ The release dependency check uses Python 3 to verify that the release POM and Gr
 Use `MAJOR.MINOR.PATCH` release tags with no leading zeros in any component. Before pushing a release tag such as `1.2.3`, add a nonempty section for that version to [CHANGELOG.md](CHANGELOG.md) using the existing linked heading format. The tag workflow runs the same checks, verifies that both the release POM and Gradle module metadata use the tag as their version, and writes that section to the workflow run summary as release notes. Preview the notes locally with `ruby scripts/release-notes.rb 1.2.3`. JitPack builds the tagged release on demand.
 
 Android lint checks both production and test sources. Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
+
+Run `sh tests/color-swatch.sh` to check the SVG sample, title, and label without the Android SDK or Kotlin compiler.
 
 The versioned documentation example check runs on pull requests and pushes to `master`. Run it locally with `sh tests/api-examples.sh` after setting up the SDK and compiler. The script compiles the README, Getting started, and API reference snippets against their documented revisions, checks the published-version and fixed RGB palette hex outputs, and verifies hue wrapping.
 
