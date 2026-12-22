@@ -1,6 +1,5 @@
 package com.github.unhappychoice.colorhash
 
-import android.graphics.Color
 import java.util.Collections
 
 fun String.toColor(): Int {
@@ -24,7 +23,7 @@ class ColorHash private constructor(
     ) : this(string, lightness, saturation, snapshotHueRange(minHue, maxHue))
 
     private val lightnessPalette = preparePalette(lightness)
-    private val saturationPalette = preparePalette(saturation)
+    private val saturationPalette = if (saturation === lightness) lightnessPalette else preparePalette(saturation)
 
     val lightness: List<Double> get() = lightnessPalette.values
     val saturation: List<Double> get() = saturationPalette.values
@@ -60,7 +59,7 @@ class ColorHash private constructor(
             val iterator = ids.iterator()
             if (!iterator.hasNext()) return emptyMap()
 
-            val swatches = if (palette is PreparedRGBPalette) palette.distinctSwatches else palette.distinctSwatches()
+            val swatches = palette.distinctSwatches()
             val orderedIds = sortedSetOf<String>()
             iterator.forEach { id ->
                 orderedIds.add(id)
@@ -84,7 +83,7 @@ class ColorHash private constructor(
         return withHSL(::HSL)
     }
 
-    fun toRGB(): RGB = withRenderedChannels(::RGB)
+    fun toRGB(): RGB = renderedColor.withChannels(::RGB)
 
     fun toRGB(palette: List<RGB>): RGB {
         require(palette.isNotEmpty()) { "palette must contain at least one entry" }
@@ -92,27 +91,30 @@ class ColorHash private constructor(
         return palette[hashIndex(rawHash, palette.size)]
     }
 
-    fun toHexString(): String = withRenderedChannels(::hexFromChannels)
+    fun toHexString(): String = renderedColor.withChannels(::hexFromChannels)
 
-    fun toColor(): Int = withRenderedChannels(Color::rgb)
+    fun toColor(): Int = renderedColor
 
     /** Returns the hashed background and the higher-contrast text color, preferring black on ties. */
-    fun toColorPair(): ColorPair = withRenderedChannels(::colorPairFromChannels)
+    fun toColorPair(): ColorPair {
+        val background = renderedColor
+        return ColorPair(background, background.withChannels(::foregroundFromChannels))
+    }
 
-    private inline fun <T> withRenderedChannels(convert: (Int, Int, Int) -> T): T {
+    private val renderedColor by lazy { renderColor() }
+
+    private fun renderColor(): Int {
         validatePalettes()
         if (lightness.size == 1) {
             val value = lightness[0]
-            if (value == 0.0) return convert(0, 0, 0)
-            if (value == 1.0) return convert(255, 255, 255)
+            if (value == 0.0) return packColor(0, 0, 0)
+            if (value == 1.0) return packColor(255, 255, 255)
             if (saturation.size == 1 && saturation[0] == 0.0) {
                 val channel = grayscaleChannel(value)
-                return convert(channel, channel, channel)
+                return packColor(channel, channel, channel)
             }
         }
-        return withHSL { hue, saturation, lightness ->
-            withRGBChannels(hue, saturation, lightness, convert)
-        }
+        return withHSL(::packHSL)
     }
 
     private fun validatePalettes() {
@@ -184,7 +186,7 @@ private class AvailableSwatches(private val size: Int, assignmentCount: Int) {
     }
 }
 
-private val DEFAULT_PALETTE = copyPalette(listOf(0.35, 0.5, 0.65))
+private val DEFAULT_PALETTE = preparePalette(listOf(0.35, 0.5, 0.65))
 private const val DEFAULT_MIN_HUE = 0
 private const val DEFAULT_MAX_HUE = 360
 private val DEFAULT_HUE_RANGES =
@@ -202,15 +204,19 @@ private fun interpolateHue(rawHash: Long, minHue: Int, maxHue: Int): Double =
 
 private class PaletteSnapshot(val values: List<Double>, val validation: PaletteValidation)
 
-private fun preparePalette(values: List<Double>): PaletteSnapshot = when {
-    values === DEFAULT_PALETTE.values -> DEFAULT_PALETTE
-    values is PreparedPalette -> PaletteSnapshot(values, values.validation)
-    else -> copyPalette(values)
+private class PaletteView(private val prepared: PreparedPalette) :
+    MutableList<Double> by Collections.unmodifiableList(prepared), RandomAccess {
+    val snapshot = PaletteSnapshot(this, prepared.validation)
+
+    override fun equals(other: Any?): Boolean = this === other || prepared == other
+    override fun hashCode(): Int = prepared.hashCode()
+    override fun toString(): String = prepared.toString()
 }
 
-private fun copyPalette(values: List<Double>): PaletteSnapshot {
-    val prepared = PreparedPalette(values)
-    return PaletteSnapshot(Collections.unmodifiableList(prepared), prepared.validation)
+private fun preparePalette(values: List<Double>): PaletteSnapshot = when (values) {
+    is PaletteView -> values.snapshot
+    is PreparedPalette -> PaletteSnapshot(values, values.validation)
+    else -> PaletteView(PreparedPalette(values)).snapshot
 }
 
 private inline fun <T> withHashHSL(
