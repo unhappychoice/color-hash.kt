@@ -45,7 +45,9 @@ compile_examples() (
 )
 
 run_examples() {
-    java -cp "$test_dir/$1.jar:$test_dir/$1-library.jar" "$2"
+    classpath="$test_dir/$1.jar:$test_dir/$1-library.jar"
+    shift
+    java -cp "$classpath" "$@"
 }
 
 fixture="$test_dir/fixture"
@@ -123,6 +125,18 @@ fun checkPaletteMutation(expectedLightness: Double, expectedSaturation: Double) 
     check(copied.toHSL() == original)
 }
 KOTLIN
+cat > "$test_dir/FixedHslChecks.kt" <<'KOTLIN'
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.HSL
+
+fun main(args: Array<String>) {
+    val color = ColorHash("id", listOf(0.5), listOf(1.0), 150, 150)
+    val hsl = color.toHSL()
+    check(hsl == HSL(150.0, 1.0, 0.5)) { "Unexpected HSL: $hsl" }
+    val hex = color.toHexString()
+    check(hex == args.single()) { "Expected ${args.single()}, got $hex" }
+}
+KOTLIN
 cat > "$test_dir/ReleaseChecks.kt" <<KOTLIN
 import examples.hex_color.hex
 import examples.wrapped_hue.hsl
@@ -134,9 +148,10 @@ fun main() {
 }
 KOTLIN
 compile_examples release -include-runtime \
-    "$test_dir/ReleaseChecks.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
+    "$test_dir/FixedHslChecks.kt" "$test_dir/ReleaseChecks.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 run_examples release ReleaseChecksKt
+run_examples release FixedHslChecksKt '#00ff7f'
 
 revision=$(extract_source_revision newer-source < "$api_reference")
 build_revision "$revision" newer
@@ -178,9 +193,10 @@ compile_examples fixed -include-runtime \
 pinned_output=$(run_examples fixed FixedPaletteChecksKt)
 compile_library current-fixed .
 compile_examples current-fixed -include-runtime \
-    "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt"
+    "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt" "$test_dir/FixedHslChecks.kt"
+run_examples current-fixed FixedHslChecksKt '#00ff80'
 current_output=$(run_examples current-fixed FixedPaletteChecksKt)
-check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$api_reference" "$pinned_output" "$current_output"
+check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$pinned_output" "$current_output"
 
 prepared_revision=$(extract_source_revision prepared-rgb-source < "$api_reference")
 build_revision "$prepared_revision" prepared-rgb

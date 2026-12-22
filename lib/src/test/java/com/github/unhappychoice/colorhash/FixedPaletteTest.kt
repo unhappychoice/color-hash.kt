@@ -57,6 +57,23 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun assignRGB_distinguishesFormerHashCollisionsAndKeepsFirstInstances() {
+        val first = RGB(0, 31, 255)
+        val second = RGB(1, 0, 255)
+        val copy = first.copy()
+        val source = listOf(first, copy, second)
+
+        assertEquals(0x001fff, first.hashCode())
+        assertEquals(0x0100ff, second.hashCode())
+        assertEquals(first.hashCode(), copy.hashCode())
+        listOf(source, PreparedRGBPalette(source)).forEach { swatches ->
+            val assigned = ColorHash.assignRGB(listOf("b", "a"), swatches)
+            assertSame(second, assigned.getValue("a"))
+            assertSame(first, assigned.getValue("b"))
+        }
+    }
+
+    @Test
     fun assignRGB_handlesAMillionCopiesOfOneSwatch() {
         val copies = Collections.nCopies(1_000_000, palette[0])
 
@@ -67,6 +84,7 @@ class FixedPaletteTest {
     fun assignRGB_reusesThePreparedSnapshotWhenAllSwatchesAreDistinct() {
         val prepared: List<RGB> = PreparedRGBPalette(List(65_536) { RGB(it ushr 8, it and 255, 0) })
 
+        assertEquals(prepared.size, prepared.mapTo(HashSet(), RGB::hashCode).size)
         listOf("a", "b").forEach { id ->
             ColorHash.assignRGB(listOf(id), prepared)
             assertSame(prepared, prepared.distinctSwatches())
@@ -222,7 +240,13 @@ class FixedPaletteTest {
 
     @Test
     fun toRGB_selectsExactSwatchesRegardlessOfLookupOrder() {
-        val expected = listOf("" to palette[0], "b" to palette[1], "a" to palette[0], "色🌈" to palette[0])
+        val expected = listOf(
+            "" to palette[0],
+            "\u0000" to palette[2],
+            "b" to palette[1],
+            "a" to palette[0],
+            "色🌈" to palette[0]
+        )
 
         expected.forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }
         expected.reversed().forEach { (id, swatch) -> assertSame(swatch, ColorHash(id).toRGB(palette)) }

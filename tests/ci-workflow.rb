@@ -19,20 +19,35 @@ steps = job.fetch('steps')
 setup_index = steps.index { |step| step['name'] == 'Set up Kotlin compiler' }
 cache = steps.fetch(setup_index - 1)
 setup = steps.fetch(setup_index)
-archive = cache.dig('with', 'key')
+version_key = 'KOTLIN_COMPILER_VERSION'
+abort 'Expected a standalone Kotlin compiler version in the test job' unless
+  job.dig('env', version_key)&.match?(/\A\d+\.\d+\.\d+\z/) &&
+  [cache, setup].none? { |step| step.fetch('env', {}).key?(version_key) }
+archive = "kotlin-compiler-${{ env.#{version_key} }}.zip"
 abort 'Expected the Kotlin compiler ZIP to be cached in the setup directory' unless
-  cache['uses']&.start_with?('actions/cache@') && archive&.match?(/\Akotlin-compiler-\d+\.\d+\.\d+\.zip\z/) &&
+  cache['uses']&.start_with?('actions/cache@') && cache.dig('with', 'key') == archive &&
   setup['working-directory'] == '${{ runner.temp }}' && cache.dig('with', 'path') == "#{setup['working-directory']}/#{archive}"
 
+def compiler_download?(download, version_ref)
+  url = "https://github.com/JetBrains/kotlin/releases/download/v#{version_ref}/${archive}"
+  download.end_with?("--output \"$archive\" \"#{url}\"")
+end
+
+version_ref = '${' + version_key + '}'
 kotlin_setup = setup.fetch('run')
-guard, download, close, checksum, extract = kotlin_setup.gsub(/\\\n\s*/, ' ').lines.map(&:strip)
+assignment, guard, download, close, checksum, extract = kotlin_setup.gsub(/\s*\\\n\s*/, ' ').lines.map(&:strip)
 abort 'Expected only the download to be skipped for a cached compiler ZIP' unless
-  guard == "if [ ! -f #{archive} ]; then" && download&.include?("--output #{archive} ") && close == 'fi'
+  assignment == %Q(archive="kotlin-compiler-#{version_ref}.zip") &&
+  guard == 'if [ ! -f "$archive" ]; then' && close == 'fi'
+abort 'Expected the Kotlin compiler download to use the declared version and archive' unless
+  compiler_download?(download, version_ref)
+abort 'Expected a mismatched Kotlin release URL to fail validation' if
+  compiler_download?(download.sub("/v#{version_ref}/", '/v2.4.0/'), version_ref)
 retry_options = ['--retry 3', '--max-time 60', '--retry-max-time 180']
 abort 'Expected Kotlin downloads to retry with a 60-second transfer limit and a 180-second retry window' unless
   download&.start_with?('curl ') && retry_options.all? { |option| download.include?(" #{option} ") }
 abort 'Expected the Kotlin ZIP checksum to be verified before extraction' unless
-  checksum&.include?("#{archive}' | sha256sum --check") && extract == "unzip -q #{archive}"
+  checksum&.match?(/\Aecho "[0-9a-f]{64}  \$archive" \| sha256sum --check\z/) && extract == 'unzip -q "$archive"'
 
 check_step = steps.find { |step| step['run'] == './scripts/check.sh' }
 abort 'Expected release version checks to use the pushed tag' unless
@@ -110,6 +125,16 @@ abort 'Expected project checks to run unconditionally' unless unconditional?(che
     unconditional?(check_step.merge('if' => condition))
 end
 
+def propagates_failure?(config)
+  config.fetch('continue-on-error', false) == false
+end
+
+{ 'project check step' => check_step, 'test job' => job }.each do |name, config|
+  abort "Expected the #{name} to propagate failures" unless propagates_failure?(config)
+  abort "Expected continue-on-error on the #{name} to fail validation" if
+    propagates_failure?(config.merge('continue-on-error' => true))
+end
+
 def documented_checks_match?(guide, command)
   normalized = guide.gsub("\r\n", "\n")
   normalized[/^## Run the checks\n[^#]*?^```sh\n(.*?)^```/m, 1]&.strip == command
@@ -124,7 +149,14 @@ check_command = check_step.fetch('run')
   abort 'Expected a missing command to fail' if documented_checks_match?(guide.call(''), check_command)
 end
 
+def documented_compiler?(guide, version_key)
+  guide.include?("Install the Kotlin compiler version specified by `#{version_key}` in [CI](.github/workflows/ci.yml)")
+end
+
 guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
+abort 'Expected the contributor guide to reference the CI compiler version' unless documented_compiler?(guide, version_key)
+abort 'Expected a stale compiler version in the contributor guide to fail validation' if
+  documented_compiler?(guide.sub(version_key, '2.4.0'), version_key)
 abort 'Expected the documented local checks to match CI' unless documented_checks_match?(guide, check_command)
 
 documentation = YAML.safe_load_file(File.expand_path('../.github/workflows/pages.yml', __dir__))

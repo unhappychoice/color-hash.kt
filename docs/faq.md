@@ -4,6 +4,12 @@
 
 Check that your project's `settings.gradle` uses the JitPack `exclusiveContent` filter for `com.github.unhappychoice:color-hash.kt` in `dependencyResolutionManagement.repositories`. Gradle searches JitPack alone for the requested version. Check that your app module uses a published tag as the dependency version, then sync Gradle again. See [Getting started](getting-started.md) for the repository and dependency declarations.
 
+## Why does Gradle require API 35 when my app supports API 21?
+
+If Gradle's AAR metadata check reports that `color-hash` requires API 35, set `compileSdk` in your app module to 35 or higher and install the matching Android SDK Platform. You can keep `minSdk` at 21.
+
+The [current library build](https://github.com/unhappychoice/color-hash.kt/blob/master/lib/build.gradle) declares `minCompileSdk = 35` for apps using the AAR. To build the library itself from the current source, use the SDK Platform and Build-Tools in [android-sdk.properties](https://github.com/unhappychoice/color-hash.kt/blob/master/gradle/android-sdk.properties).
+
 ## Why do two users have the same color?
 
 Different inputs can map to the same color. A stable ID gives the same result with the same options and library version. Use the ID itself wherever you need to distinguish users.
