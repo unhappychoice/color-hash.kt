@@ -130,9 +130,10 @@ import com.github.unhappychoice.colorhash.RGB
 val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
 val swatch = ColorHash("account-42").toRGB(palette)
 val hex = swatch.toHex() // #ea4335
+// Current source: #1a73e8
 ```
 
-At [source revision `5a794b2`][fixed-rgb-source], the hash update divides the accumulator by 137 using integer division when it exceeds `MAX_SAFE_LONG`. The current source takes the remainder modulo `MAX_SAFE_LONG` at that step, so the same ASCII ID and ordered palette select `#1a73e8`.
+At [source revision `5a794b2`][fixed-rgb-source], the hash update divides the accumulator by 137 using integer division when it exceeds `MAX_SAFE_LONG`. The current source takes the remainder modulo `MAX_SAFE_LONG` at that step, so the same ASCII ID and ordered palette select a different swatch.
 
 On Android, call `swatch.toColor()` to get the opaque packed color integer.
 

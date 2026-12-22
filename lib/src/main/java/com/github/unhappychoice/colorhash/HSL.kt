@@ -1,6 +1,5 @@
 package com.github.unhappychoice.colorhash
 
-import android.graphics.Color
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
@@ -13,9 +12,7 @@ data class HSL(val hue: Double, val saturation: Double, val lightness: Double) {
 }
 
 internal fun packHSL(hue: Double, saturation: Double, lightness: Double): Int =
-    withRGBChannels(hue, saturation, lightness) { red, green, blue ->
-        Color.rgb(red, green, blue)
-    }
+    withRGBChannels(hue, saturation, lightness, ::packColor)
 
 internal inline fun <T> withRGBChannels(
     hue: Double,
