@@ -110,6 +110,16 @@ abort 'Expected project checks to run unconditionally' unless unconditional?(che
     unconditional?(check_step.merge('if' => condition))
 end
 
+def propagates_failure?(config)
+  config.fetch('continue-on-error', false) == false
+end
+
+{ 'project check step' => check_step, 'test job' => job }.each do |name, config|
+  abort "Expected the #{name} to propagate failures" unless propagates_failure?(config)
+  abort "Expected continue-on-error on the #{name} to fail validation" if
+    propagates_failure?(config.merge('continue-on-error' => true))
+end
+
 def documented_checks_match?(guide, command)
   normalized = guide.gsub("\r\n", "\n")
   normalized[/^## Run the checks\n[^#]*?^```sh\n(.*?)^```/m, 1]&.strip == command
