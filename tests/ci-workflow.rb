@@ -26,28 +26,10 @@ abort 'Expected a standalone Kotlin compiler version in the test job' unless
 archive = "kotlin-compiler-${{ env.#{version_key} }}.zip"
 abort 'Expected the Kotlin compiler ZIP to be cached in the setup directory' unless
   cache['uses']&.start_with?('actions/cache@') && cache.dig('with', 'key') == archive &&
-  setup['working-directory'] == '${{ runner.temp }}' && cache.dig('with', 'path') == "#{setup['working-directory']}/#{archive}"
-
-def compiler_download?(download, version_ref)
-  url = "https://github.com/JetBrains/kotlin/releases/download/v#{version_ref}/${archive}"
-  download.end_with?("--output \"$archive\" \"#{url}\"")
-end
-
-version_ref = '${' + version_key + '}'
-kotlin_setup = setup.fetch('run')
-assignment, guard, download, close, checksum, extract = kotlin_setup.gsub(/\s*\\\n\s*/, ' ').lines.map(&:strip)
-abort 'Expected only the download to be skipped for a cached compiler ZIP' unless
-  assignment == %Q(archive="kotlin-compiler-#{version_ref}.zip") &&
-  guard == 'if [ ! -f "$archive" ]; then' && close == 'fi'
-abort 'Expected the Kotlin compiler download to use the declared version and archive' unless
-  compiler_download?(download, version_ref)
-abort 'Expected a mismatched Kotlin release URL to fail validation' if
-  compiler_download?(download.sub("/v#{version_ref}/", '/v2.4.0/'), version_ref)
-retry_options = ['--retry 3', '--max-time 60', '--retry-max-time 180']
-abort 'Expected Kotlin downloads to retry with a 60-second transfer limit and a 180-second retry window' unless
-  download&.start_with?('curl ') && retry_options.all? { |option| download.include?(" #{option} ") }
-abort 'Expected the Kotlin ZIP checksum to be verified before extraction' unless
-  checksum&.match?(/\Aecho "[0-9a-f]{64}  \$archive" \| sha256sum --check\z/) && extract == 'unzip -q "$archive"'
+  cache.dig('with', 'path') == "${{ runner.temp }}/#{archive}"
+compiler_setup_command = 'sh scripts/setup-kotlin-compiler.sh'
+abort 'Expected the Kotlin compiler setup script to run unconditionally' unless
+  setup['run'] == compiler_setup_command && !setup.key?('if')
 
 check_step = steps.find { |step| step['run'] == './scripts/check.sh' }
 abort 'Expected release version checks to use the pushed tag' unless
@@ -103,12 +85,13 @@ expected = [
   %r{\Aactions/setup-java@},
   %r{\Agradle/actions/setup-gradle@},
   /\A#{Regexp.escape(sdk_setup_command)}\z/,
+  /\A#{Regexp.escape(compiler_setup_command)}\z/,
   %r{\A\./scripts/check\.sh\z}
 ]
 commands = steps.map { |step| step['uses'] || step.fetch('run') }
 tracked_commands = commands.select { |command| expected.any? { |pattern| pattern.match?(command) } }
 
-abort 'Expected checkout, JDK, Gradle and Android SDK setup, and ./scripts/check.sh once and in order' unless
+abort 'Expected checkout, JDK, Gradle, Android SDK and Kotlin compiler setup, and ./scripts/check.sh once and in order' unless
   tracked_commands.size == expected.size &&
   expected.zip(tracked_commands).all? { |pattern, command| pattern.match?(command) }
 
@@ -129,7 +112,7 @@ def propagates_failure?(config)
   config.fetch('continue-on-error', false) == false
 end
 
-{ 'project check step' => check_step, 'test job' => job }.each do |name, config|
+{ 'Kotlin compiler setup' => setup, 'project check step' => check_step, 'test job' => job }.each do |name, config|
   abort "Expected the #{name} to propagate failures" unless propagates_failure?(config)
   abort "Expected continue-on-error on the #{name} to fail validation" if
     propagates_failure?(config.merge('continue-on-error' => true))
