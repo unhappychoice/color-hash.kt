@@ -19,8 +19,16 @@ With multiple ranges, `withHSL()` uses `hashIndex()` to select a range, then pas
 
 `ColorHash.toRGB(palette)` uses the cached raw hash to select an index in an ordered RGB palette. A single-swatch palette returns its only swatch without computing the hash. [`PreparedRGBPalette.kt`](https://github.com/unhappychoice/color-hash.kt/blob/master/lib/src/main/java/com/github/unhappychoice/colorhash/PreparedRGBPalette.kt) snapshots those swatches for reuse. To trace this path, start with [`FixedPaletteTest.kt`](https://github.com/unhappychoice/color-hash.kt/blob/master/lib/src/test/java/com/github/unhappychoice/colorhash/FixedPaletteTest.kt).
 
-`ColorHash.assignRGB(ids, palette)` assigns distinct swatches in natural string order. It first deduplicates IDs and swatches. While at least two swatches remain unused, each ID's hash selects a starting index in the full deduplicated palette. The private `AvailableSwatches` class finds the next free index, wrapping to the start if needed. Taking a swatch links its index to the next free index, and later lookups shorten those links to skip occupied runs while preserving palette order. The collision and wraparound cases in `FixedPaletteTest.kt` cover this path.
+## Assigning distinct swatches
+
+`ColorHash.assignRGB(ids, palette)` returns an empty map without reading the palette if there are no IDs. Otherwise, `distinctSwatches()` in `PreparedRGBPalette.kt` keeps the first occurrence of each swatch in palette order. It reads ordinary lists anew for each batch. A `PreparedRGBPalette` caches the result on first use and reuses its original snapshot if all swatches are distinct.
+
+As it reads IDs, `assignRGB()` adds them to a `HashSet` and throws `IllegalArgumentException` as soon as the set grows larger than the distinct swatch count. If the batch fits, it sorts only the distinct IDs in natural string order before assigning colors.
+
+While at least two swatches remain unused, each ID's hash selects a starting index in the full deduplicated palette. The private `AvailableSwatches` class finds the next free index, wrapping to the start if needed. Taking a swatch links its index to the next free index, and later lookups shorten those links to skip occupied runs while preserving palette order. The collision and wraparound cases in `FixedPaletteTest.kt` cover this path.
 
 When only one distinct swatch remains unused, `assignRGB` skips hashing and starts at index zero. Every starting index leads to the same swatch. A full batch of three distinct IDs and three distinct swatches therefore needs two hashes, and one ID with one swatch needs none. A partial batch leaves swatches unused, so even the last ID needs a hash.
+
+## Further reading
 
 Start with [`ColorHashTest.kt`](https://github.com/unhappychoice/color-hash.kt/blob/master/lib/src/test/java/com/github/unhappychoice/colorhash/ColorHashTest.kt) for hash and palette behavior. The [other unit tests](https://github.com/unhappychoice/color-hash.kt/tree/master/lib/src/test/java/com/github/unhappychoice/colorhash) cover HSL conversion, hex formatting, and packed Android colors. See [Contributing](https://github.com/unhappychoice/color-hash.kt/blob/master/CONTRIBUTING.md) for the development setup and check commands.
