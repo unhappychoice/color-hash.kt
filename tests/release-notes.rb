@@ -33,6 +33,20 @@ Dir.mktmpdir('release-notes', root) do |dir|
   examples = [
     <<~'MARKDOWN',
       - Migration
+        > - Example
+        >   > Note
+
+        ## Details
+        Update the imports.
+    MARKDOWN
+    <<~'MARKDOWN',
+      1. Migration
+         > Note
+         ## [1.2.2](url)
+         Update the imports.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Migration
 
         ## Details
         Update the imports.
@@ -316,7 +330,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
   (1..3).each do |spaces|
     indent = ' ' * spaces
     body = "    ## Code example\n\n10. Shipped\n"
-    File.write(changelog, "# Changelog\n\n> - Example\n\n#{indent}#{heading}\n\n#{body}\n#{indent}#{next_release}")
+    File.write(changelog, "# Changelog\n\n- Introduction\n\n> - Example\n\n#{indent}#{heading}\n\n#{body}\n#{indent}#{next_release}")
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort "Expected the release to match with indentation width #{spaces}" unless
       status.success? && notes == "## Release 1.2.3\n\n#{body}"

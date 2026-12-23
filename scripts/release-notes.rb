@@ -9,18 +9,17 @@ SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(
   /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, PRE_OPEN
 )
-QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
+QUOTE_MARKER = /\G( {0,3})>[ \t]?/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
 CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
-  items = []
+  lists = [[]]
   depth = 0
   standalone = true
   changelog.each_line.lazy.map do |line|
-    text = line.sub(QUOTE_PREFIX, '')
-    quotes = line[QUOTE_PREFIX].count('>')
-    items.clear if quotes != depth
+    text, quotes = quote_content(line, lists)
+    items = lists[quotes]
     new_block = standalone || quotes > depth
     indent = text[/\A */].length
     level = items.count { |entry| entry.end(0) <= indent }
@@ -42,6 +41,19 @@ def markdown_blocks(changelog)
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
     [lines.map(&:first).join, *lines.first.drop(2)]
   end
+end
+
+def quote_content(line, lists)
+  quotes = 0
+  offset = 0
+  while (marker = QUOTE_MARKER.match(line, offset))
+    lists[quotes].reject! { |entry| entry.end(0) > marker[1].length }
+    quotes += 1
+    lists[quotes] ||= []
+    offset = marker.end(0)
+  end
+  lists.slice!((quotes + 1)..)
+  [line[offset..], quotes]
 end
 
 def starts_item?(items, item, level, new_block)
