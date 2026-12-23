@@ -10,15 +10,17 @@ STANDALONE_LINE = Regexp.union(
   /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, PRE_OPEN
 )
 QUOTE_MARKER = /\G( {0,3})>[ \t]?/
-LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
+LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?: {1,4}(?=\S)| )/
 CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
   lists = [[]]
   depth = 0
   standalone = true
-  changelog.each_line.lazy.map do |line|
-    text, quotes = quote_content(line, lists)
+  lines = changelog.each_line.lazy.map do |line|
+    next [line, true, false, false, true] if block_given? && yield
+
+    text, quotes = quote_content(expand_tabs(line), lists)
     items = lists[quotes]
     new_block = standalone || quotes > depth
     indent = text[/\A */].length
@@ -30,17 +32,42 @@ def markdown_blocks(changelog)
     if (new_block || standalone) && text.match?(/\S/)
       items.slice!(level..)
     end
-    item = LIST_ITEM.match(text, parent_indent)
+    item = list_item(text, parent_indent, new_block)
     starts_item = starts_item?(items, item, level, new_block)
-    content = text[item.end(0)..] if starts_item
+    content = item.post_match if starts_item
     pre = quotes.zero? && content.match?(PRE_OPEN)
     standalone ||= pre
     boundary = starts_item || new_block || standalone
-    depth = quotes if boundary
-    [line, boundary, pre, level.positive?]
-  end.slice_before { |_, boundary, _| boundary }.map do |lines|
-    [lines.map(&:first).join, *lines.first.drop(2)]
+    if boundary
+      lists.slice!((quotes + 1)..)
+      depth = quotes
+    end
+    [line, boundary, pre, level.positive?, standalone]
   end
+  group_blocks(lines)
+end
+
+def expand_tabs(line)
+  return line unless line.include?("\t")
+
+  line.split("\t", -1).reduce { |text, part| text << ' ' * (4 - text.length % 4) << part }
+end
+
+# Emit standalone lines immediately so a fence takes effect before parsing its contents.
+def group_blocks(lines)
+  Enumerator.new do |blocks|
+    pending = nil
+    lines.each do |line, boundary, pre, in_list, standalone|
+      blocks << pending if boundary && pending
+      pending = [+'', pre, in_list] if boundary
+      pending.first << line
+      if standalone
+        blocks << pending
+        pending = nil
+      end
+    end
+    blocks << pending if pending
+  end.lazy
 end
 
 def quote_content(line, lists)
@@ -52,8 +79,17 @@ def quote_content(line, lists)
     lists[quotes] ||= []
     offset = marker.end(0)
   end
-  lists.slice!((quotes + 1)..)
   [line[offset..], quotes]
+end
+
+def list_item(text, parent_indent, new_block)
+  return if text[parent_indent..].match?(THEMATIC_BREAK)
+
+  # An empty marker has one column of implicit padding.
+  item = LIST_ITEM.match(text.chomp + ' ', parent_indent)
+  return if !new_block && item && item.post_match.strip.empty?
+
+  item
 end
 
 def starts_item?(items, item, level, new_block)
@@ -70,7 +106,7 @@ def release_sections(changelog)
   closing_fence = nil
   in_pre = false
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, pre, in_list|
+  markdown_blocks(changelog) { closing_fence }.slice_before do |block, pre, in_list|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
       next false

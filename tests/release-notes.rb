@@ -31,6 +31,14 @@ Dir.mktmpdir('release-notes', root) do |dir|
   end
 
   examples = [
+    "-\n  ## Details\n  Update the imports.\n",
+    "1.\n   ## Details\n   Update the imports.\n",
+    "-     code example\n\n  ## Details\n  Update the imports.\n",
+    <<~'MARKDOWN',
+      > 1. Unmatched `
+      lazy continuation
+      > 2. Documented `<!--` marker.
+    MARKDOWN
     <<~'MARKDOWN',
       - Migration
         > - Example
@@ -326,6 +334,16 @@ Dir.mktmpdir('release-notes', root) do |dir|
   notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
   abort 'Expected only the item after the heading comment' unless
     status.success? && notes == "## Release 1.2.3\n\n- Shipped\n"
+
+  ["```markdown\n- sample\n  ```\n", "-\tShipped\n", "Title\n-\n", "- - -\n"].each do |body|
+    File.write(changelog, "#{heading}\n\n#{body}\n  #{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected an indented release boundary after #{body.inspect}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}"
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
+    abort "Expected the older release to match after #{body.inspect}" unless
+      status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
+  end
 
   (1..3).each do |spaces|
     indent = ' ' * spaces
