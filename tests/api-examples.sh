@@ -228,9 +228,19 @@ write_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesEx
 cat >> "$test_dir/DistinctSwatchesExample.kt" <<'KOTLIN'
 
 fun main() {
-    println(swatchesById)
-    println(ColorHash.assignRGB(listOf("books"), palette.take(1)))
-    println(ColorHash.assignRGB(listOf("a", "c"), palette))
+    val sample = mapOf("a" to RGB(1, 2, 3), "c" to RGB(4, 5, 6))
+    check(serializeAssignments(sample, listOf("a", "c")) == "a=1,2,3;c=4,5,6")
+
+    println(serializeAssignments(swatchesById, listOf("books", "games", "music")))
+    println(serializeAssignments(ColorHash.assignRGB(listOf("books"), palette.take(1)), listOf("books")))
+    println(serializeAssignments(ColorHash.assignRGB(listOf("a", "c"), palette), listOf("a", "c")))
+}
+
+private fun serializeAssignments(assignments: Map<String, RGB>, expectedIds: List<String>): String {
+    check(assignments.keys.toList() == expectedIds) { "Unexpected ID order: ${assignments.keys}" }
+    return assignments.entries.joinToString(";") { (id, rgb) ->
+        "$id=${rgb.red},${rgb.green},${rgb.blue}"
+    }
 }
 KOTLIN
 compile_examples source -include-runtime \
