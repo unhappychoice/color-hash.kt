@@ -49,7 +49,7 @@ write_pom() {
     <version>$EXPECTED_RELEASE_VERSION</version>
     <dependencies>
         <dependency>
-            <groupId>org.jetbrains.kotlin</groupId>
+            <groupId>${3:-org.jetbrains.kotlin}</groupId>
             <artifactId>${2:-kotlin-stdlib}</artifactId>
             $1
         </dependency>
@@ -94,6 +94,15 @@ done
 
 write_pom '<optional>true</optional>' kotlin-reflect
 expect_failure "POM declares kotlin-reflect"
+
+write_pom '' kotlin-reflect ' org.jetbrains.kotlin '
+expect_failure "POM declares kotlin-reflect"
+write_pom '' '
+    kotlin-reflect
+'
+expect_failure "POM declares kotlin-reflect"
+write_pom '<scope>runtime</scope>' ' kotlin-stdlib ' ' org.jetbrains.kotlin '
+python3 tests/check-release-dependencies.py "$fixture_dir"
 
 write_pom ''
 write_module java-runtime '' "$stdlib"

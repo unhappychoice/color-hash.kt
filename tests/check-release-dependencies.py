@@ -25,14 +25,14 @@ pom = ElementTree.parse(publication / "pom-default.xml")
 namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
 pom_dependencies = {
     (
-        dependency.findtext("m:artifactId", namespaces=namespace),
+        dependency.findtext("m:artifactId", default="", namespaces=namespace).strip(),
         dependency.findtext("m:scope", default="compile", namespaces=namespace).strip(),
         dependency.findtext("m:optional", default="false", namespaces=namespace).strip().lower(),
         dependency.findtext("m:type", default="jar", namespaces=namespace).strip(),
         dependency.findtext("m:classifier", default="", namespaces=namespace).strip(),
     )
     for dependency in pom.findall("m:dependencies/m:dependency", namespace)
-    if dependency.findtext("m:groupId", namespaces=namespace) == kotlin_group
+    if dependency.findtext("m:groupId", default="", namespaces=namespace).strip() == kotlin_group
 }
 
 metadata = json.loads((publication / "module.json").read_text())
