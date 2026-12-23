@@ -13,6 +13,18 @@ QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
 CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
+LINK_REFERENCE = /
+  ^[ ]{0,3}\[(?!\s*\])(?:\\.|[^\[\]\\])+\]:
+  [ \t]*(?:\r?\n[ \t]*)?
+  (?:<(?:\\.|[^<>\\\r\n])*>|[^\s<]\S*)
+  (?:
+    (?:[ \t]+|[ \t]*\r?\n[ \t]*)
+    (?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))
+  )?
+  [ \t]*\r?$
+/x
+MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE)
+
 def markdown_blocks(changelog)
   items = []
   depth = 0
@@ -87,9 +99,9 @@ end
 def scan_comments(block, in_comment)
   offset = 0
   content = false
-  while (token = (in_comment ? /-->/ : CODE_SPAN_OR_COMMENT).match(block, offset))
+  while (token = (in_comment ? /-->/ : MARKDOWN_TOKEN).match(block, offset))
     unless in_comment
-      content ||= token[0] != '<!--' || block[offset...token.begin(0)].match?(/\S/)
+      content ||= token[0].start_with?('`', '\\') || block[offset...token.begin(0)].match?(/\S/)
     end
     in_comment = token[0] == '<!--'
     offset = token.end(0)
