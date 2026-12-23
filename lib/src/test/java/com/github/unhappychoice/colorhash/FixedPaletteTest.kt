@@ -44,6 +44,19 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun assignRGB_preservesAssignmentsAndKeyOrderForRepeatedIds() {
+        val ids = List(4_096) { "customer-${it.toString().padStart(4, '0')}" }
+        val swatches = List(ids.size) { RGB(it ushr 8, it and 255, 0) }
+        val repeated = List(256) { ids.asReversed() }.asSequence().flatten().constrainOnce().asIterable()
+
+        val expected = ColorHash.assignRGB(ids, swatches)
+        val assigned = ColorHash.assignRGB(repeated, swatches)
+
+        assertEquals(expected, assigned)
+        assertEquals(ids, assigned.keys.toList())
+    }
+
+    @Test
     fun assignRGB_deduplicatesInputsAndWrapsAroundThePalette() {
         val swatches = palette.take(2)
         val ids = listOf("b", "a", "a")
