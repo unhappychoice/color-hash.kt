@@ -37,9 +37,9 @@ Use `MAJOR.MINOR.PATCH` release tags with no leading zeros in any component. Bef
 
 Android lint checks both production and test sources. Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
-Run `sh tests/color-swatch.sh` to check the SVG sample, title, and label without the Android SDK or Kotlin compiler.
+Run `sh tests/color-swatch.sh` to test the SVG validator against standalone fixtures without the Android SDK or Kotlin compiler.
 
-The versioned documentation example check runs on pull requests and pushes to `master`. Run it locally with `sh tests/api-examples.sh` after setting up the SDK and compiler. The script compiles the README, Getting started, and API reference snippets against their documented revisions, checks the published-version and fixed RGB palette hex outputs, and verifies hue wrapping.
+The versioned documentation example check runs on pull requests and pushes to `master`. Run it locally with `sh tests/api-examples.sh` after setting up the SDK and compiler. The script compiles the README, Getting started, and API reference snippets against their documented revisions, checks the published-version hex output and its README swatch, checks the fixed RGB palette hex output, and verifies hue wrapping.
 
 ## Open a pull request
 
