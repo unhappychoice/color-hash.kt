@@ -8,6 +8,19 @@ from xml.etree import ElementTree
 publication = Path(sys.argv[1])
 kotlin_group = "org.jetbrains.kotlin"
 
+
+def is_runtime_stdlib(dependency):
+    if dependency["group"] != kotlin_group or dependency["module"] != "kotlin-stdlib":
+        return False
+    selector = dependency.get("thirdPartyCompatibility", {}).get("artifactSelector")
+    return selector is None or (
+        selector.get("name") == "kotlin-stdlib"
+        and selector.get("type") == "jar"
+        and selector.get("extension", "jar") == "jar"
+        and not selector.get("classifier")
+    )
+
+
 pom = ElementTree.parse(publication / "pom-default.xml")
 namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
 pom_dependencies = {
@@ -67,8 +80,5 @@ if not runtime_variants:
     raise SystemExit("Gradle module metadata has no non-documentation java-runtime variants")
 
 for variant in runtime_variants:
-    if not any(
-        dependency["group"] == kotlin_group and dependency["module"] == "kotlin-stdlib"
-        for dependency in variant.get("dependencies", [])
-    ):
+    if not any(is_runtime_stdlib(dependency) for dependency in variant.get("dependencies", [])):
         raise SystemExit(f"Gradle runtime variant {variant['name']!r} is missing kotlin-stdlib")

@@ -8,6 +8,18 @@ export EXPECTED_RELEASE_VERSION=0.10.0
 
 stdlib='{"group": "org.jetbrains.kotlin", "module": "kotlin-stdlib"}'
 
+selected_stdlib() {
+    cat <<JSON
+{
+    "group": "org.jetbrains.kotlin",
+    "module": "kotlin-stdlib",
+    "thirdPartyCompatibility": {
+        "artifactSelector": {"name": "kotlin-stdlib", "type": "jar", $1}
+    }
+}
+JSON
+}
+
 write_module() {
     cat > "$fixture_dir/module.json" <<JSON
 {
@@ -88,6 +100,15 @@ write_module java-runtime '' "$stdlib"
 expect_failure "Gradle runtime variant 'first' is missing kotlin-stdlib"
 write_module java-runtime "$stdlib" ''
 expect_failure "Gradle runtime variant 'second' is missing kotlin-stdlib"
+
+write_module java-runtime "$stdlib" "$(selected_stdlib '"extension": "jar"')"
+python3 tests/check-release-dependencies.py "$fixture_dir"
+for selector in '"extension": "jar", "classifier": "sources"' \
+                '"extension": "jar", "classifier": "javadoc"' \
+                '"extension": "pom"'; do
+    write_module java-runtime "$stdlib" "$(selected_stdlib "$selector")"
+    expect_failure "Gradle runtime variant 'second' is missing kotlin-stdlib"
+done
 
 write_module java-api "$stdlib" "$stdlib"
 expect_failure "Gradle module metadata has no non-documentation java-runtime variants"
