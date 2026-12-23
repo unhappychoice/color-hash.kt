@@ -30,7 +30,14 @@ Dir.mktmpdir('release-notes', root) do |dir|
       status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
   end
 
+  definition = '[guide]: https://example.org/guide'
   examples = [
+    "See the [migration guide][guide].\n\n#{definition}\n",
+    "#{definition}\nShipped a fix.\n",
+    "#{definition} with visible text\n",
+    "    #{definition}\n",
+    "`#{definition}`\n",
+    "```markdown\n#{definition}\n```\n",
     <<~'MARKDOWN',
       Example:
         <pre>
@@ -325,6 +332,10 @@ Dir.mktmpdir('release-notes', root) do |dir|
     status.success? && notes == "## Release 1.2.2\n\n- Older\n"
 
   {
+    'reference definition only' => "#{heading}\n\n#{definition}\n",
+    'multiple reference definitions' => "#{heading}\n#{definition}\n   [more]: <docs/more> 'More'\n",
+    'definitions and comments' => "#{heading}\n<!-- Draft\n-->\n#{definition}\n<!-- TODO -->\n",
+    'multiline definition' => "#{heading}\n[guide]:\n  /guide\n  \"Migration guide\"\n",
     'single-line comment only' => "#{heading}\n\n<!-- TODO -->\n",
     'multiline comment only' => "#{heading}\n\n<!--\n- Draft\n-->\n",
     'multiple comments only' => "#{heading}\n \t<!-- One --> <!-- Two\n-->\n\n<!-- Three -->",
