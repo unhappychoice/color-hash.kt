@@ -20,7 +20,7 @@ def markdown_blocks(changelog)
   changelog.each_line.lazy.map do |line|
     text = line.sub(QUOTE_PREFIX, '')
     quotes = line[QUOTE_PREFIX].count('>')
-    items.clear if quotes > depth
+    items.clear if quotes != depth
     new_block = standalone || quotes > depth
     indent = text[/\A */].length
     level = items.count { |entry| entry.end(0) <= indent }
@@ -38,9 +38,9 @@ def markdown_blocks(changelog)
     standalone ||= pre
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    [line, boundary, pre]
+    [line, boundary, pre, level.positive?]
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
-    [lines.map(&:first).join, lines.first.last]
+    [lines.map(&:first).join, *lines.first.drop(2)]
   end
 end
 
@@ -58,7 +58,7 @@ def release_sections(changelog)
   closing_fence = nil
   in_pre = false
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, pre|
+  markdown_blocks(changelog).slice_before do |block, pre, in_list|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
       next false
@@ -78,7 +78,7 @@ def release_sections(changelog)
       next false
     end
 
-    heading = !in_comment && block.match?(SECTION_BOUNDARY)
+    heading = !in_comment && !in_list && block.match?(SECTION_BOUNDARY)
     in_comment, = scan_comments(block, in_comment)
     heading
   end.map { |section| section.map(&:first) }.eager
