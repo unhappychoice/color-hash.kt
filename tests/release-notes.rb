@@ -31,6 +31,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
   end
 
   examples = [
+    "- Migration\n  <!--\n-   sample\n  -->\n  ## Details\n  Update the imports.\n",
+    "- <pre>\n-   sample\n  </pre>\n  ## Details\n  Update the imports.\n",
     "-\n  ## Details\n  Update the imports.\n",
     "1.\n   ## Details\n   Update the imports.\n",
     "-     code example\n\n  ## Details\n  Update the imports.\n",
@@ -335,7 +337,13 @@ Dir.mktmpdir('release-notes', root) do |dir|
   abort 'Expected only the item after the heading comment' unless
     status.success? && notes == "## Release 1.2.3\n\n- Shipped\n"
 
-  ["```markdown\n- sample\n  ```\n", "-\tShipped\n", "Title\n-\n", "- - -\n"].each do |body|
+  [
+    "```markdown\n- sample\n  ```\n",
+    "Shipped\n\n<!--\n- sample\n  -->\n",
+    "Shipped <!--\n- sample\n  -->\n",
+    "<pre>\n- sample\n  </pre>\n",
+    "-\tShipped\n", "Title\n-\n", "- - -\n"
+  ].each do |body|
     File.write(changelog, "#{heading}\n\n#{body}\n  #{next_release}")
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort "Expected an indented release boundary after #{body.inspect}" unless

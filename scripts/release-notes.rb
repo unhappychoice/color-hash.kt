@@ -14,52 +14,32 @@ LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?: {1,4}(?=\
 CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 def markdown_blocks(changelog)
-  lists = [[]]
-  depth = 0
-  standalone = true
-  lines = changelog.each_line.lazy.map do |line|
-    next [line, true, false, false, true] if block_given? && yield
-
-    text, quotes = quote_content(expand_tabs(line), lists)
-    items = lists[quotes]
-    new_block = standalone || quotes > depth
-    indent = text[/\A */].length
-    level = items.count { |entry| entry.end(0) <= indent }
-    parent_indent = level.zero? ? 0 : items[level - 1].end(0)
-    content = text[parent_indent..]
-    standalone = content.match?(STANDALONE_LINE)
-    standalone ||= new_block && line.match?(INDENTED_CODE)
-    if (new_block || standalone) && text.match?(/\S/)
-      items.slice!(level..)
-    end
-    item = list_item(text, parent_indent, new_block)
-    starts_item = starts_item?(items, item, level, new_block)
-    content = item.post_match if starts_item
-    pre = quotes.zero? && content.match?(PRE_OPEN)
-    standalone ||= pre
-    boundary = starts_item || new_block || standalone
-    if boundary
-      lists.slice!((quotes + 1)..)
-      depth = quotes
-    end
-    [line, boundary, pre, level.positive?, standalone]
-  end
-  group_blocks(lines)
-end
-
-def expand_tabs(line)
-  return line unless line.include?("\t")
-
-  line.split("\t", -1).reduce { |text, part| text << ' ' * (4 - text.length % 4) << part }
-end
-
-# Emit standalone lines immediately so a fence takes effect before parsing its contents.
-def group_blocks(lines)
   Enumerator.new do |blocks|
+    lists = [[]]
+    depth = 0
+    standalone = true
     pending = nil
-    lines.each do |line, boundary, pre, in_list, standalone|
-      blocks << pending if boundary && pending
-      pending = [+'', pre, in_list] if boundary
+    changelog.each_line do |line|
+      if block_given? && yield
+        blocks << [line, false, false]
+        next
+      end
+
+      # A boundary can reveal an inline comment in the preceding paragraph.
+      candidate = pending ? lists.map(&:dup) : lists
+      boundary, pre, in_list, next_depth, standalone = markdown_line(line, candidate, depth, standalone)
+      if boundary && pending
+        blocks << pending
+        pending = nil
+        if block_given? && yield
+          blocks << [line, false, false]
+          standalone = true
+          next
+        end
+      end
+      lists = candidate
+      depth = next_depth
+      pending ||= [+'', pre, in_list]
       pending.first << line
       if standalone
         blocks << pending
@@ -68,6 +48,38 @@ def group_blocks(lines)
     end
     blocks << pending if pending
   end.lazy
+end
+
+def markdown_line(line, lists, depth, standalone)
+  text, quotes = quote_content(expand_tabs(line), lists)
+  items = lists[quotes]
+  new_block = standalone || quotes > depth
+  indent = text[/\A */].length
+  level = items.count { |entry| entry.end(0) <= indent }
+  parent_indent = level.zero? ? 0 : items[level - 1].end(0)
+  content = text[parent_indent..]
+  standalone = content.match?(STANDALONE_LINE)
+  standalone ||= new_block && line.match?(INDENTED_CODE)
+  if (new_block || standalone) && text.match?(/\S/)
+    items.slice!(level..)
+  end
+  item = list_item(text, parent_indent, new_block)
+  starts_item = starts_item?(items, item, level, new_block)
+  content = item.post_match if starts_item
+  pre = quotes.zero? && content.match?(PRE_OPEN)
+  standalone ||= pre
+  boundary = starts_item || new_block || standalone
+  if boundary
+    lists.slice!((quotes + 1)..)
+    depth = quotes
+  end
+  [boundary, pre, level.positive?, depth, standalone]
+end
+
+def expand_tabs(line)
+  return line unless line.include?("\t")
+
+  line.split("\t", -1).reduce { |text, part| text << ' ' * (4 - text.length % 4) << part }
 end
 
 def quote_content(line, lists)
@@ -106,7 +118,7 @@ def release_sections(changelog)
   closing_fence = nil
   in_pre = false
   in_comment = false
-  markdown_blocks(changelog) { closing_fence }.slice_before do |block, pre, in_list|
+  markdown_blocks(changelog) { closing_fence || in_pre || in_comment }.slice_before do |block, pre, in_list|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
       next false
