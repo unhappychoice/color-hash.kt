@@ -1,13 +1,12 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
-PRE_OPEN = /\A {0,3}<pre(?=[\s>]|\z)/i
-PRE_CLOSE = %r{</pre\s*>}i
+RAW_HTML_OPEN = /\A {0,3}<(pre|textarea)(?=[\s>]|\z)/i
 INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
 SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(
-  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, PRE_OPEN
+  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, RAW_HTML_OPEN
 )
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
@@ -46,12 +45,12 @@ def markdown_blocks(changelog)
     item = LIST_ITEM.match(text, parent_indent)
     starts_item = starts_item?(items, item, level, new_block)
     content = text[item.end(0)..] if starts_item
-    pre = quotes.zero? && content.match?(PRE_OPEN)
-    standalone ||= pre
+    tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
+    standalone ||= !tag.nil?
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
     paragraph = quotes.zero? && items.empty? && !standalone
-    [line, boundary, pre, paragraph]
+    [line, boundary, tag, paragraph]
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
     [lines.map(&:first).join, *lines.first.drop(2)]
   end
@@ -68,26 +67,28 @@ def starts_item?(items, item, level, new_block)
 end
 
 def release_blocks(changelog)
-  markdown_blocks(changelog).chain([[]]).each_cons(2).map do |(block, pre, paragraph), (following, *)|
+  markdown_blocks(changelog).chain([[]]).each_cons(2).map do |(block, tag, paragraph), (following, *)|
     setext = paragraph && following&.match?(SETEXT_UNDERLINE)
-    [block, pre, setext]
+    [block, tag, setext]
   end
 end
 
 def release_sections(changelog)
   closing_fence = nil
-  in_pre = false
+  closing_tag = nil
   in_comment = false
-  release_blocks(changelog).slice_before do |block, pre, setext|
+  release_blocks(changelog).slice_before do |block, tag, setext|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
       next false
     end
 
-    if in_pre || (!in_comment && pre)
-      closing = PRE_CLOSE.match(block)
-      in_pre = closing.nil?
-      in_comment, = scan_comments(closing.post_match, false) if closing
+    closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
+    if closing_tag
+      if (closing = closing_tag.match(block))
+        closing_tag = nil
+        in_comment, = scan_comments(closing.post_match, false)
+      end
       next false
     end
 

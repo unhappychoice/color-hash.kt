@@ -78,6 +78,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
       - Shipped
     MARKDOWN
+    "<textarea>\nTitle\n===\n## Sample\n</textarea>\n- Shipped\n",
+    "<TEXTAREA rows=3>\n</pre>\n## [1.2.2](url)\n</Textarea>\n- Shipped\n",
     "<pre>inline example</pre>\n",
     <<~'MARKDOWN',
       <pre>
