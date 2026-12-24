@@ -50,9 +50,9 @@ def markdown_blocks(changelog)
     standalone ||= pre
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    [line, boundary, pre]
+    [line, boundary, pre, quotes, text]
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
-    [lines.map(&:first).join, lines.first.last]
+    [lines.map(&:first).join, *lines.first.drop(2)]
   end
 end
 
@@ -68,11 +68,13 @@ end
 
 def release_sections(changelog)
   closing_fence = nil
+  fence_depth = 0
   in_pre = false
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, pre|
+  markdown_blocks(changelog).slice_before do |block, pre, depth, text|
+    closing_fence = nil if depth < fence_depth
     if closing_fence
-      closing_fence = nil if block.chomp.match?(closing_fence)
+      closing_fence = nil if depth == fence_depth && text.chomp.match?(closing_fence)
       next false
     end
 
@@ -85,7 +87,8 @@ def release_sections(changelog)
 
     next false if !in_comment && block.match?(INDENTED_CODE)
 
-    if !in_comment && (fence = block[FENCE, 1])
+    if !in_comment && (fence = text[FENCE, 1])
+      fence_depth = depth
       closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
       next false
     end
