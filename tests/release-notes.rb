@@ -340,6 +340,12 @@ Dir.mktmpdir('release-notes', root) do |dir|
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort "Expected notes to stop before the heading underlined with #{underline}" unless
       status.success? && notes == "## Release 1.2.3\n\n#{subsection}"
+
+    body = "See the [migration guide][guide].\n\n#{definition}\n[more]:\n  /more\n  \"More\"\n"
+    File.write(changelog, "#{heading}\n\n#{body}#{setext}\n#{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected reference definitions immediately before #{underline} to stay in the notes" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}"
   end
 
   tab_release = "##\t[1.2.2](url)\n- Older\n"

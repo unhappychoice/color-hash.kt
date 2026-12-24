@@ -67,9 +67,14 @@ def starts_item?(items, item, level, new_block)
 end
 
 def release_blocks(changelog)
-  markdown_blocks(changelog).chain([[]]).each_cons(2).map do |(block, tag, paragraph), (following, *)|
+  markdown_blocks(changelog).chain([[]]).each_cons(2).flat_map do |(block, tag, paragraph), (following, *)|
     setext = paragraph && following&.match?(SETEXT_UNDERLINE)
-    [block, tag, setext]
+    definitions = block.match(/\A(?:#{LINK_REFERENCE}\n)+/) if setext
+    if definitions && !definitions.post_match.empty?
+      [[definitions[0], nil, false], [definitions.post_match, tag, true]]
+    else
+      [[block, tag, setext]]
+    end
   end
 end
 
