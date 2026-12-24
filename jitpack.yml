@@ -1,5 +1,5 @@
 before_install:
-  - sdk install java 25.0.5.1+2-tem
-  - sdk use java 25.0.5.1+2-tem
+  - sdk install java 27.0.1.1+4-tem
+  - sdk use java 27.0.1.1+4-tem
 install:
   - ./gradlew :lib:publishToMavenLocal
