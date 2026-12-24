@@ -102,7 +102,8 @@ write_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
 write_example large-hue-endpoints "$api_reference" > "$test_dir/Endpoints.kt"
 expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\1|p' "$test_dir/HexExample.kt")
 test -n "$expected_hex"
-grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
+swatch_label='Color swatch for the string “hex color” with default options'
+grep -Fq "![$swatch_label ($expected_hex)](docs/color-swatch.svg)" README.md
 grep -Fq "val hex = ColorHash(\"hex color\").toHexString() // $expected_hex in $version" README.md
 python3 tests/check-color-swatch.py docs/color-swatch.svg "$expected_hex"
 cat > "$test_dir/PaletteMutation.kt" <<'KOTLIN'
