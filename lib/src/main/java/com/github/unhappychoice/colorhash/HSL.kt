@@ -37,9 +37,9 @@ internal inline fun <T> withRGBChannels(
 
     val wrappedHue = hue.mod(360.0)
 
-    val red = channel(wrappedHue + 120.0, p, q)
-    val green = channel(wrappedHue, p, q)
-    val blue = channel(wrappedHue - 120.0, p, q)
+    val red = channel(wrappedHue + 120.0, p, q, hue, lightness)
+    val green = channel(wrappedHue, p, q, hue, lightness)
+    val blue = channel(wrappedHue - 120.0, p, q, hue, lightness)
     if (red >= 0 && green >= 0 && blue >= 0) {
         return convert(red, green, blue)
     }
@@ -61,7 +61,7 @@ private const val EXACT_HUE = -1
 private const val EXACT_P = -2
 private const val EXACT_Q = -3
 
-private fun channel(hue: Double, p: Double, q: Double): Int {
+private fun channel(hue: Double, p: Double, q: Double, originalHue: Double, lightness: Double): Int {
     val wrappedHue = when {
         hue < 0.0 -> hue + 360.0
         hue > 360.0 -> hue - 360.0
@@ -79,6 +79,8 @@ private fun channel(hue: Double, p: Double, q: Double): Int {
         when {
             wrappedHue > 60.0 && wrappedHue < 180.0 -> EXACT_Q
             wrappedHue > 240.0 && wrappedHue < 360.0 -> EXACT_P
+            // Check the original hue because offsets can round adjacent hues onto a midpoint.
+            abs(originalHue % 60.0) == 30.0 -> grayscaleChannel(lightness)
             else -> EXACT_HUE
         }
     }
