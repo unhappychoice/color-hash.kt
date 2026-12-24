@@ -50,9 +50,10 @@ def markdown_blocks(changelog)
     standalone ||= pre
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    [line, boundary, pre]
+    paragraph = quotes.zero? && items.empty? && !standalone
+    [line, boundary, pre, paragraph]
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
-    [lines.map(&:first).join, lines.first.last]
+    [lines.map(&:first).join, *lines.first.drop(2)]
   end
 end
 
@@ -66,11 +67,18 @@ def starts_item?(items, item, level, new_block)
   true
 end
 
+def release_blocks(changelog)
+  markdown_blocks(changelog).chain([[]]).each_cons(2).map do |(block, pre, paragraph), (following, *)|
+    setext = paragraph && following&.match?(SETEXT_UNDERLINE)
+    [block, pre, setext]
+  end
+end
+
 def release_sections(changelog)
   closing_fence = nil
   in_pre = false
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, pre|
+  release_blocks(changelog).slice_before do |block, pre, setext|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
       next false
@@ -90,9 +98,9 @@ def release_sections(changelog)
       next false
     end
 
-    heading = !in_comment && block.match?(SECTION_BOUNDARY)
-    in_comment, = scan_comments(block, in_comment)
-    heading
+    visible = !in_comment
+    in_comment, content = scan_comments(block, in_comment)
+    visible && (block.match?(SECTION_BOUNDARY) || (setext && content && !in_comment))
   end.map { |section| section.map(&:first) }.eager
 end
 
