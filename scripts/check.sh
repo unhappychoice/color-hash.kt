@@ -4,6 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 ruby tests/ci-workflow.rb
+ruby tests/ci-workflow-fixtures.rb
 ruby tests/ci-action-pin-fixtures.rb
 ruby tests/release-notes.rb
 ruby tests/setup-android-sdk.rb
