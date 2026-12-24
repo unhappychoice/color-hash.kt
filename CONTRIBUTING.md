@@ -8,6 +8,7 @@
 4. Install the Kotlin compiler version specified by `KOTLIN_COMPILER_VERSION` in [CI](.github/workflows/ci.yml) and put `kotlinc` on your path. The versioned documentation check needs the release tags and history for the revisions cited in the docs. If you cloned with `--depth`, run `git fetch --unshallow --tags`.
 5. Install Ruby with `YAML.safe_load_file` support and put `ruby` on your path for the CI workflow check.
 6. Install Python 3 and put `python3` on your path for the color swatch and release dependency checks.
+7. Install ShellCheck and put `shellcheck` on your path.
 
 Run commands from the repository root. The Gradle wrapper uses the version pinned in the repository.
 
@@ -23,8 +24,9 @@ The script stops at the first failure. It verifies the CI workflow structure and
 
 Pull requests and pushes to `master` run the same build, lint, test, and coverage checks. On a successful push to `master`, CI passes the JaCoCo XML report to a separate job that downloads the artifact and uploads it to Codecov using OIDC.
 
-To run Android lint or check formatting on its own, use the same Gradle tasks as CI.
+To run individual checks, use the same commands as CI.
 
+- Shell lint (warnings and errors): `shellcheck --shell=sh --severity=warning --external-sources scripts/*.sh tests/*.sh`
 - Android lint: `./gradlew :lib:lintDebug`
 - Formatting check: `./gradlew spotlessCheck`
 - Apply formatting fixes: `./gradlew spotlessApply`
