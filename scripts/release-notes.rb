@@ -13,7 +13,7 @@ LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
 CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 LINK_REFERENCE = /
-  ^[ ]{0,3}\[(?!\s*\])(?:\\.|[^\[\]\\])+\]:
+  ^[ ]{0,3}\[((?!\s*\])(?:\\.|[^\[\]\\])+)\]:
   [ \t]*(?:\r?\n[ \t]*)?
   (?:<(?:\\.|[^<>\\\r\n])*>|[^\s<]\S*)
   (?:
@@ -23,6 +23,13 @@ LINK_REFERENCE = /
   [ \t]*\r?$
 /x
 MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE)
+
+REFERENCE_LINK = /\\.|\[((?:\\.|[^\[\]\\])+)\](?:\[((?:\\.|[^\[\]\\])*)\]|(?![\[(]))/
+ReleaseSection = Struct.new(:blocks, :definitions, :references)
+
+def reference_label(label)
+  label.strip.gsub(/\s+/, ' ').downcase(:fold)
+end
 
 def markdown_blocks(changelog)
   items = []
@@ -69,10 +76,15 @@ def release_sections(changelog)
   closing_fence = nil
   closing_tag = nil
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, tag|
+  sections = []
+  markdown_blocks(changelog).each do |block, tag|
+    heading = !closing_fence && !closing_tag && !in_comment && block.match?(SECTION_BOUNDARY)
+    sections << ReleaseSection.new([], {}, []) if heading || sections.empty?
+    section = sections.last
+    section.blocks << block
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
-      next false
+      next
     end
 
     closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
@@ -81,43 +93,61 @@ def release_sections(changelog)
         closing_tag = nil
         in_comment, = scan_comments(closing.post_match, false)
       end
-      next false
+      next
     end
 
-    next false if !in_comment && block.match?(INDENTED_CODE)
+    next if !in_comment && block.match?(INDENTED_CODE)
 
     if !in_comment && (fence = block[FENCE, 1])
       closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
-      next false
+      next
     end
 
-    heading = !in_comment && block.match?(SECTION_BOUNDARY)
-    in_comment, = scan_comments(block, in_comment)
-    heading
-  end.map { |section| section.map(&:first) }.eager
+    in_comment, = scan_comments(block, in_comment, heading ? nil : section)
+  end
+  sections
 end
 
-def scan_comments(block, in_comment)
+def collect_references(section, text)
+  text.scan(REFERENCE_LINK) do |caption, label|
+    next unless caption
+
+    section.references << reference_label(label.to_s.empty? ? caption : label)
+  end
+end
+
+def scan_comments(block, in_comment, section = nil)
   offset = 0
-  content = false
+  visible = +''
   while (token = (in_comment ? /-->/ : MARKDOWN_TOKEN).match(block, offset))
-    unless in_comment
-      content ||= token[0].start_with?('`', '\\') || block[offset...token.begin(0)].match?(/\S/)
+    visible << block[offset...token.begin(0)] unless in_comment
+    if token[0].start_with?('`', '\\')
+      visible << token[0][0]
+    elsif section && token[2]
+      section.definitions[reference_label(token[2])] ||= token[0].chomp
     end
     in_comment = token[0] == '<!--'
     offset = token.end(0)
   end
-  content ||= block.match?(/\S/, offset) unless in_comment
-  [in_comment, content]
+  visible << block[offset..] unless in_comment
+  collect_references(section, visible) if section
+  [in_comment, visible.match?(/\S/)]
 end
 
 def release_body(section, prefix)
-  heading, *lines = section
+  heading, *lines = section.blocks
   return unless heading.match?(/#{prefix}[^\s()]+\)/)
 
   in_comment, = scan_comments(heading, false)
   body = lines.join
   in_comment ? body.partition('-->').last : body
+end
+
+def shared_definitions(release, sections)
+  missing = release.references.uniq - release.definitions.keys
+  missing.filter_map do |label|
+    sections.lazy.map { |section| section.definitions[label] }.find(&:itself)
+  end
 end
 
 def release_content?(body)
@@ -131,7 +161,8 @@ end
 version = ARGV.fetch(0)
 changelog = File.read(File.expand_path('../CHANGELOG.md', __dir__))
 prefix = /#{LEVEL_TWO_HEADING}\[#{Regexp.escape(version)}\]\(/
-sections = release_sections(changelog).select { |section| section.first.match?(prefix) }
+changelog_sections = release_sections(changelog)
+sections = changelog_sections.select { |section| section.blocks.first.match?(prefix) }
 body = release_body(sections.first, prefix) if sections.one?
 
 unless body && release_content?(body)
@@ -142,3 +173,6 @@ lines = body.lines
 lines.shift while lines.first.match?(/\A\s*\z/)
 lines.pop while lines.last.match?(/\A\s*\z/)
 puts "## Release #{version}", '', lines.join
+
+shared = shared_definitions(sections.first, changelog_sections)
+puts '', shared.join("\n") unless shared.empty?

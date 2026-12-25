@@ -31,6 +31,42 @@ Dir.mktmpdir('release-notes', root) do |dir|
   end
 
   definition = '[guide]: https://example.org/guide'
+  body = 'See [migration guide][guide].'
+  File.write(changelog, "#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n[unused]: /other\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected only the referenced definition from the older section' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
+
+  shared = "[API guide]:\n  <docs/api>\n  'API reference'"
+  body = 'Read [API  GUIDE][] and [guide]. See [again][guide] and [FAQ].'
+  literals = '`[unused]` <!-- [unused] --> [unused](url)'
+  File.write(changelog, <<~MARKDOWN)
+    <!--
+    [guide]: /draft
+    -->
+    ```markdown
+    [guide]: /example
+    ```
+
+    #{shared}
+
+    #{heading}
+
+    #{body}
+
+    #{literals}
+
+    #{definition}
+
+    #{next_release}
+    [unused]: /other
+    [FAQ]: /faq
+  MARKDOWN
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  expected = "#{body}\n\n#{literals}\n\n#{definition}\n\n#{shared}\n[FAQ]: /faq\n"
+  abort 'Expected normalized references and no duplicate or literal links' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{expected}"
+
   examples = [
     "See the [migration guide][guide].\n\n#{definition}\n",
     "#{definition}\nShipped a fix.\n",
