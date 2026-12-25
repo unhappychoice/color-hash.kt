@@ -40,6 +40,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
   [
     ["> #{definition}", definition],
     ["- #{definition}", definition],
+    ["-    #{definition}", definition],
     ["- > #{definition}", definition],
     ["- > [guide]:\n  > /guide\n  > 'Guide'", "[guide]:\n/guide\n'Guide'"],
     ["> 1. [guide]:\n>    /guide\n>    'Guide'", "[guide]:\n/guide\n'Guide'"],
@@ -53,9 +54,10 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
   examples = "> ```markdown\n> [guide]: /quoted-code\n> ```\n\n- ~~~\n  [guide]: /list-code\n  ~~~"
   examples += "\n\n- > ~~~\n  > [guide]: /quoted-list-code\n  > ~~~"
+  examples += "\n\n-     [guide]: /example\n\n1.     [guide]: /ordered-code"
   File.write(changelog, "#{examples}\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
   notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
-  abort 'Expected definitions in fenced examples inside quotes and lists to be ignored' unless
+  abort 'Expected definitions in fenced and indented code inside quotes and lists to be ignored' unless
     status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
 
   local = "> #{body}\n>\n> #{definition}"
