@@ -43,6 +43,19 @@ Run `sh tests/color-swatch.sh` to test the SVG validator against standalone fixt
 
 The versioned documentation example check runs on pull requests and pushes to `master`. Run it locally with `sh tests/api-examples.sh` after setting up the SDK and compiler. The script compiles the README, Getting started, and API reference snippets against their documented revisions, checks the published-version hex output and its README swatch, checks the fixed RGB palette hex output, and verifies hue wrapping.
 
+### Build the documentation
+
+For changes to `docs/`, `mkdocs.yml`, `requirements.txt`, or the [Documentation workflow](.github/workflows/pages.yml), run the strict MkDocs build separately from `./scripts/check.sh`. From the repository root, use a Python virtual environment with Python 3.15 to match the workflow.
+
+```sh
+python3 -m venv build/docs-venv
+. build/docs-venv/bin/activate
+python -m pip install -r requirements.txt
+python -m mkdocs build --strict --site-dir build/docs
+```
+
+The local build writes to `build/docs` and treats warnings as errors. The workflow writes to `_site` for GitHub Pages.
+
 ## Open a pull request
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md). Keep your changes focused and update the unit tests in `lib/src/test` when you change behavior.
