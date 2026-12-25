@@ -26,7 +26,7 @@ LINK_REFERENCE = /
 MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE)
 
 REFERENCE_LINK = /
-  \\. | \[(?<caption>(?:\\.|[^\[\]\\])+)\]
+  \\. | \[(?<caption>(?:\\.|[^\[\]\\])*)\]
   (?:
     (?<inline>
       \(\s*

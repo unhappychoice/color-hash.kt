@@ -83,6 +83,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
     ['Read [`ColorHash`] and [`ColorHash`][].', code_definition],
     ['See [API][`ColorHash`] and [`[unused]`][guide].', "#{code_definition}\n#{definition}"],
     ['See [guide](updated in v2).', definition],
+    ['See ![](logo.png "[unused]") and [guide].', definition],
+    ['See ![][guide].', definition],
     ['See [docs](url "See [unused]") and [guide].', definition],
     ["See [docs](docs(v2) '[unused]') and [guide].", definition],
     ['See [docs](<url> ([unused])) and [guide].', definition]
