@@ -34,7 +34,7 @@ REFERENCE_LINK = /
       (?:\s+#{LINK_TITLE})?\s*\)
     )
     | \[(?<label>(?:\\.|[^\[\]\\])*)\]
-    | (?![\[(])
+    | (?!\[)
   )
 /x
 ReleaseSection = Struct.new(:blocks, :definitions, :references)
