@@ -46,11 +46,13 @@ def markdown_blocks(changelog)
     starts_item = starts_item?(items, item, level, new_block)
     content = text[item.end(0)..] if starts_item
     tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
-    standalone ||= !tag.nil?
+    fence = content[FENCE, 1]
+    standalone ||= !tag.nil? || !fence.nil?
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
     paragraph = quotes.zero? && items.empty? && !standalone
-    [line, boundary, tag, paragraph]
+    opener = [fence, quotes, text.length - content.length] if fence
+    [line, boundary, tag, paragraph, opener]
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
     [lines.map(&:first).join, *lines.first.drop(2)]
   end
@@ -67,25 +69,40 @@ def starts_item?(items, item, level, new_block)
 end
 
 def release_blocks(changelog)
-  markdown_blocks(changelog).chain([[]]).each_cons(2).flat_map do |(block, tag, paragraph), (following, *)|
+  markdown_blocks(changelog).chain([[]]).each_cons(2).flat_map do |(block, tag, paragraph, opener), (following, *)|
     setext = paragraph && following&.match?(SETEXT_UNDERLINE)
     definitions = block.match(/\A(?:#{LINK_REFERENCE}\n)+/) if setext
     if definitions && !definitions.post_match.empty?
       [[definitions[0], nil, false], [definitions.post_match, tag, true]]
     else
-      [[block, tag, setext]]
+      [[block, tag, setext, opener]]
     end
   end
 end
 
+def fence_patterns(marker, depth, indent)
+  prefix = /\A(?: {0,3}>[ \t]?+){#{depth}}/
+  container = /#{prefix}(?: {#{indent}}|\s*\z)/
+  closing = /#{prefix} {#{indent},#{indent + 3}}#{marker[0]}{#{marker.length},}[ \t]*\r?\n?\z/
+  [container, closing]
+end
+
 def release_sections(changelog)
+  container = nil
   closing_fence = nil
   closing_tag = nil
   in_comment = false
-  release_blocks(changelog).slice_before do |block, tag, setext|
+  release_blocks(changelog).slice_before do |block, tag, setext, opener|
     if closing_fence
-      closing_fence = nil if block.chomp.match?(closing_fence)
-      next false
+      # A lazy paragraph can continue past the end of a quoted fence.
+      remaining = block.each_line.drop_while do |line|
+        next false unless closing_fence && container.match?(line)
+        closing_fence = nil if closing_fence.match?(line)
+        true
+      end
+      next false if remaining.empty?
+      block = remaining.join
+      closing_fence = nil
     end
 
     closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
@@ -99,8 +116,8 @@ def release_sections(changelog)
 
     next false if !in_comment && block.match?(INDENTED_CODE)
 
-    if !in_comment && (fence = block[FENCE, 1])
-      closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
+    if !in_comment && opener
+      container, closing_fence = fence_patterns(*opener)
       next false
     end
 

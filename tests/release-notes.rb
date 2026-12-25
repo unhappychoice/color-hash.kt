@@ -105,6 +105,67 @@ Dir.mktmpdir('release-notes', root) do |dir|
     "`<!-- TODO -->`\n",
     "```html\n<!-- TODO -->\n```\n",
     "<!--\n##\t[1.2.3](url)\n-->\n- Shipped\n",
+    <<~'MARKDOWN',
+      A change
+
+      > ```html
+      > <!--
+      > ```
+    MARKDOWN
+    <<~'MARKDOWN',
+      > > ~~~html
+      > > <!--
+      > > ~~~~
+      > > <!-- Draft
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      > ```html
+      > <!--
+    MARKDOWN
+    <<~'MARKDOWN',
+      > ~~~text
+      > literal
+      Shipped <!--
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      > - Example:
+      >   ~~~text
+      >   literal
+      > - Shipped <!--
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      > - ~~~html
+      >   <!--
+      >   ~~~
+      >   Shipped <!--
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      > 1. Example:
+      >    ~~~text
+      >    literal
+      >   Shipped <!--
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      ```markdown
+      > ```
+      ## Example
+      ```
+    MARKDOWN
     "Example:\n\n    <!--\n\n- Fix\n",
     "Example:\n\n    <!-- Code example\nShipped <!-- Draft\n## Draft\n-->\n- Fix\n",
     "Example:\n\n\t<!--\n\n- Fix\n",
