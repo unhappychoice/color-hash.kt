@@ -94,6 +94,29 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
       - Shipped
     MARKDOWN
+    <<~'MARKDOWN',
+      - ```kotlin
+        val x = 1
+        ```
+    MARKDOWN
+    <<~'MARKDOWN',
+      1. ~~~markdown
+         ## [1.2.2](url)
+           ~~~~
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
+        1. ```html
+           <!--
+           ```
+    MARKDOWN
+    "- ```text\n  example\n",
+    "- ```text\n  example\n- Shipped <!-- Draft\n## Draft\n-->\n",
+    "- ```\n  > literal\n    ```\n  <!-- Draft\n## Draft\n-->\n",
+    "-\t```\n    literal\n  <!-- Draft\n## Draft\n-->\n",
+    "-\t```\n    literal\n      ```\n    <pre>\n## Draft\n    </pre>\n",
+    "1. ~~~\n   example\n\t~~~\n   <!-- Draft\n## Draft\n-->\n",
+    "- ```\n  example\n\n  ## [1.2.2](url)\n  ```\n",
     "    ## Setup\n    echo example\n",
     "<!-- Draft --> Shipped <!-- Details -->\n",
     "<!-- Draft\n--> Shipped\n",
@@ -347,6 +370,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
     'empty section before a tab-separated release' => "#{heading}\n\n#{tab_release}",
     'empty section before an indented release' => "#{heading}\n\n  #{next_release}",
     'four-space code indentation' => "    #{heading}\n\n- Example",
+    'heading inside an unclosed standalone fence' => "```markdown\n#{heading}\nExample\n",
     'heading inside a fence' => "```markdown\n#{heading}\nExample\n```\n",
     'commented release' => "<!--\n#{heading}\n- Draft\n-->\n",
     'empty destination' => "## [1.2.3]()\n\n- Shipped",
