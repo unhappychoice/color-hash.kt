@@ -23,6 +23,14 @@ def pinned?(value, lines)
   suffix.match?(/\A(?:[ \t]*[}\]])*\s+# v\d+\.\d+\.\d+\s*\z/)
 end
 
+def resolve_aliases(node, anchors = {})
+  return anchors.fetch(node.anchor) if node.alias?
+
+  anchors[node.anchor] = node if node.anchor
+  node.children&.map! { |child| resolve_aliases(child, anchors) }
+  node
+end
+
 def each_entry(node, name = nil)
   return unless node.mapping?
 
@@ -50,11 +58,12 @@ ARGV.each do |path|
   source = File.read(path)
   lines = source.lines
   YAML.parse_stream(source, filename: path) do |document|
-    each_reference(document.root) do |key, value|
+    each_reference(resolve_aliases(document.root)) do |key, value|
       count += 1
       next if pinned?(value, lines)
 
-      puts "#{path}:#{key.start_line + 1}: Expected a full commit SHA and release comment."
+      action = value.scalar? ? value.value.inspect : 'uses'
+      puts "#{path}:#{key.start_line + 1}: Expected a full commit SHA and release comment for #{action}."
       failed = true
     end
   end

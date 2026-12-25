@@ -48,7 +48,7 @@ REFERENCE_LINK = /
     | (?!\[)
   )
 /x
-MarkdownLine = Struct.new(:source, :boundary, :content, :tag, :depth, :indent, :parent_indent)
+MarkdownLine = Struct.new(:source, :boundary, :content, :tag, :depth, :indent, :parent_indent, :paragraph, :underline)
 ReleaseSection = Struct.new(:blocks, :definitions, :references, :unfinished)
 
 def reference_label(label)
@@ -59,7 +59,8 @@ def markdown_blocks(changelog, &literal)
   items = []
   depth = 0
   standalone = true
-  changelog.each_line.lazy.map do |line|
+  source = changelog.lines
+  source.lazy.each_with_index.map do |line, index|
     prefix = items.any? && line.start_with?(' ' * items.first.end(0)) ? '' : line[QUOTE_PREFIX]
     text = line[prefix.length..]
     quotes = prefix.count('>')
@@ -98,10 +99,13 @@ def markdown_blocks(changelog, &literal)
     standalone ||= !tag.nil?
     boundary = starts_item || new_block || standalone || literal&.call
     depth = quotes if boundary
-    MarkdownLine.new(line, boundary, content, tag, quotes, item_indent, parent_indent)
+    paragraph = quotes.zero? && items.empty? && !standalone
+    underline = source[index + 1]&.match?(SETEXT_UNDERLINE)
+    MarkdownLine.new(line, boundary, content, tag, quotes, item_indent, parent_indent, paragraph, underline)
   end.slice_before(&:boundary).map do |lines|
     first = lines.first
-    [lines.map(&:source).join, lines.map(&:content).join, first.tag, first.depth, first.indent, first.parent_indent]
+    [lines.map(&:source).join, lines.map(&:content).join, first.tag, first.depth, first.indent, first.parent_indent,
+     first.paragraph && lines.last.underline]
   end
 end
 
@@ -115,20 +119,40 @@ def starts_item?(items, item, level, new_block)
   true
 end
 
+def setext_heading(block, section)
+  offset = 0
+  while (definition = LINK_REFERENCE.match(block, offset))
+    offset = definition.end(0)
+  end
+  title = block[offset..]
+  in_comment, visible = scan_comments(title, false)
+  return unless visible && !in_comment
+
+  if offset.positive?
+    definitions = block[...offset]
+    section.blocks << definitions
+    scan_comments(definitions, false, section)
+  end
+  title
+end
+
 def release_sections(changelog)
   closing_fence = nil
   fence_depth = fence_indent = 0
   closing_tag = nil
   in_comment = false
-  sections = []
+  sections = [ReleaseSection.new([], {}, [])]
   # Inspect literal blocks line by line so their closing line cannot absorb a paragraph.
   blocks = markdown_blocks(changelog) { closing_fence || closing_tag }
-  blocks.each do |block, content, tag, depth, indent, parent_indent|
+  blocks.each do |block, content, tag, depth, indent, parent_indent, setext|
     if closing_fence && (depth < fence_depth || (parent_indent < fence_indent && block.match?(/\S/)))
       closing_fence = nil
     end
-    heading = !closing_fence && !closing_tag && !in_comment && block.match?(SECTION_BOUNDARY)
-    sections << ReleaseSection.new([], {}, []) if heading || sections.empty?
+    visible = !closing_fence && !closing_tag && !in_comment
+    title = visible && setext && setext_heading(block, sections.last)
+    heading = visible && (block.match?(SECTION_BOUNDARY) || title)
+    block = content = title if title
+    sections << ReleaseSection.new([], {}, []) if heading && sections.last.blocks.any?
     section = sections.last
     section.blocks << block
     if closing_fence
@@ -155,7 +179,7 @@ def release_sections(changelog)
 
     in_comment, = scan_comments(content, in_comment, heading ? nil : section)
   end
-  sections.last.unfinished = closing_fence || closing_tag || in_comment unless sections.empty?
+  sections.last.unfinished = closing_fence || closing_tag || in_comment
   sections
 end
 
@@ -225,7 +249,7 @@ version = ARGV.fetch(0)
 changelog = File.read(File.expand_path('../CHANGELOG.md', __dir__))
 prefix = /#{LEVEL_TWO_HEADING}\[#{Regexp.escape(version)}\]\(/
 changelog_sections = release_sections(changelog)
-sections = changelog_sections.select { |section| section.blocks.first.match?(prefix) }
+sections = changelog_sections.select { |section| section.blocks.first&.match?(prefix) }
 body = release_body(sections.first, prefix) if sections.one?
 
 unless body && release_content?(body)
