@@ -12,19 +12,31 @@ QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
 CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
+LINK_TITLE = /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))/
 LINK_REFERENCE = /
   \G^[ ]{0,3}\[((?!\s*\])(?:\\.|[^\[\]\\])+)\]:
   [ \t]*(?:\r?\n[ \t]*)?
   (?:<(?:\\.|[^<>\\\r\n])*>|[^\s<]\S*)
   (?:
     (?:[ \t]+|[ \t]*\r?\n[ \t]*)
-    (?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))
+    #{LINK_TITLE}
   )?
   [ \t]*(?:\r?\n|\z)
 /x
 MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE)
 
-REFERENCE_LINK = /\\.|\[((?:\\.|[^\[\]\\])+)\](?:\[((?:\\.|[^\[\]\\])*)\]|(?![\[(]))/
+REFERENCE_LINK = /
+  \\. | \[(?<caption>(?:\\.|[^\[\]\\])+)\]
+  (?:
+    (?<inline>
+      \(\s*
+      (?: <(?:\\.|[^<>\\\r\n])*> | (?<destination>(?:\\.|[^\s()\\]|\(\g<destination>\))*) )
+      (?:\s+#{LINK_TITLE})?\s*\)
+    )
+    | \[(?<label>(?:\\.|[^\[\]\\])*)\]
+    | (?![\[(])
+  )
+/x
 ReleaseSection = Struct.new(:blocks, :definitions, :references)
 
 def reference_label(label)
@@ -108,29 +120,33 @@ def release_sections(changelog)
   sections
 end
 
-def collect_references(section, text)
-  text.scan(REFERENCE_LINK) do |caption, label|
-    next unless caption
+def collect_references(section, visible, block)
+  visible.scan(REFERENCE_LINK) do
+    link = Regexp.last_match
+    next if link[:inline] || !link[:caption]
 
-    section.references << reference_label(label.to_s.empty? ? caption : label)
+    key = link[:label].to_s.empty? ? :caption : :label
+    section.references << reference_label(block[link.begin(key)...link.end(key)])
   end
 end
 
 def scan_comments(block, in_comment, section = nil)
   offset = 0
-  visible = +''
+  # Mask literal brackets without changing the offsets of reference labels.
+  visible = block.dup
   while (token = (in_comment ? /-->[ \t]*(?:\r?\n)?/ : MARKDOWN_TOKEN).match(block, offset))
-    visible << block[offset...token.begin(0)] unless in_comment
-    if token[0].start_with?('`', '\\')
-      visible << token[0][0]
-    elsif section && token[2]
-      section.definitions[reference_label(token[2])] ||= token[0].chomp
+    if token[1]
+      visible[token.begin(0)...token.end(0)] = '`' * token[0].length
+    elsif !token[0].start_with?('\\')
+      start = in_comment ? offset : token.begin(0)
+      visible[start...token.end(0)] = ' ' * (token.end(0) - start)
+      section.definitions[reference_label(token[2])] ||= token[0].chomp if section && token[2]
     end
     in_comment = token[0] == '<!--'
     offset = token.end(0)
   end
-  visible << block[offset..] unless in_comment
-  collect_references(section, visible) if section
+  visible.slice!(offset..) if in_comment
+  collect_references(section, visible, block) if section
   [in_comment, visible.match?(/\S/)]
 end
 

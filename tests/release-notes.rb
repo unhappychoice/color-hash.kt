@@ -78,6 +78,20 @@ Dir.mktmpdir('release-notes', root) do |dir|
   abort 'Expected normalized references and no duplicate or literal links' unless
     status.success? && notes == "## Release 1.2.3\n\n#{expected}"
 
+  code_definition = '[`ColorHash`]: /api'
+  [
+    ['Read [`ColorHash`] and [`ColorHash`][].', code_definition],
+    ['See [API][`ColorHash`] and [`[unused]`][guide].', "#{code_definition}\n#{definition}"],
+    ['See [docs](url "See [unused]") and [guide].', definition],
+    ["See [docs](docs(v2) '[unused]') and [guide].", definition],
+    ['See [docs](<url> ([unused])) and [guide].', definition]
+  ].each do |text, required|
+    File.write(changelog, "#{heading}\n\n#{text}\n\n#{next_release}\n#{code_definition}\n#{definition}\n[unused]: /other\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected only the required definitions for #{text}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{text}\n\n#{required}\n"
+  end
+
   examples = [
     "See the [migration guide][guide].\n\n#{definition}\n",
     "#{definition}\nShipped a fix.\n",
