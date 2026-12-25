@@ -8,9 +8,8 @@ SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(
   /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, RAW_HTML_OPEN
 )
-QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
-# With five or more spaces, only the first separates the marker from indented code.
-LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?:[ \t]{1,4}(?![ \t])|[ \t])/
+QUOTE_MARKER = /\G {0,3}>[ \t]?/
+LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?: {1,4}(?=\S)| )/
 CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/m
 INLINE_HTML = %r{
   (?<html>
@@ -48,74 +47,155 @@ REFERENCE_LINK = /
     | (?!\[)
   )
 /x
-MarkdownLine = Struct.new(:source, :boundary, :content, :tag, :depth, :indent, :parent_indent, :paragraph, :underline)
 ReleaseSection = Struct.new(:blocks, :definitions, :references, :unfinished)
 
 def reference_label(label)
   label.strip.gsub(/\s+/, ' ').downcase(:fold)
 end
 
-def markdown_blocks(changelog, &literal)
-  items = []
-  depth = 0
-  standalone = true
-  source = changelog.lines
-  source.lazy.each_with_index.map do |line, index|
-    prefix = items.any? && line.start_with?(' ' * items.first.end(0)) ? '' : line[QUOTE_PREFIX]
-    text = line[prefix.length..]
-    quotes = prefix.count('>')
-    items.clear if quotes > depth
-    new_block = standalone || quotes > depth
-    indent = text[/\A */].length
-    level = items.count { |entry| entry.end(0) <= indent }
-    parent_indent = level.zero? ? 0 : items[level - 1].end(0)
-    content = text[parent_indent..]
-    standalone = content.match?(STANDALONE_LINE)
-    standalone ||= new_block && line.match?(INDENTED_CODE)
-    if (new_block || standalone) && text.match?(/\S/)
-      items.slice!(level..)
-    end
-    item = LIST_ITEM.match(text, parent_indent)
-    starts_item = starts_item?(items, item, level, new_block)
-    item_indent = starts_item ? item.end(0) : parent_indent
-    if item_indent.positive?
-      loop do
-        content = text[item_indent..]
-        inner_prefix = content[QUOTE_PREFIX]
-        quotes += inner_prefix.count('>')
-        content = content[inner_prefix.length..]
-        break unless starts_item || !inner_prefix.empty?
+MarkdownBlock = Struct.new(:text, :content, :tag, :nested, :fence, :open_fence, :setext, keyword_init: true)
+ListItem = Struct.new(:indent, :delimiter, :empty)
 
-        nested = LIST_ITEM.match(text, item_indent + inner_prefix.length)
-        break unless nested
-
-        items << nested
-        item_indent = nested.end(0)
+def markdown_blocks(changelog)
+  Enumerator.new do |blocks|
+    lists = [[]]
+    depth = 0
+    standalone = true
+    pending = nil
+    closing_fence = nil
+    changelog.each_line do |line|
+      if closing_fence
+        prefix, pattern = closing_fence
+        expanded = expand_tabs(line)
+        if (container = prefix.match(expanded))
+          closing_fence = nil if container.post_match.match?(pattern)
+          blocks << MarkdownBlock.new(text: line, fence: true, open_fence: closing_fence)
+          next
+        end
+        closing_fence = nil
       end
-      new_block ||= quotes > depth
-      standalone ||= content.match?(FENCE)
+      if block_given? && yield
+        blocks << MarkdownBlock.new(text: line)
+        next
+      end
+
+      # A boundary can reveal an inline comment in the preceding paragraph.
+      candidate = pending ? lists.map(&:dup) : lists
+      block, boundary, next_depth, standalone = markdown_line(line, candidate, depth, standalone)
+      if boundary && pending
+        pending.setext = !pending.nested && line.match?(SETEXT_UNDERLINE)
+        blocks << pending
+        pending = nil
+        if block_given? && yield
+          blocks << MarkdownBlock.new(text: line)
+          standalone = true
+          next
+        end
+      end
+      lists = candidate
+      depth = next_depth
+      if standalone
+        closing_fence = block.open_fence
+        blocks << block
+      elsif pending
+        pending.text << line
+        pending.content << block.content
+      else
+        pending = block
+      end
     end
-    tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
-    standalone ||= !tag.nil?
-    boundary = starts_item || new_block || standalone || literal&.call
-    depth = quotes if boundary
-    paragraph = quotes.zero? && items.empty? && !standalone
-    underline = source[index + 1]&.match?(SETEXT_UNDERLINE)
-    MarkdownLine.new(line, boundary, content, tag, quotes, item_indent, parent_indent, paragraph, underline)
-  end.slice_before(&:boundary).map do |lines|
-    first = lines.first
-    [lines.map(&:source).join, lines.map(&:content).join, first.tag, first.depth, first.indent, first.parent_indent,
-     first.paragraph && lines.last.underline]
+    blocks << pending if pending
+  end.lazy
+end
+
+def markdown_line(line, lists, depth, standalone)
+  text = expand_tabs(line)
+  quotes = 0
+  prefix = +''
+  items = offset = new_block = nil
+  starts_item = false
+  loop do
+    items = lists[quotes] ||= []
+    new_block = standalone || quotes > depth
+    offset, started = list_content_offset(text, items, new_block)
+    starts_item ||= started
+    marker = QUOTE_MARKER.match(text, offset)
+    break unless marker
+
+    # Fence continuation lines repeat quote markers but replace list markers with spaces.
+    prefix << " {#{offset}} {0,3}> ?"
+    text = marker.post_match
+    quotes += 1
   end
+  content = text[offset..]
+  block = MarkdownBlock.new(text: line, content: content, nested: quotes.positive? || items.any?)
+  block.tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
+  block.open_fence = fence_closer(content, prefix, offset)
+  block.fence = !!block.open_fence
+  standalone = content.match?(STANDALONE_LINE) || (new_block && content.match?(INDENTED_CODE))
+  boundary = starts_item || new_block || standalone
+  lists.slice!((quotes + 1)..) if boundary
+  [block, boundary, boundary ? quotes : depth, standalone]
+end
+
+def list_content_offset(text, items, new_block)
+  indent = text[/\A */].length
+  level = items.count { |entry| entry.indent <= indent }
+  offset = level.zero? ? 0 : items[level - 1].indent
+  boundary = new_block || text[offset..].match?(STANDALONE_LINE) || QUOTE_MARKER.match?(text, offset)
+  item = list_item(text, offset, new_block || items[level])
+  update_items(items, level, text, boundary)
+  starts_item = false
+  while starts_item?(items, item, level, new_block)
+    starts_item = true
+    offset = item.end(0)
+    level += 1
+    item = list_item(text, offset, true)
+    new_block = true
+  end
+  [offset, starts_item]
+end
+
+def update_items(items, level, text, boundary)
+  if text.strip.empty?
+    items.pop if items.last&.empty
+  else
+    items.slice!(level..) if boundary
+    return if level.zero? || !items[level - 1].empty
+
+    parent = items[level - 1]
+    items[level - 1] = ListItem.new(parent.indent, parent.delimiter, false)
+  end
+end
+
+def fence_closer(content, prefix, indent)
+  fence = content[FENCE, 1]
+  [/\A#{prefix}(?: {#{indent}}|(?=\s*\z))/, /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\r?\n?\z/] if fence
+end
+
+def expand_tabs(line)
+  return line unless line.include?("\t")
+
+  line.split("\t", -1).reduce { |text, part| text << ' ' * (4 - text.length % 4) << part }
+end
+
+def list_item(text, parent_indent, allow_empty)
+  return if text[parent_indent..].match?(THEMATIC_BREAK)
+
+  # An empty marker has one column of implicit padding.
+  item = LIST_ITEM.match(text.chomp + ' ', parent_indent)
+  return if !allow_empty && item && item.post_match.strip.empty?
+
+  item
 end
 
 def starts_item?(items, item, level, new_block)
   return false unless item
   if item[:number] && item[:number].to_i != 1 && !new_block
-    return false unless items[level]&.[](:delimiter) == item[:delimiter]
+    return false unless items[level]&.delimiter == item[:delimiter]
   end
 
-  items[level..] = [item]
+  items[level..] = [ListItem.new(item.end(0), item[:delimiter], item.post_match.strip.empty?)]
   true
 end
 
@@ -137,28 +217,22 @@ def setext_heading(block, section)
 end
 
 def release_sections(changelog)
-  closing_fence = nil
-  fence_depth = fence_indent = 0
   closing_tag = nil
   in_comment = false
   sections = [ReleaseSection.new([], {}, [])]
-  # Inspect literal blocks line by line so their closing line cannot absorb a paragraph.
-  blocks = markdown_blocks(changelog) { closing_fence || closing_tag }
-  blocks.each do |block, content, tag, depth, indent, parent_indent, setext|
-    if closing_fence && (depth < fence_depth || (parent_indent < fence_indent && block.match?(/\S/)))
-      closing_fence = nil
-    end
-    visible = !closing_fence && !closing_tag && !in_comment
-    title = visible && setext && setext_heading(block, sections.last)
+  markdown_blocks(changelog) { closing_tag || in_comment }.each do |entry|
+    block = entry.text
+    content = entry.content || block
+    tag = entry.tag
+    visible = !entry.nested && !entry.fence && !closing_tag && !in_comment
+    title = visible && entry.setext && setext_heading(block, sections.last)
     heading = visible && (block.match?(SECTION_BOUNDARY) || title)
     block = content = title if title
     sections << ReleaseSection.new([], {}, []) if heading && sections.last.blocks.any?
     section = sections.last
     section.blocks << block
-    if closing_fence
-      closing_fence = nil if depth == fence_depth && indent == fence_indent && content.chomp.match?(closing_fence)
-      next
-    end
+    section.unfinished = entry.open_fence
+    next if entry.fence
 
     closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
     if closing_tag
@@ -171,15 +245,9 @@ def release_sections(changelog)
 
     next if !in_comment && content.match?(INDENTED_CODE)
 
-    if !in_comment && (fence = content[FENCE, 1])
-      fence_depth, fence_indent = depth, indent
-      closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
-      next
-    end
-
     in_comment, = scan_comments(content, in_comment, heading ? nil : section)
   end
-  sections.last.unfinished = closing_fence || closing_tag || in_comment
+  sections.last.unfinished ||= closing_tag || in_comment
   sections
 end
 
@@ -239,7 +307,8 @@ end
 
 def release_content?(body)
   in_comment = false
-  markdown_blocks(body).any? do |_, block|
+  markdown_blocks(body) { in_comment }.any? do |entry|
+    block = entry.content || entry.text
     in_comment, content = scan_comments(block, in_comment)
     content
   end

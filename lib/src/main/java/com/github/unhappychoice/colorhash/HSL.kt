@@ -75,13 +75,15 @@ private fun channel(hue: Double, p: Double, q: Double, originalHue: Double, ligh
         else -> p
     }
     return roundChannel(value) {
-        // Wrapping and offsets can round an interpolated hue onto a sector boundary.
         when {
             wrappedHue > 60.0 && wrappedHue < 180.0 -> EXACT_Q
             wrappedHue > 240.0 && wrappedHue < 360.0 -> EXACT_P
-            // Check the original hue because offsets can round adjacent hues onto a midpoint.
-            abs(originalHue % 60.0) == 30.0 -> grayscaleChannel(lightness)
-            else -> EXACT_HUE
+            // Wrapping and offsets can round adjacent hues onto a boundary or midpoint.
+            else -> when (abs(originalHue % 60.0)) {
+                0.0 -> if (wrappedHue in 60.0..180.0) EXACT_Q else EXACT_P
+                30.0 -> grayscaleChannel(lightness)
+                else -> EXACT_HUE
+            }
         }
     }
 }

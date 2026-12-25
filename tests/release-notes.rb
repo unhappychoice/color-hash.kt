@@ -60,6 +60,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
     "- ~~~\n  code\nSee [guide].",
     "- ~~~\n  - [unused]\n  ~~~\n  See [guide].",
     "<pre>\ncode\n</pre> [unused]\nSee [guide].",
+    "- <pre>\n  - [unused]\n  </pre>\n  See [guide].\n  ## Details",
     "<textarea>\ncode\n</textarea>\nSee [guide].",
     'See <https://example.org/[unused]> and [guide].',
     'See <span title="> [unused]">[guide]</span>.'
@@ -166,6 +167,50 @@ Dir.mktmpdir('release-notes', root) do |dir|
   end
 
   examples = [
+    "- First\n-\n  ## Details\n  Update the imports.\n",
+    "-\n  Migration\n\n  ## Details\n",
+    "- ```ruby\n  <!--\n  ```\n",
+    "-   ```ruby\n    <!--\n    ```\n",
+    "1. Migration\n   ~~~\n   <!--\n      ~~~\n",
+    "- <textarea>\n-   sample\n  </textarea>\n  ## Details\n",
+    "- Migration\n  <!--\n-   sample\n  -->\n  ## Details\n  Update the imports.\n",
+    "- <pre>\n-   sample\n  </pre>\n  ## Details\n  Update the imports.\n",
+    "-\n  ## Details\n  Update the imports.\n",
+    "1.\n   ## Details\n   Update the imports.\n",
+    "-     code example\n\n  ## Details\n  Update the imports.\n",
+    <<~'MARKDOWN',
+      > 1. Unmatched `
+      lazy continuation
+      > 2. Documented `<!--` marker.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Migration
+        > - Example
+        >   > Note
+
+        ## Details
+        Update the imports.
+    MARKDOWN
+    <<~'MARKDOWN',
+      1. Migration
+         > Note
+         ## [1.2.2](url)
+         Update the imports.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Migration
+
+        ## Details
+        Update the imports.
+
+      - Fixed rendering
+    MARKDOWN
+    <<~'MARKDOWN',
+      1. Migration
+         # Details
+         ## [1.2.2](url)
+         Update the imports.
+    MARKDOWN
     "Shipped a fix.\n\n---\n\nMore details.\n",
     "- Shipped a fix.\n---\nMore details.\n",
     "> Example\n> ---\n",
@@ -447,10 +492,26 @@ Dir.mktmpdir('release-notes', root) do |dir|
   abort 'Expected only the item after the heading comment' unless
     status.success? && notes == "## Release 1.2.3\n\n- Shipped\n"
 
+  [
+    "```markdown\n- sample\n  ```\n",
+    "Shipped\n\n<!--\n- sample\n  -->\n",
+    "Shipped <!--\n- sample\n  -->\n",
+    "<pre>\n- sample\n  </pre>\n",
+    "- Shipped\n\n-\n", "-\tShipped\n", "- - -\n"
+  ].each do |body|
+    File.write(changelog, "#{heading}\n\n#{body}\n  #{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected an indented release boundary after #{body.inspect}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}"
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.2', chdir: dir)
+    abort "Expected the older release to match after #{body.inspect}" unless
+      status.success? && notes == "## Release 1.2.2\n\n- Older fix\n"
+  end
+
   (1..3).each do |spaces|
     indent = ' ' * spaces
-    body = "- Shipped\n\n    ## Code example\n"
-    File.write(changelog, "# Changelog\n\n#{indent}#{heading}\n\n#{body}\n#{indent}#{next_release}")
+    body = "    ## Code example\n\n10. Shipped\n"
+    File.write(changelog, "# Changelog\n\n- Introduction\n\n> - Example\n\n#{indent}#{heading}\n\n#{body}\n#{indent}#{next_release}")
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort "Expected the release to match with indentation width #{spaces}" unless
       status.success? && notes == "## Release 1.2.3\n\n#{body}"
@@ -463,7 +524,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
   abort 'Expected notes to include the subsection and stop at the level-one heading' unless
     status.success? && notes == "## Release 1.2.3\n\n#{subsection}"
 
-  %w[=== ---].each do |underline|
+  %w[=== --- -].each do |underline|
     setext = "Maintenance policy\n#{underline}\n\n- Unrelated text\n"
     File.write(changelog, "#{heading}\n\n#{setext}\n#{next_release}")
     notes, error, status = Open3.capture3('ruby', notes_script, '1.2.3', chdir: dir)

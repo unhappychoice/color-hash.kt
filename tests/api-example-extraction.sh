@@ -8,6 +8,15 @@ test_dir=$(mktemp -d "$PWD/.example-extraction-test.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
 . ./tests/extract-example.sh
 
+mkdir -p "$test_dir/scripts"
+echo 'class CheckedExample { java.util.List items; }' > "$test_dir/scripts/CheckedExample.java"
+compiler="$PWD/tests/extract-example.sh"
+if (cd "$test_dir" && test_dir=. sh -e "$compiler") 2> "$test_dir/javac.log"; then
+    echo 'Expected Java lint warnings to fail example extraction' >&2
+    exit 1
+fi
+grep -Fq '[rawtypes]' "$test_dir/javac.log"
+
 extract() {
     cat > "$test_dir/fixture.md"
     extract_example initials-avatar "$test_dir/fixture.md"
