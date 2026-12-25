@@ -49,9 +49,10 @@ def markdown_blocks(changelog)
     standalone ||= !tag.nil?
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    [line, boundary, tag]
+    paragraph = quotes.zero? && items.empty? && !standalone
+    [line, boundary, tag, paragraph]
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
-    [lines.map(&:first).join, lines.first.last]
+    [lines.map(&:first).join, *lines.first.drop(2)]
   end
 end
 
@@ -65,11 +66,23 @@ def starts_item?(items, item, level, new_block)
   true
 end
 
+def release_blocks(changelog)
+  markdown_blocks(changelog).chain([[]]).each_cons(2).flat_map do |(block, tag, paragraph), (following, *)|
+    setext = paragraph && following&.match?(SETEXT_UNDERLINE)
+    definitions = block.match(/\A(?:#{LINK_REFERENCE}\n)+/) if setext
+    if definitions && !definitions.post_match.empty?
+      [[definitions[0], nil, false], [definitions.post_match, tag, true]]
+    else
+      [[block, tag, setext]]
+    end
+  end
+end
+
 def release_sections(changelog)
   closing_fence = nil
   closing_tag = nil
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, tag|
+  release_blocks(changelog).slice_before do |block, tag, setext|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
       next false
@@ -91,9 +104,9 @@ def release_sections(changelog)
       next false
     end
 
-    heading = !in_comment && block.match?(SECTION_BOUNDARY)
-    in_comment, = scan_comments(block, in_comment)
-    heading
+    visible = !in_comment
+    in_comment, content = scan_comments(block, in_comment)
+    visible && (block.match?(SECTION_BOUNDARY) || (setext && content && !in_comment))
   end.map { |section| section.map(&:first) }.eager
 end
 
