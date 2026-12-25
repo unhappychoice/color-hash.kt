@@ -1,0 +1,65 @@
+require 'fileutils'
+require 'open3'
+require 'tmpdir'
+require 'yaml'
+
+root = File.expand_path('..', __dir__)
+path = '.github/workflows/ci.yml'
+workflow = YAML.safe_load_file(File.join(root, path))
+steps = workflow.dig('jobs', 'test', 'steps')
+cache = steps.find do |step|
+  step['uses']&.start_with?('actions/cache@') &&
+    step.dig('with', 'key') == 'kotlin-compiler-${{ env.KOTLIN_COMPILER_VERSION }}.zip'
+end
+setup = steps.find { |step| step['run'] == 'sh scripts/setup-kotlin-compiler.sh' }
+checks = steps.find { |step| step['run'] == './scripts/check.sh' }
+notes = steps.find { |step| step['run']&.start_with?('ruby scripts/release-notes.rb ') }
+upload = steps.find do |step|
+  step['uses']&.start_with?('actions/upload-artifact@') && step.dig('with', 'name') == 'jacoco.xml'
+end
+
+Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
+  checker = 'tests/ci-workflow.rb'
+  [checker, 'CONTRIBUTING.md', '.github/workflows/pages.yml'].each do |file|
+    FileUtils.mkdir_p(File.join(dir, File.dirname(file)))
+    FileUtils.cp(File.join(root, file), File.join(dir, file))
+  end
+
+  validate = lambda do |fixture, error = nil|
+    workflow['jobs']['test']['steps'] = fixture
+    File.write(File.join(dir, path), YAML.dump(workflow))
+    output, status = Open3.capture2e(RbConfig.ruby, checker, chdir: dir)
+    if error
+      abort "Expected #{error.inspect}, got #{output.inspect}" unless !status.success? && output.include?(error)
+    else
+      abort "Expected valid workflow: #{output}" unless status.success?
+    end
+  end
+
+  layout = steps.map { |step| step == setup ? step.merge('name' => 'Install Kotlin') : step }
+  [cache, checks, upload].each { |step| layout.insert(layout.index(step) + 1, { 'run' => 'echo ready' }) }
+  layout << cache.merge('with' => { 'key' => 'other', 'path' => 'other' })
+  layout << upload.merge('with' => { 'name' => 'other', 'path' => 'other' })
+  validate.call(layout)
+
+  [cache, setup, checks, notes, upload].each do |step|
+    validate.call(steps - [step], 'Missing required step')
+    validate.call(steps + [YAML.safe_load(YAML.dump(step))], 'Ambiguous required step')
+  end
+
+  %w[key path].each do |field|
+    invalid = cache.merge('with' => cache.fetch('with').merge(field => 'wrong'))
+    validate.call(steps.map { |step| step == cache ? invalid : step }, 'Expected the Kotlin compiler ZIP')
+  end
+
+  uncached = steps - [cache]
+  validate.call(uncached.insert(uncached.index(setup) + 1, cache), 'cache before compiler setup')
+  [
+    [setup, checks, 'Kotlin compiler and project checks in order'],
+    [checks, notes, 'release notes after project checks'],
+    [checks, upload, 'JaCoCo XML upload after project checks']
+  ].each do |before, step, error|
+    reordered = steps - [step]
+    validate.call(reordered.insert(reordered.index(before), step), error)
+  end
+end

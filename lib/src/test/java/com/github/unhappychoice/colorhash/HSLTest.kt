@@ -33,16 +33,14 @@ class HSLTest {
     }
 
     @Test
-    fun toRGB_shouldRoundHalfIntensityUpInEveryHueSector() {
-        mapOf(
-            30.0 to RGB(255, 128, 0),
-            90.0 to RGB(128, 255, 0),
-            150.0 to RGB(0, 255, 128),
-            210.0 to RGB(0, 128, 255),
-            270.0 to RGB(128, 0, 255),
-            330.0 to RGB(255, 0, 128)
-        ).forEach { (hue, expected) ->
-            assertEquals("Hue $hue", expected, HSL(hue, 1.0, 0.5).toRGB())
+    fun toRGB_shouldRoundSectorMidpointsAndTheirNeighborsAcrossTurns() {
+        listOf(-720.0, -360.0, 0.0, 720.0).forEach { turn ->
+            assertMidpoint(turn + 30.0, 127, 128) { RGB(255, it, 0) }
+            assertMidpoint(turn + 90.0, 128, 127) { RGB(it, 255, 0) }
+            assertMidpoint(turn + 150.0, 127, 128) { RGB(0, 255, it) }
+            assertMidpoint(turn + 210.0, 128, 127) { RGB(0, it, 255) }
+            assertMidpoint(turn + 270.0, 127, 128) { RGB(it, 0, 255) }
+            assertMidpoint(turn + 330.0, 128, 127) { RGB(255, 0, it) }
         }
     }
 
@@ -93,13 +91,6 @@ class HSLTest {
         assertEquals(RGB(56, 26, 8), HSL(Math.nextUp(22.0), 0.75, 0.125).toRGB())
         assertEquals(RGB(26, 56, 8), HSL(Math.nextDown(98.0), 0.75, 0.125).toRGB())
         assertEquals(RGB(25, 56, 8), HSL(Math.nextUp(98.0), 0.75, 0.125).toRGB())
-    }
-
-    @Test
-    fun toRGB_shouldRoundHalfIntensityUpAfterWrappingMultipleTurns() {
-        val expected = RGB(0, 255, 128)
-        assertEquals(expected, HSL(870.0, 1.0, 0.5).toRGB())
-        assertEquals(expected, HSL(-570.0, 1.0, 0.5).toRGB())
     }
 
     @Test
@@ -161,6 +152,12 @@ class HSLTest {
         val red = RGB(255, 128, 128)
         assertEquals(red, HSL(0.0, 1.0, 0.75).toRGB())
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
+    }
+
+    private fun assertMidpoint(hue: Double, below: Int, above: Int, rgb: (Int) -> RGB) {
+        assertEquals("Below $hue", rgb(below), HSL(Math.nextDown(hue), 1.0, 0.5).toRGB())
+        assertEquals("At $hue", rgb(128), HSL(hue, 1.0, 0.5).toRGB())
+        assertEquals("Above $hue", rgb(above), HSL(Math.nextUp(hue), 1.0, 0.5).toRGB())
     }
 
     private fun assertInvalidComponent(component: String, value: Double, hsl: HSL) {

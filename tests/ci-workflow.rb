@@ -15,37 +15,58 @@ abort 'Expected the test job to run on Ubuntu for every CI event' unless
   job['runs-on'] == 'ubuntu-latest' && (job.keys & %w[if needs]).empty?
 abort 'Expected read-only contents access in the test job' unless job['permissions'] == { 'contents' => 'read' }
 
+def required_step(steps, description, &matches)
+  candidates = steps.select(&matches)
+  abort "Missing required step: #{description}" if candidates.empty?
+  abort "Ambiguous required step: #{description} (#{candidates.size} matches)" unless candidates.one?
+
+  candidates.first
+end
+
+def required_action(steps, action)
+  required_step(steps, action) { |step| step['uses']&.start_with?("#{action}@") }
+end
+
+def required_command(steps, command)
+  required_step(steps, command) { |step| step['run'] == command }
+end
+
 steps = job.fetch('steps')
-setup_index = steps.index { |step| step['name'] == 'Set up Kotlin compiler' }
-cache = steps.fetch(setup_index - 1)
-setup = steps.fetch(setup_index)
+checkout = required_action(steps, 'actions/checkout')
+java = required_action(steps, 'actions/setup-java')
+gradle = required_action(steps, 'gradle/actions/setup-gradle')
+sdk_setup = required_command(steps, 'sh scripts/setup-android-sdk.sh')
+setup = required_command(steps, 'sh scripts/setup-kotlin-compiler.sh')
+check_step = required_command(steps, './scripts/check.sh')
+notes_step = required_command(steps, 'ruby scripts/release-notes.rb "$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"')
+
 version_key = 'KOTLIN_COMPILER_VERSION'
+archive = "kotlin-compiler-${{ env.#{version_key} }}.zip"
+archive_path = "${{ runner.temp }}/#{archive}"
+cache = required_step(steps, 'Kotlin compiler cache') do |step|
+  step['uses']&.start_with?('actions/cache@') &&
+    (step.dig('with', 'key') == archive || step.dig('with', 'path') == archive_path)
+end
 abort 'Expected a standalone Kotlin compiler version in the test job' unless
   job.dig('env', version_key)&.match?(/\A\d+\.\d+\.\d+\z/) &&
   [cache, setup].none? { |step| step.fetch('env', {}).key?(version_key) }
-archive = "kotlin-compiler-${{ env.#{version_key} }}.zip"
 abort 'Expected the Kotlin compiler ZIP to be cached in the setup directory' unless
-  cache['uses']&.start_with?('actions/cache@') && cache.dig('with', 'key') == archive &&
-  cache.dig('with', 'path') == "${{ runner.temp }}/#{archive}"
-compiler_setup_command = 'sh scripts/setup-kotlin-compiler.sh'
-abort 'Expected the Kotlin compiler setup script to run unconditionally' unless
-  setup['run'] == compiler_setup_command && !setup.key?('if')
+  cache.dig('with', 'key') == archive && cache.dig('with', 'path') == archive_path
+abort 'Expected the Kotlin compiler setup script to run unconditionally' if setup.key?('if')
 
-check_step = steps.find { |step| step['run'] == './scripts/check.sh' }
 abort 'Expected release version checks to use the pushed tag' unless
-  check_step&.dig('env', 'EXPECTED_RELEASE_VERSION') == "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+  check_step.dig('env', 'EXPECTED_RELEASE_VERSION') == "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
 
-notes_step = steps.fetch(steps.index(check_step) + 1)
-notes_command = 'ruby scripts/release-notes.rb "$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"'
-abort 'Expected release notes to run after project checks on tags' unless
-  notes_step['if'] == "github.ref_type == 'tag'" && notes_step['run'] == notes_command
+abort 'Expected release notes to run on tags' unless notes_step['if'] == "github.ref_type == 'tag'"
 
 push_to_master = "github.event_name == 'push' && github.ref == 'refs/heads/master'"
 report = 'lib/build/reports/jacoco/jacoco/jacoco.xml'
 artifact = { 'name' => File.basename(report) }
-store_report = steps.last
+store_report = required_step(steps, 'JaCoCo XML upload') do |step|
+  step['uses']&.start_with?('actions/upload-artifact@') &&
+    (step.dig('with', 'name') == artifact['name'] || step.dig('with', 'path') == report)
+end
 abort 'Expected the test job to store the unarchived JaCoCo XML by filename on pushes to master' unless
-  store_report['uses']&.start_with?('actions/upload-artifact@') &&
   store_report['if'] == push_to_master &&
   store_report['with'] == artifact.merge(
     'path' => report,
@@ -55,6 +76,13 @@ abort 'Expected the test job to store the unarchived JaCoCo XML by filename on p
   )
 abort 'Expected the test job to contain no Codecov action' if
   steps.any? { |step| step['uses']&.start_with?('codecov/codecov-action@') }
+
+setup_steps = [checkout, java, gradle, sdk_setup, setup, check_step]
+abort 'Expected checkout, JDK, Gradle, Android SDK, Kotlin compiler and project checks in order' unless
+  setup_steps.each_cons(2).all? { |first, second| steps.index(first) < steps.index(second) }
+abort 'Expected the Kotlin compiler cache before compiler setup' unless steps.index(cache) < steps.index(setup)
+abort 'Expected release notes after project checks' unless steps.index(check_step) < steps.index(notes_step)
+abort 'Expected the JaCoCo XML upload after project checks' unless steps.index(check_step) < steps.index(store_report)
 
 codecov = jobs.fetch('codecov')
 abort 'Expected Codecov to run after successful tests on pushes to master with OIDC access' unless
@@ -79,27 +107,10 @@ abort 'Expected Codecov to use the same workflow artifact and upload only its XM
     'fail_ci_if_error' => true
   }
 
-sdk_setup_command = 'sh scripts/setup-android-sdk.sh'
-expected = [
-  %r{\Aactions/checkout@},
-  %r{\Aactions/setup-java@},
-  %r{\Agradle/actions/setup-gradle@},
-  /\A#{Regexp.escape(sdk_setup_command)}\z/,
-  /\A#{Regexp.escape(compiler_setup_command)}\z/,
-  %r{\A\./scripts/check\.sh\z}
-]
-commands = steps.map { |step| step['uses'] || step.fetch('run') }
-tracked_commands = commands.select { |command| expected.any? { |pattern| pattern.match?(command) } }
-
-abort 'Expected checkout, JDK, Gradle, Android SDK and Kotlin compiler setup, and ./scripts/check.sh once and in order' unless
-  tracked_commands.size == expected.size &&
-  expected.zip(tracked_commands).all? { |pattern, command| pattern.match?(command) }
-
 def unconditional?(step)
   !step.key?('if')
 end
 
-sdk_setup = steps.find { |step| step['run'] == sdk_setup_command }
 abort 'Expected Android SDK setup to run unconditionally' unless unconditional?(sdk_setup)
 abort 'Expected project checks to run unconditionally' unless unconditional?(check_step)
 

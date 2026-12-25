@@ -1,13 +1,12 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
-PRE_OPEN = /\A {0,3}<pre(?=[\s>]|\z)/i
-PRE_CLOSE = %r{</pre\s*>}i
+RAW_HTML_OPEN = /\A {0,3}<(pre|textarea)(?=[\s>]|\z)/i
 INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
 SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(
-  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, PRE_OPEN
+  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, RAW_HTML_OPEN
 )
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
@@ -46,11 +45,14 @@ def markdown_blocks(changelog)
     item = LIST_ITEM.match(text, parent_indent)
     starts_item = starts_item?(items, item, level, new_block)
     content = text[item.end(0)..] if starts_item
-    pre = quotes.zero? && content.match?(PRE_OPEN)
-    standalone ||= pre
+    tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
+    fence = content[FENCE, 1]
+    standalone ||= !tag.nil? || !fence.nil?
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    [line, boundary, pre, quotes, text]
+    paragraph = quotes.zero? && items.empty? && !standalone
+    opener = [fence, quotes, text.length - content.length] if fence
+    [line, boundary, tag, paragraph, opener]
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
     [lines.map(&:first).join, *lines.first.drop(2)]
   end
@@ -66,36 +68,62 @@ def starts_item?(items, item, level, new_block)
   true
 end
 
+def release_blocks(changelog)
+  markdown_blocks(changelog).chain([[]]).each_cons(2).flat_map do |(block, tag, paragraph, opener), (following, *)|
+    setext = paragraph && following&.match?(SETEXT_UNDERLINE)
+    definitions = block.match(/\A(?:#{LINK_REFERENCE}\n)+/) if setext
+    if definitions && !definitions.post_match.empty?
+      [[definitions[0], nil, false], [definitions.post_match, tag, true]]
+    else
+      [[block, tag, setext, opener]]
+    end
+  end
+end
+
+def fence_patterns(marker, depth, indent)
+  prefix = /\A(?: {0,3}>[ \t]?+){#{depth}}/
+  container = /#{prefix}(?: {#{indent}}|\s*\z)/
+  closing = /#{prefix} {#{indent},#{indent + 3}}#{marker[0]}{#{marker.length},}[ \t]*\r?\n?\z/
+  [container, closing]
+end
+
 def release_sections(changelog)
+  container = nil
   closing_fence = nil
-  fence_depth = 0
-  in_pre = false
+  closing_tag = nil
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, pre, depth, text|
-    closing_fence = nil if depth < fence_depth
+  release_blocks(changelog).slice_before do |block, tag, setext, opener|
     if closing_fence
-      closing_fence = nil if depth == fence_depth && text.chomp.match?(closing_fence)
-      next false
+      # A lazy paragraph can continue past the end of a quoted fence.
+      remaining = block.each_line.drop_while do |line|
+        next false unless closing_fence && container.match?(line)
+        closing_fence = nil if closing_fence.match?(line)
+        true
+      end
+      next false if remaining.empty?
+      block = remaining.join
+      closing_fence = nil
     end
 
-    if in_pre || (!in_comment && pre)
-      closing = PRE_CLOSE.match(block)
-      in_pre = closing.nil?
-      in_comment, = scan_comments(closing.post_match, false) if closing
+    closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
+    if closing_tag
+      if (closing = closing_tag.match(block))
+        closing_tag = nil
+        in_comment, = scan_comments(closing.post_match, false)
+      end
       next false
     end
 
     next false if !in_comment && block.match?(INDENTED_CODE)
 
-    if !in_comment && (fence = text[FENCE, 1])
-      fence_depth = depth
-      closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
+    if !in_comment && opener
+      container, closing_fence = fence_patterns(*opener)
       next false
     end
 
-    heading = !in_comment && block.match?(SECTION_BOUNDARY)
-    in_comment, = scan_comments(block, in_comment)
-    heading
+    visible = !in_comment
+    in_comment, content = scan_comments(block, in_comment)
+    visible && (block.match?(SECTION_BOUNDARY) || (setext && content && !in_comment))
   end.map { |section| section.map(&:first) }.eager
 end
 
