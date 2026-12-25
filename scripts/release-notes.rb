@@ -24,13 +24,39 @@ LINK_REFERENCE = /
 /x
 MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE)
 
-def markdown_blocks(changelog)
+def expand_tabs(line)
+  line.gsub(/\G[^\t]*\t/) do |segment|
+    prefix = segment.chop
+    prefix + ' ' * (4 - prefix.length % 4)
+  end
+end
+
+def append_fenced_lines(lines, block, fence, indent)
+  closer = /\A {#{indent},#{indent + 3}}#{fence[0]}{#{fence.length},}[ \t]*\z/
+  loop do
+    expanded = expand_tabs(lines.peek)
+    break unless expanded.start_with?(' ' * indent) || !expanded.match?(/\S/)
+
+    block << lines.next
+    break if expanded.chomp.match?(closer)
+  end
+end
+
+def markdown_blocks(changelog, &allow_fence)
+  enum_for(:each_markdown_block, changelog, allow_fence).lazy
+end
+
+def each_markdown_block(changelog, allow_fence)
+  pending = nil
   items = []
   depth = 0
   standalone = true
-  changelog.each_line.lazy.map do |line|
-    text = line.sub(QUOTE_PREFIX, '')
-    quotes = line[QUOTE_PREFIX].count('>')
+  lines = changelog.each_line
+  loop do
+    line = lines.next
+    expanded = expand_tabs(line)
+    text = expanded.sub(QUOTE_PREFIX, '')
+    quotes = expanded[QUOTE_PREFIX].count('>')
     items.clear if quotes > depth
     new_block = standalone || quotes > depth
     indent = text[/\A */].length
@@ -46,14 +72,20 @@ def markdown_blocks(changelog)
     starts_item = starts_item?(items, item, level, new_block)
     content = text[item.end(0)..] if starts_item
     tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
-    fence = fence_closer(content, starts_item ? item.end(0) : parent_indent) if quotes.zero?
+    fence = content[FENCE, 1] if quotes.zero?
     standalone ||= !tag.nil? || !fence.nil?
-    boundary = starts_item || new_block || standalone
-    depth = quotes if boundary
-    [line, boundary, tag, fence]
-  end.slice_before { |_, boundary, _| boundary }.map do |lines|
-    [lines.map(&:first).join, *lines.first.drop(2)]
+    unless starts_item || new_block || standalone
+      pending.first << line
+      next
+    end
+
+    depth = quotes
+    yield pending if pending
+    fenced = fence && allow_fence&.call
+    append_fenced_lines(lines, line, fence, starts_item ? item.end(0) : parent_indent) if fenced
+    pending = [line, tag, fenced]
   end
+  yield pending if pending
 end
 
 def starts_item?(items, item, level, new_block)
@@ -66,22 +98,12 @@ def starts_item?(items, item, level, new_block)
   true
 end
 
-def fence_closer(content, indent)
-  fence = content[FENCE, 1]
-  return unless fence
-
-  /\A {#{indent},#{indent + 3}}#{fence[0]}{#{fence.length},}[ \t]*\z/
-end
-
 def release_sections(changelog)
-  closing_fence = nil
   closing_tag = nil
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, tag, fence|
-    if closing_fence
-      closing_fence = nil if block.chomp.match?(closing_fence)
-      next false
-    end
+  blocks = markdown_blocks(changelog) { !in_comment && !closing_tag }
+  blocks.slice_before do |block, tag, fence|
+    next false if fence
 
     closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
     if closing_tag
@@ -89,11 +111,6 @@ def release_sections(changelog)
         closing_tag = nil
         in_comment, = scan_comments(closing.post_match, false)
       end
-      next false
-    end
-
-    if !in_comment && fence
-      closing_fence = fence
       next false
     end
 
