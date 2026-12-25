@@ -48,6 +48,7 @@ end
 
 def each_markdown_block(changelog, allow_fence)
   pending = nil
+  paragraph = false
   items = []
   depth = 0
   standalone = true
@@ -80,7 +81,8 @@ def each_markdown_block(changelog, allow_fence)
     end
 
     depth = quotes
-    yield pending if pending
+    yield pending + [paragraph && line.match?(SETEXT_UNDERLINE)] if pending
+    paragraph = quotes.zero? && items.empty? && !standalone
     fenced = fence && allow_fence&.call
     append_fenced_lines(lines, line, fence, starts_item ? item.end(0) : parent_indent) if fenced
     pending = [line, tag, fenced]
@@ -98,11 +100,22 @@ def starts_item?(items, item, level, new_block)
   true
 end
 
+def release_blocks(changelog, &allow_fence)
+  markdown_blocks(changelog, &allow_fence).flat_map do |block, tag, fenced, setext|
+    definitions = block.match(/\A(?:#{LINK_REFERENCE}\n)+/) if setext
+    if definitions && !definitions.post_match.empty?
+      [[definitions[0], nil, false, false], [definitions.post_match, tag, fenced, true]]
+    else
+      [[block, tag, fenced, setext]]
+    end
+  end
+end
+
 def release_sections(changelog)
   closing_tag = nil
   in_comment = false
-  blocks = markdown_blocks(changelog) { !in_comment && !closing_tag }
-  blocks.slice_before do |block, tag, fence|
+  blocks = release_blocks(changelog) { !in_comment && !closing_tag }
+  blocks.slice_before do |block, tag, fence, setext|
     next false if fence
 
     closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
@@ -116,9 +129,9 @@ def release_sections(changelog)
 
     next false if !in_comment && block.match?(INDENTED_CODE)
 
-    heading = !in_comment && block.match?(SECTION_BOUNDARY)
-    in_comment, = scan_comments(block, in_comment)
-    heading
+    visible = !in_comment
+    in_comment, content = scan_comments(block, in_comment)
+    visible && (block.match?(SECTION_BOUNDARY) || (setext && content && !in_comment))
   end.map { |section| section.map(&:first) }.eager
 end
 
