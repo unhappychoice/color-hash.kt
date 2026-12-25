@@ -60,17 +60,17 @@ class ColorHash private constructor(
             if (!iterator.hasNext()) return emptyMap()
 
             val swatches = palette.distinctSwatches()
-            val orderedIds = sortedSetOf<String>()
+            val distinctIds = HashSet<String>()
             iterator.forEach { id ->
-                orderedIds.add(id)
-                require(orderedIds.size <= swatches.size) {
+                distinctIds.add(id)
+                require(distinctIds.size <= swatches.size) {
                     "palette must contain at least one distinct swatch per distinct ID"
                 }
             }
 
-            val available = AvailableSwatches(swatches.size, orderedIds.size)
+            val available = AvailableSwatches(swatches.size, distinctIds.size)
             var remaining = swatches.size
-            return orderedIds.associateWith { id ->
+            return distinctIds.sorted().associateWith { id ->
                 val start = if (remaining == 1) 0 else hashIndex(bkdrHash(id), swatches.size)
                 remaining--
                 swatches[available.takeFrom(start)]

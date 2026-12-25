@@ -3,10 +3,13 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+shellcheck --shell=sh --severity=warning --external-sources scripts/*.sh tests/*.sh
 ruby tests/ci-workflow.rb
+ruby tests/ci-workflow-fixtures.rb
 ruby tests/ci-action-pin-fixtures.rb
 ruby tests/release-notes.rb
 ruby tests/setup-android-sdk.rb
+sh tests/setup-kotlin-compiler.sh
 sh tests/ci-action-pins.sh
 sh tests/release-dependency-scopes.sh
 ruby tests/jitpack-jdk.rb

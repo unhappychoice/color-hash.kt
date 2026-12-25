@@ -20,6 +20,7 @@ plugins {
 spotless {
     format 'sources', {
         target '*.gradle', 'lib/*.gradle', 'lib/src/**/*.kt',
+                '*.yml', '*.yaml', '.github/**/*.yml', '.github/**/*.yaml',
                 'scripts/**/*.java', 'scripts/**/*.py', 'scripts/**/*.rb', 'scripts/**/*.sh',
                 'tests/**/*.java', 'tests/**/*.py', 'tests/**/*.rb', 'tests/**/*.sh'
         trimTrailingWhitespace()

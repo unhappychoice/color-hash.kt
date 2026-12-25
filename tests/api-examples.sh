@@ -102,7 +102,8 @@ write_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
 write_example large-hue-endpoints "$api_reference" > "$test_dir/Endpoints.kt"
 expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\1|p' "$test_dir/HexExample.kt")
 test -n "$expected_hex"
-grep -Fq "![Color swatch for the string “hex color” with default options ($expected_hex)](docs/color-swatch.svg)" README.md
+swatch_label='Color swatch for the string “hex color” with default options'
+grep -Fq "![$swatch_label ($expected_hex)](docs/color-swatch.svg)" README.md
 grep -Fq "val hex = ColorHash(\"hex color\").toHexString() // $expected_hex in $version" README.md
 python3 tests/check-color-swatch.py docs/color-swatch.svg "$expected_hex"
 cat > "$test_dir/PaletteMutation.kt" <<'KOTLIN'
@@ -228,9 +229,19 @@ write_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesEx
 cat >> "$test_dir/DistinctSwatchesExample.kt" <<'KOTLIN'
 
 fun main() {
-    println(swatchesById)
-    println(ColorHash.assignRGB(listOf("books"), palette.take(1)))
-    println(ColorHash.assignRGB(listOf("a", "c"), palette))
+    val sample = mapOf("a" to RGB(1, 2, 3), "c" to RGB(4, 5, 6))
+    check(serializeAssignments(sample, listOf("a", "c")) == "a=1,2,3;c=4,5,6")
+
+    println(serializeAssignments(swatchesById, listOf("books", "games", "music")))
+    println(serializeAssignments(ColorHash.assignRGB(listOf("books"), palette.take(1)), listOf("books")))
+    println(serializeAssignments(ColorHash.assignRGB(listOf("a", "c"), palette), listOf("a", "c")))
+}
+
+private fun serializeAssignments(assignments: Map<String, RGB>, expectedIds: List<String>): String {
+    check(assignments.keys.toList() == expectedIds) { "Unexpected ID order: ${assignments.keys}" }
+    return assignments.entries.joinToString(";") { (id, rgb) ->
+        "$id=${rgb.red},${rgb.green},${rgb.blue}"
+    }
 }
 KOTLIN
 compile_examples source -include-runtime \

@@ -32,6 +32,12 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
   definition = '[guide]: https://example.org/guide'
   examples = [
+    "- First\n-\n  ## Details\n  Update the imports.\n",
+    "-\n  Migration\n\n  ## Details\n",
+    "- ```ruby\n  <!--\n  ```\n",
+    "-   ```ruby\n    <!--\n    ```\n",
+    "1. Migration\n   ~~~\n   <!--\n      ~~~\n",
+    "- <textarea>\n-   sample\n  </textarea>\n  ## Details\n",
     "- Migration\n  <!--\n-   sample\n  -->\n  ## Details\n  Update the imports.\n",
     "- <pre>\n-   sample\n  </pre>\n  ## Details\n  Update the imports.\n",
     "-\n  ## Details\n  Update the imports.\n",
@@ -70,6 +76,11 @@ Dir.mktmpdir('release-notes', root) do |dir|
          ## [1.2.2](url)
          Update the imports.
     MARKDOWN
+    "Shipped a fix.\n\n---\n\nMore details.\n",
+    "- Shipped a fix.\n---\nMore details.\n",
+    "> Example\n> ---\n",
+    "- Example\n  ===\n",
+    "```markdown\nTitle\n===\nSubtitle\n---\n```\n",
     "See the [migration guide][guide].\n\n#{definition}\n",
     "#{definition}\nShipped a fix.\n",
     "#{definition} with visible text\n",
@@ -111,6 +122,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
       - Shipped
     MARKDOWN
+    "<textarea>\nTitle\n===\n## Sample\n</textarea>\n- Shipped\n",
+    "<TEXTAREA rows=3>\n</pre>\n## [1.2.2](url)\n</Textarea>\n- Shipped\n",
     "<pre>inline example</pre>\n",
     <<~'MARKDOWN',
       <pre>
@@ -349,7 +362,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
     "Shipped\n\n<!--\n- sample\n  -->\n",
     "Shipped <!--\n- sample\n  -->\n",
     "<pre>\n- sample\n  </pre>\n",
-    "-\tShipped\n", "Title\n-\n", "- - -\n"
+    "- Shipped\n\n-\n", "-\tShipped\n", "- - -\n"
   ].each do |body|
     File.write(changelog, "#{heading}\n\n#{body}\n  #{next_release}")
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
@@ -375,6 +388,25 @@ Dir.mktmpdir('release-notes', root) do |dir|
   notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
   abort 'Expected notes to include the subsection and stop at the level-one heading' unless
     status.success? && notes == "## Release 1.2.3\n\n#{subsection}"
+
+  %w[=== --- -].each do |underline|
+    setext = "Maintenance policy\n#{underline}\n\n- Unrelated text\n"
+    File.write(changelog, "#{heading}\n\n#{setext}\n#{next_release}")
+    notes, error, status = Open3.capture3('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected an empty release before #{underline} to fail without writing notes" unless
+      !status.success? && notes.empty? && error.include?('1.2.3')
+
+    File.write(changelog, "#{heading}\n\n#{subsection}\n#{setext}\n#{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected notes to stop before the heading underlined with #{underline}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{subsection}"
+
+    body = "See the [migration guide][guide].\n\n#{definition}\n[more]:\n  /more\n  \"More\"\n"
+    File.write(changelog, "#{heading}\n\n#{body}#{setext}\n#{next_release}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected reference definitions immediately before #{underline} to stay in the notes" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}"
+  end
 
   tab_release = "##\t[1.2.2](url)\n- Older\n"
   File.write(changelog, "#{heading}\n\n- Shipped\n\n#{tab_release}")
