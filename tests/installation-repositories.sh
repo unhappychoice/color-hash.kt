@@ -4,6 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 test_dir=$(mktemp -d "$PWD/.installation-repositories-test.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
+. ./tests/extract-example.sh
 
 publish_fixture() {
     repository=$1 fixture_group=$2 artifact=$3 version=$4
@@ -23,32 +24,56 @@ POM
 }
 
 repository_settings() {
+    extract_example "$1" "$2" groovy > "$test_dir/example.gradle" || return 1
     # Model the app's existing repositories with files so resolution stays offline.
-    sed -n -e "s/$(printf '\r')\$//" -e "/^$1$/,/^##/p" |
-        sed -n '/^dependencyResolutionManagement {/,/^}/p' |
-        sed -e "/^    repositories {/a\\
+    sed -e "/^    repositories {/a\\
         maven { url = uri('../existing') }" \
-            -e '/^        google()$/d' \
-            -e '/^        mavenCentral()$/d' \
-            -e 's|https://jitpack.io|../designated|'
+        -e '/^        google()$/d' \
+        -e '/^        mavenCentral()$/d' \
+        -e 's|https://jitpack.io|../designated|' "$test_dir/example.gradle"
 }
 
 verify_installation() {
-    project=$1 document=$2 section=$3 module=$4
+    project=$1 document=$2 module=$3
     mkdir -p "$test_dir/$project"
     cp "$test_dir/build.gradle" "$test_dir/$project/build.gradle"
 
     settings="$test_dir/$project/settings.gradle"
     awk '{ sub(/\r$/, ""); print }' "$document" > "$test_dir/lf.md"
     awk '{ printf "%s\r\n", $0 }' "$test_dir/lf.md" > "$test_dir/crlf.md"
-    repository_settings "$section" < "$test_dir/lf.md" > "$settings"
-    repository_settings "$section" < "$test_dir/crlf.md" > "$test_dir/crlf.gradle"
+    repository_settings "$project" "$test_dir/lf.md" > "$settings"
+    repository_settings "$project" "$test_dir/crlf.md" > "$test_dir/crlf.gradle"
     cmp "$settings" "$test_dir/crlf.gradle"
     echo "rootProject.name = '$project'" >> "$settings"
 
     ./gradlew --offline --no-daemon --warning-mode fail -p "$test_dir/$project" \
         "-Dmaven.repo.local=$test_dir/designated" "-PcolorHashModule=$module" verifyRepository
 }
+
+expect_failure() {
+    cat > "$test_dir/fixture.md"
+    if diagnostic=$(repository_settings sample "$test_dir/fixture.md" 2>&1); then
+        printf 'Expected repository settings extraction to fail with %s\n' "$1" >&2
+        return 1
+    fi
+    printf '%s\n' "$diagnostic" | grep -F "fixture.md: checked example 'sample': $1" > /dev/null
+}
+
+marker='<!-- checked-example: sample -->'
+example=$(printf '%s\n' "$marker" '```groovy' 'dependencyResolutionManagement {}' '```')
+decoy=$(printf '%s\n' '```groovy' 'dependencies {}' '```')
+printf '%s\n' '## Installation' "$example" "$decoy" > "$test_dir/original.md"
+printf '%s\n' "$decoy" '## Install the library' '### JitPack' "$example" > "$test_dir/edited.md"
+repository_settings sample "$test_dir/original.md" > "$test_dir/original.gradle"
+repository_settings sample "$test_dir/edited.md" > "$test_dir/edited.gradle"
+printf '%s\n' 'dependencyResolutionManagement {}' | cmp - "$test_dir/original.gradle"
+cmp "$test_dir/original.gradle" "$test_dir/edited.gradle"
+
+printf '%s\n' "$decoy" | expect_failure 'missing marker'
+printf '%s\n' "$example" "$example" | expect_failure 'duplicate marker'
+for body in '' '```kotlin\nrepositories {}\n```' '```groovy\n \t\n```' '```groovy\nrepositories {}'; do
+    printf '%s\n%b\n' "$marker" "$body" | expect_failure 'missing, empty, or unclosed Groovy fence'
+done
 
 group=com.github.unhappychoice
 for module in color-hash.kt color-hash; do
@@ -93,6 +118,6 @@ tasks.register('verifyRepository') {
 }
 GRADLE
 
-verify_installation readme-jitpack README.md '## Installation' color-hash.kt
-verify_installation getting-started-jitpack docs/getting-started.md '## Install from JitPack' color-hash.kt
-verify_installation readme-maven-local README.md '### Build from source' color-hash
+verify_installation readme-jitpack README.md color-hash.kt
+verify_installation getting-started-jitpack docs/getting-started.md color-hash.kt
+verify_installation readme-maven-local README.md color-hash

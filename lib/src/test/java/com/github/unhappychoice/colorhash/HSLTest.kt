@@ -62,18 +62,17 @@ class HSLTest {
     }
 
     @Test
-    fun toRGB_shouldPreserveInterpolationWhenHueRoundsOntoASectorBoundary() {
-        mapOf(
-            60.0 to RGB(230, 230, 25),
-            Math.nextUp(60.0) to RGB(229, 230, 25),
-            Math.nextDown(120.0) to RGB(26, 230, 25),
-            120.0 to RGB(25, 230, 25),
-            Math.nextUp(240.0) to RGB(26, 25, 230),
-            Math.nextDown(-60.0) to RGB(229, 25, 230),
-            -60.0 to RGB(230, 25, 230),
-            Math.nextUp(-60.0) to RGB(230, 25, 229)
-        ).forEach { (hue, expected) ->
-            assertEquals("Hue $hue", expected, HSL(hue, 0.8, 0.5).toRGB())
+    fun toRGB_shouldRoundSectorBoundariesAndTheirNeighborsAcrossTurns() {
+        listOf(-720.0, -360.0, 0.0, 720.0).forEach { turn ->
+            val red = RGB(230, 25, 25)
+            // The neighbors of zero are too close to change the rounded endpoint.
+            if (turn == 0.0) assertBoundary(turn, red, red, red)
+            else assertBoundary(turn, RGB(230, 25, 26), red, RGB(230, 26, 25))
+            assertBoundary(turn + 60.0, RGB(230, 229, 25), RGB(230, 230, 25), RGB(229, 230, 25))
+            assertBoundary(turn + 120.0, RGB(26, 230, 25), RGB(25, 230, 25), RGB(25, 230, 26))
+            assertBoundary(turn + 180.0, RGB(25, 230, 229), RGB(25, 230, 230), RGB(25, 229, 230))
+            assertBoundary(turn + 240.0, RGB(25, 26, 230), RGB(25, 25, 230), RGB(26, 25, 230))
+            assertBoundary(turn + 300.0, RGB(229, 25, 230), RGB(230, 25, 230), RGB(230, 25, 229))
         }
     }
 
@@ -152,6 +151,12 @@ class HSLTest {
         val red = RGB(255, 128, 128)
         assertEquals(red, HSL(0.0, 1.0, 0.75).toRGB())
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
+    }
+
+    private fun assertBoundary(hue: Double, below: RGB, at: RGB, above: RGB) {
+        assertEquals("Below $hue", below, HSL(Math.nextDown(hue), 0.8, 0.5).toRGB())
+        assertEquals("At $hue", at, HSL(hue, 0.8, 0.5).toRGB())
+        assertEquals("Above $hue", above, HSL(Math.nextUp(hue), 0.8, 0.5).toRGB())
     }
 
     private fun assertMidpoint(hue: Double, below: Int, above: Int, rgb: (Int) -> RGB) {

@@ -37,11 +37,24 @@ The release dependency check uses Python 3 to verify that the release POM and Gr
 
 Use `MAJOR.MINOR.PATCH` release tags with no leading zeros in any component. Before pushing a release tag such as `1.2.3`, add a nonempty section for that version to [CHANGELOG.md](CHANGELOG.md) using the existing linked heading format. The tag workflow runs the same checks, verifies that both the release POM and Gradle module metadata use the tag as their version, and writes that section to the workflow run summary as release notes. Preview the notes locally with `ruby scripts/release-notes.rb 1.2.3`. JitPack builds the tagged release on demand.
 
-Android lint checks both production and test sources. Android lint and Kotlin compilation treat warnings as errors. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
+Android lint checks both production and test sources. Android lint and Kotlin compilation treat warnings as errors. The documentation example checks compile `scripts/CheckedExample.java` with `javac -Xlint:all -Werror`. Open `lib/build/reports/lint-results-debug.html` to view lint findings and `lib/build/reports/jacoco/jacoco/html/index.html` to view the coverage report.
 
 Run `sh tests/color-swatch.sh` to test the SVG validator against standalone fixtures without the Android SDK or Kotlin compiler.
 
 The versioned documentation example check runs on pull requests and pushes to `master`. Run it locally with `sh tests/api-examples.sh` after setting up the SDK and compiler. The script compiles the README, Getting started, and API reference snippets against their documented revisions, checks the published-version hex output and its README swatch, checks the fixed RGB palette hex output, and verifies hue wrapping.
+
+### Build the documentation
+
+For changes to `docs/`, `mkdocs.yml`, `requirements.txt`, or the [Documentation workflow](.github/workflows/pages.yml), run the strict MkDocs build separately from `./scripts/check.sh`. From the repository root, use a Python virtual environment with Python 3.15 to match the workflow.
+
+```sh
+python3 -m venv build/docs-venv
+. build/docs-venv/bin/activate
+python -m pip install -r requirements.txt
+python -m mkdocs build --strict --site-dir build/docs
+```
+
+The local build writes to `build/docs` and treats warnings as errors. The workflow writes to `_site` for GitHub Pages.
 
 ## Open a pull request
 

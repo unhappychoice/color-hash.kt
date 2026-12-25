@@ -46,4 +46,26 @@ Dir.mktmpdir('.action-pins-test.', root) do |dir|
     output, status = Open3.capture2('sh', checker, chdir: dir)
     abort "Expected a pin error at #{path}:#{line}" unless !status.success? && output.start_with?("#{path}:#{line}:")
   end
+
+  aliased = <<~YAML
+    env: &step
+      uses: actions/checkout@#{sha} # v7.0.1
+    jobs:
+      test:
+        runs-on: ubuntu-latest
+        steps:
+          - *step
+          - uses: actions/setup-java@#{sha} # v6.3.0
+  YAML
+  File.write(File.join(dir, path), aliased)
+  output, status = Open3.capture2('sh', checker, chdir: dir)
+  abort "Expected a pinned aliased step to pass: #{output}" unless status.success?
+
+  ['v7', sha].each do |ref|
+    File.write(File.join(dir, path), aliased.sub("#{sha} # v7.0.1", ref))
+    output, status = Open3.capture2('sh', checker, chdir: dir)
+    unless !status.success? && output.start_with?("#{path}:2:") && output.include?("actions/checkout@#{ref}")
+      abort "Expected a pin error for aliased checkout at #{path}:2: #{output}"
+    end
+  end
 end
