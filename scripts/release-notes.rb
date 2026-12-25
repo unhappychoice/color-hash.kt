@@ -13,14 +13,14 @@ LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))[ \t]+/
 CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
 
 LINK_REFERENCE = /
-  ^[ ]{0,3}\[((?!\s*\])(?:\\.|[^\[\]\\])+)\]:
+  \G^[ ]{0,3}\[((?!\s*\])(?:\\.|[^\[\]\\])+)\]:
   [ \t]*(?:\r?\n[ \t]*)?
   (?:<(?:\\.|[^<>\\\r\n])*>|[^\s<]\S*)
   (?:
     (?:[ \t]+|[ \t]*\r?\n[ \t]*)
     (?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))
   )?
-  [ \t]*\r?$
+  [ \t]*(?:\r?\n|\z)
 /x
 MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE)
 
@@ -119,7 +119,7 @@ end
 def scan_comments(block, in_comment, section = nil)
   offset = 0
   visible = +''
-  while (token = (in_comment ? /-->/ : MARKDOWN_TOKEN).match(block, offset))
+  while (token = (in_comment ? /-->[ \t]*(?:\r?\n)?/ : MARKDOWN_TOKEN).match(block, offset))
     visible << block[offset...token.begin(0)] unless in_comment
     if token[0].start_with?('`', '\\')
       visible << token[0][0]

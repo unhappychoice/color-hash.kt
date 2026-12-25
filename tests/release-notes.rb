@@ -37,6 +37,17 @@ Dir.mktmpdir('release-notes', root) do |dir|
   abort 'Expected only the referenced definition from the older section' unless
     status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
 
+  File.write(changelog, "Example text\n[guide]: /wrong\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected the shared definition to take precedence over text in an earlier paragraph' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
+
+  paragraph = "See [guide].\n[guide]: /wrong"
+  File.write(changelog, "#{heading}\n\n#{paragraph}\n\n#{next_release}\n#{definition}\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected a definition inside a paragraph to remain text and allow the shared link' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{paragraph}\n\n#{definition}\n"
+
   shared = "[API guide]:\n  <docs/api>\n  'API reference'"
   body = 'Read [API  GUIDE][] and [guide]. See [again][guide] and [FAQ].'
   literals = '`[unused]` <!-- [unused] --> [unused](url)'
