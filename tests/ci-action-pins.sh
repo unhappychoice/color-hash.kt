@@ -62,7 +62,7 @@ ARGV.each do |path|
       count += 1
       next if pinned?(value, lines)
 
-      action = value.scalar? ? value.value : 'uses'
+      action = value.scalar? ? value.value.inspect : 'uses'
       puts "#{path}:#{key.start_line + 1}: Expected a full commit SHA and release comment for #{action}."
       failed = true
     end
