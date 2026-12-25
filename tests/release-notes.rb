@@ -40,6 +40,9 @@ Dir.mktmpdir('release-notes', root) do |dir|
   [
     ["> #{definition}", definition],
     ["- #{definition}", definition],
+    ["- - #{definition}", definition],
+    ["1. - [guide]:\n     /guide", "[guide]:\n/guide"],
+    ["- > - #{definition}", definition],
     ["-    #{definition}", definition],
     ["- > #{definition}", definition],
     ["- > [guide]:\n  > /guide\n  > 'Guide'", "[guide]:\n/guide\n'Guide'"],
@@ -49,6 +52,38 @@ Dir.mktmpdir('release-notes', root) do |dir|
     File.write(changelog, "#{heading}\n\n#{body}\n\n#{next_release}\n#{container}\n")
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort "Expected the shared definition from #{container}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{expected}\n"
+  end
+
+  [
+    "- ~~~\n  code\n- See [guide].",
+    "- ~~~\n  code\nSee [guide].",
+    "- ~~~\n  - [unused]\n  ~~~\n  See [guide].",
+    "<pre>\ncode\n</pre> [unused]\nSee [guide].",
+    "<textarea>\ncode\n</textarea>\nSee [guide].",
+    'See <https://example.org/[unused]> and [guide].',
+    'See <span title="> [unused]">[guide]</span>.'
+  ].each do |text|
+    File.write(changelog, "#{heading}\n\n#{text}\n\n#{next_release}\n#{definition}\n[unused]: /other\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected only the guide definition for #{text}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{text}\n\n#{definition}\n"
+  end
+
+  ['~~~', '<!--', '<pre>', '<textarea>'].each do |opener|
+    text = "See [guide].\n\n#{opener}\nexample"
+    File.write(changelog, "#{definition}\n\n#{heading}\n\n#{text}\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected the definition before the unfinished #{opener} block" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{definition}\n\n#{text}\n"
+  end
+
+  ['/wrong(unbalanced', '/wrong)', "/wrong\x01path", '/docs(v(2))', '/docs\('].each do |destination|
+    candidate = "[guide]: #{destination}"
+    expected = destination.start_with?('/wrong') ? definition : candidate
+    File.write(changelog, "#{candidate}\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Unexpected definition for #{destination}" unless
       status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{expected}\n"
   end
 
@@ -436,6 +471,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
     'reference definition only' => "#{heading}\n\n#{definition}\n",
     'quoted definition only' => "#{heading}\n\n> #{definition}\n",
     'quoted definition only in a list' => "#{heading}\n\n- > #{definition}\n",
+    'nested list definition only' => "#{heading}\n\n- - #{definition}\n",
     'list definition only' => "#{heading}\n\n- #{definition}\n",
     'multiple reference definitions' => "#{heading}\n#{definition}\n   [more]: <docs/more> 'More'\n",
     'definitions and comments' => "#{heading}\n<!-- Draft\n-->\n#{definition}\n<!-- TODO -->\n",

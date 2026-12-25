@@ -11,41 +11,51 @@ STANDALONE_LINE = Regexp.union(
 QUOTE_PREFIX = /\A(?: {0,3}>[ \t]?)*/
 # With five or more spaces, only the first separates the marker from indented code.
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?:[ \t]{1,4}(?![ \t])|[ \t])/
-CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/m
+CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/m
+INLINE_HTML = %r{
+  (?<html>
+    <[a-z][a-z0-9+.-]{1,31}:[^\x00-\x20<>]*>
+    | </?[a-z][a-z0-9-]*(?=\s|/?>)(?:[^"'><]|"[^"]*"|'[^']*')*>
+  )
+}ix
 
 LINK_TITLE = /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))/
+LINK_DESTINATION = /
+  <(?:\\.|[^<>\\\r\n])*>
+  | (?!<)(?<destination>(?:\\[()\\]|[^\x00-\x20\x7f()\\]|\\(?![()\\])|\(\g<destination>\))*)
+/x
 LINK_REFERENCE = /
-  \G^[ ]{0,3}\[((?!\s*\])(?:\\.|[^\[\]\\])+)\]:
+  \G^[ ]{0,3}\[(?<label>(?!\s*\])(?:\\.|[^\[\]\\])+)\]:
   [ \t]*(?:\r?\n[ \t]*)?
-  (?:<(?:\\.|[^<>\\\r\n])*>|[^\s<]\S*)
+  (?=\S)(?:#{LINK_DESTINATION})
   (?:
     (?:[ \t]+|[ \t]*\r?\n[ \t]*)
     #{LINK_TITLE}
   )?
   [ \t]*(?:\r?\n|\z)
 /x
-MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE)
+MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE, INLINE_HTML)
 
 REFERENCE_LINK = /
   \\. | \[(?<caption>(?:\\.|[^\[\]\\])*)\]
   (?:
     (?<inline>
       \(\s*
-      (?: <(?:\\.|[^<>\\\r\n])*> | (?<destination>(?:\\.|[^\s()\\]|\(\g<destination>\))*) )
+      (?:#{LINK_DESTINATION})
       (?:\s+#{LINK_TITLE})?\s*\)
     )
     | \[(?<label>(?:\\.|[^\[\]\\])*)\]
     | (?!\[)
   )
 /x
-MarkdownLine = Struct.new(:source, :boundary, :content, :tag, :depth, :indent)
-ReleaseSection = Struct.new(:blocks, :definitions, :references)
+MarkdownLine = Struct.new(:source, :boundary, :content, :tag, :depth, :indent, :parent_indent)
+ReleaseSection = Struct.new(:blocks, :definitions, :references, :unfinished)
 
 def reference_label(label)
   label.strip.gsub(/\s+/, ' ').downcase(:fold)
 end
 
-def markdown_blocks(changelog)
+def markdown_blocks(changelog, &literal)
   items = []
   depth = 0
   standalone = true
@@ -66,25 +76,32 @@ def markdown_blocks(changelog)
     end
     item = LIST_ITEM.match(text, parent_indent)
     starts_item = starts_item?(items, item, level, new_block)
-    if starts_item
-      parent_indent = item.end(0)
-      content = text[parent_indent..]
-    end
-    if parent_indent.positive?
-      inner_prefix = content[QUOTE_PREFIX]
-      quotes += inner_prefix.count('>')
-      content = content[inner_prefix.length..]
+    item_indent = starts_item ? item.end(0) : parent_indent
+    if item_indent.positive?
+      loop do
+        content = text[item_indent..]
+        inner_prefix = content[QUOTE_PREFIX]
+        quotes += inner_prefix.count('>')
+        content = content[inner_prefix.length..]
+        break unless starts_item || !inner_prefix.empty?
+
+        nested = LIST_ITEM.match(text, item_indent + inner_prefix.length)
+        break unless nested
+
+        items << nested
+        item_indent = nested.end(0)
+      end
       new_block ||= quotes > depth
       standalone ||= content.match?(FENCE)
     end
     tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
     standalone ||= !tag.nil?
-    boundary = starts_item || new_block || standalone
+    boundary = starts_item || new_block || standalone || literal&.call
     depth = quotes if boundary
-    MarkdownLine.new(line, boundary, content, tag, quotes, parent_indent)
+    MarkdownLine.new(line, boundary, content, tag, quotes, item_indent, parent_indent)
   end.slice_before(&:boundary).map do |lines|
     first = lines.first
-    [lines.map(&:source).join, lines.map(&:content).join, first.tag, first.depth, first.indent]
+    [lines.map(&:source).join, lines.map(&:content).join, first.tag, first.depth, first.indent, first.parent_indent]
   end
 end
 
@@ -104,8 +121,10 @@ def release_sections(changelog)
   closing_tag = nil
   in_comment = false
   sections = []
-  markdown_blocks(changelog).each do |block, content, tag, depth, indent|
-    if closing_fence && (depth < fence_depth || (indent < fence_indent && block.match?(/\S/)))
+  # Inspect literal blocks line by line so their closing line cannot absorb a paragraph.
+  blocks = markdown_blocks(changelog) { closing_fence || closing_tag }
+  blocks.each do |block, content, tag, depth, indent, parent_indent|
+    if closing_fence && (depth < fence_depth || (parent_indent < fence_indent && block.match?(/\S/)))
       closing_fence = nil
     end
     heading = !closing_fence && !closing_tag && !in_comment && block.match?(SECTION_BOUNDARY)
@@ -136,6 +155,7 @@ def release_sections(changelog)
 
     in_comment, = scan_comments(content, in_comment, heading ? nil : section)
   end
+  sections.last.unfinished = closing_fence || closing_tag || in_comment unless sections.empty?
   sections
 end
 
@@ -154,12 +174,12 @@ def scan_comments(block, in_comment, section = nil)
   # Mask literal brackets without changing the offsets of reference labels.
   visible = block.dup
   while (token = (in_comment ? /-->[ \t]*(?:\r?\n)?/ : MARKDOWN_TOKEN).match(block, offset))
-    if token[1]
+    if !in_comment && (token[:ticks] || token[:html])
       visible[token.begin(0)...token.end(0)] = '`' * token[0].length
     elsif !token[0].start_with?('\\')
       start = in_comment ? offset : token.begin(0)
       visible[start...token.end(0)] = ' ' * (token.end(0) - start)
-      section.definitions[reference_label(token[2])] ||= token[0].chomp if section && token[2]
+      section.definitions[reference_label(token[:label])] ||= token[0].chomp if section && !in_comment && token[:label]
     end
     in_comment = token[0] == '<!--'
     offset = token.end(0)
@@ -187,7 +207,8 @@ def shared_definitions(release, sections)
     next if first == local
 
     # Markdown uses the first definition, so a conflicting local one must come second.
-    (local ? before : after) << first
+    prepend = local || release.unfinished
+    (prepend ? before : after) << first
   end
   [before, after]
 end
