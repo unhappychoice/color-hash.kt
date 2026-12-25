@@ -37,6 +37,30 @@ Dir.mktmpdir('release-notes', root) do |dir|
   abort 'Expected only the referenced definition from the older section' unless
     status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
 
+  [
+    ["> #{definition}", definition],
+    ["- #{definition}", definition],
+    ["> 1. [guide]:\n>    /guide\n>    'Guide'", "[guide]:\n/guide\n'Guide'"],
+    ["- Parent\n  - Child\n\n    #{definition}", definition]
+  ].each do |container, expected|
+    File.write(changelog, "#{heading}\n\n#{body}\n\n#{next_release}\n#{container}\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected the shared definition from #{container}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{expected}\n"
+  end
+
+  examples = "> ```markdown\n> [guide]: /quoted-code\n> ```\n\n- ~~~\n  [guide]: /list-code\n  ~~~"
+  File.write(changelog, "#{examples}\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected definitions in fenced examples inside quotes and lists to be ignored' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
+
+  local = "> #{body}\n>\n> #{definition}"
+  File.write(changelog, "#{heading}\n\n#{local}\n\n#{next_release}\n[guide]: /other\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected the quoted local definition to be preserved exactly once' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{local}\n"
+
   File.write(changelog, "Example text\n[guide]: /wrong\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
   notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
   abort 'Expected the shared definition to take precedence over text in an earlier paragraph' unless
@@ -399,6 +423,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
   {
     'reference definition only' => "#{heading}\n\n#{definition}\n",
+    'quoted definition only' => "#{heading}\n\n> #{definition}\n",
+    'list definition only' => "#{heading}\n\n- #{definition}\n",
     'multiple reference definitions' => "#{heading}\n#{definition}\n   [more]: <docs/more> 'More'\n",
     'definitions and comments' => "#{heading}\n<!-- Draft\n-->\n#{definition}\n<!-- TODO -->\n",
     'multiline definition' => "#{heading}\n[guide]:\n  /guide\n  \"Migration guide\"\n",

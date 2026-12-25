@@ -37,6 +37,7 @@ REFERENCE_LINK = /
     | (?!\[)
   )
 /x
+MarkdownLine = Struct.new(:source, :boundary, :content, :tag, :depth, :indent)
 ReleaseSection = Struct.new(:blocks, :definitions, :references)
 
 def reference_label(label)
@@ -63,14 +64,19 @@ def markdown_blocks(changelog)
     end
     item = LIST_ITEM.match(text, parent_indent)
     starts_item = starts_item?(items, item, level, new_block)
-    content = text[item.end(0)..] if starts_item
+    if starts_item
+      parent_indent = item.end(0)
+      content = text[parent_indent..]
+      standalone ||= content.match?(FENCE)
+    end
     tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
     standalone ||= !tag.nil?
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    [line, boundary, tag]
-  end.slice_before { |_, boundary, _| boundary }.map do |lines|
-    [lines.map(&:first).join, lines.first.last]
+    MarkdownLine.new(line, boundary, content, tag, quotes, parent_indent)
+  end.slice_before(&:boundary).map do |lines|
+    first = lines.first
+    [lines.map(&:source).join, lines.map(&:content).join, first.tag, first.depth, first.indent]
   end
 end
 
@@ -86,16 +92,20 @@ end
 
 def release_sections(changelog)
   closing_fence = nil
+  fence_depth = fence_indent = 0
   closing_tag = nil
   in_comment = false
   sections = []
-  markdown_blocks(changelog).each do |block, tag|
+  markdown_blocks(changelog).each do |block, content, tag, depth, indent|
+    if closing_fence && (depth < fence_depth || (indent < fence_indent && block.match?(/\S/)))
+      closing_fence = nil
+    end
     heading = !closing_fence && !closing_tag && !in_comment && block.match?(SECTION_BOUNDARY)
     sections << ReleaseSection.new([], {}, []) if heading || sections.empty?
     section = sections.last
     section.blocks << block
     if closing_fence
-      closing_fence = nil if block.chomp.match?(closing_fence)
+      closing_fence = nil if depth == fence_depth && indent == fence_indent && content.chomp.match?(closing_fence)
       next
     end
 
@@ -108,14 +118,15 @@ def release_sections(changelog)
       next
     end
 
-    next if !in_comment && block.match?(INDENTED_CODE)
+    next if !in_comment && content.match?(INDENTED_CODE)
 
-    if !in_comment && (fence = block[FENCE, 1])
+    if !in_comment && (fence = content[FENCE, 1])
+      fence_depth, fence_indent = depth, indent
       closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
       next
     end
 
-    in_comment, = scan_comments(block, in_comment, heading ? nil : section)
+    in_comment, = scan_comments(content, in_comment, heading ? nil : section)
   end
   sections
 end
@@ -168,7 +179,7 @@ end
 
 def release_content?(body)
   in_comment = false
-  markdown_blocks(body).any? do |block, _|
+  markdown_blocks(body).any? do |_, block|
     in_comment, content = scan_comments(block, in_comment)
     content
   end
