@@ -49,8 +49,9 @@ def markdown_blocks(changelog)
   depth = 0
   standalone = true
   changelog.each_line.lazy.map do |line|
-    text = line.sub(QUOTE_PREFIX, '')
-    quotes = line[QUOTE_PREFIX].count('>')
+    prefix = items.any? && line.start_with?(' ' * items.first.end(0)) ? '' : line[QUOTE_PREFIX]
+    text = line[prefix.length..]
+    quotes = prefix.count('>')
     items.clear if quotes > depth
     new_block = standalone || quotes > depth
     indent = text[/\A */].length
@@ -67,6 +68,12 @@ def markdown_blocks(changelog)
     if starts_item
       parent_indent = item.end(0)
       content = text[parent_indent..]
+    end
+    if parent_indent.positive?
+      inner_prefix = content[QUOTE_PREFIX]
+      quotes += inner_prefix.count('>')
+      content = content[inner_prefix.length..]
+      new_block ||= quotes > depth
       standalone ||= content.match?(FENCE)
     end
     tag = content[RAW_HTML_OPEN, 1] if quotes.zero?

@@ -40,6 +40,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
   [
     ["> #{definition}", definition],
     ["- #{definition}", definition],
+    ["- > #{definition}", definition],
+    ["- > [guide]:\n  > /guide\n  > 'Guide'", "[guide]:\n/guide\n'Guide'"],
     ["> 1. [guide]:\n>    /guide\n>    'Guide'", "[guide]:\n/guide\n'Guide'"],
     ["- Parent\n  - Child\n\n    #{definition}", definition]
   ].each do |container, expected|
@@ -50,6 +52,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
   end
 
   examples = "> ```markdown\n> [guide]: /quoted-code\n> ```\n\n- ~~~\n  [guide]: /list-code\n  ~~~"
+  examples += "\n\n- > ~~~\n  > [guide]: /quoted-list-code\n  > ~~~"
   File.write(changelog, "#{examples}\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
   notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
   abort 'Expected definitions in fenced examples inside quotes and lists to be ignored' unless
@@ -424,6 +427,7 @@ Dir.mktmpdir('release-notes', root) do |dir|
   {
     'reference definition only' => "#{heading}\n\n#{definition}\n",
     'quoted definition only' => "#{heading}\n\n> #{definition}\n",
+    'quoted definition only in a list' => "#{heading}\n\n- > #{definition}\n",
     'list definition only' => "#{heading}\n\n- #{definition}\n",
     'multiple reference definitions' => "#{heading}\n#{definition}\n   [more]: <docs/more> 'More'\n",
     'definitions and comments' => "#{heading}\n<!-- Draft\n-->\n#{definition}\n<!-- TODO -->\n",
