@@ -64,6 +64,12 @@ Dir.mktmpdir('release-notes', root) do |dir|
   abort 'Expected the quoted local definition to be preserved exactly once' unless
     status.success? && notes == "## Release 1.2.3\n\n#{local}\n"
 
+  earlier = '[GUIDE]: /first'
+  File.write(changelog, "#{earlier}\n\n#{heading}\n\n#{local}\n\n#{next_release}\n[guide]: /last\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected the first definition to retain precedence over the quoted local definition' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{earlier}\n\n#{local}\n"
+
   File.write(changelog, "Example text\n[guide]: /wrong\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
   notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
   abort 'Expected the shared definition to take precedence over text in an earlier paragraph' unless

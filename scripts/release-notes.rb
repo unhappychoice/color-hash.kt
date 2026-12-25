@@ -178,10 +178,17 @@ def release_body(section, prefix)
 end
 
 def shared_definitions(release, sections)
-  missing = release.references.uniq - release.definitions.keys
-  missing.filter_map do |label|
-    sections.lazy.map { |section| section.definitions[label] }.find(&:itself)
+  before = []
+  after = []
+  release.references.uniq.each do |label|
+    first = sections.lazy.map { |section| section.definitions[label] }.find(&:itself)
+    local = release.definitions[label]
+    next if first == local
+
+    # Markdown uses the first definition, so a conflicting local one must come second.
+    (local ? before : after) << first
   end
+  [before, after]
 end
 
 def release_content?(body)
@@ -206,7 +213,8 @@ end
 lines = body.lines
 lines.shift while lines.first.match?(/\A\s*\z/)
 lines.pop while lines.last.match?(/\A\s*\z/)
-puts "## Release #{version}", '', lines.join
-
-shared = shared_definitions(sections.first, changelog_sections)
-puts '', shared.join("\n") unless shared.empty?
+before, after = shared_definitions(sections.first, changelog_sections)
+puts "## Release #{version}", ''
+puts before.join("\n"), '' unless before.empty?
+puts lines.join
+puts '', after.join("\n") unless after.empty?
