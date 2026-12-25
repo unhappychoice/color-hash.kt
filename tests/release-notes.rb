@@ -94,6 +94,22 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
       - Shipped
     MARKDOWN
+    <<~'MARKDOWN',
+      - ```kotlin
+        val x = 1
+        ```
+    MARKDOWN
+    <<~'MARKDOWN',
+      1. ~~~markdown
+         ## [1.2.2](url)
+           ~~~~
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Parent
+        1. ```html
+           <!--
+           ```
+    MARKDOWN
     "    ## Setup\n    echo example\n",
     "<!-- Draft --> Shipped <!-- Details -->\n",
     "<!-- Draft\n--> Shipped\n",

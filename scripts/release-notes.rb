@@ -46,12 +46,13 @@ def markdown_blocks(changelog)
     starts_item = starts_item?(items, item, level, new_block)
     content = text[item.end(0)..] if starts_item
     tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
-    standalone ||= !tag.nil?
+    fence = fence_closer(content, starts_item ? item.end(0) : parent_indent) if quotes.zero?
+    standalone ||= !tag.nil? || !fence.nil?
     boundary = starts_item || new_block || standalone
     depth = quotes if boundary
-    [line, boundary, tag]
+    [line, boundary, tag, fence]
   end.slice_before { |_, boundary, _| boundary }.map do |lines|
-    [lines.map(&:first).join, lines.first.last]
+    [lines.map(&:first).join, *lines.first.drop(2)]
   end
 end
 
@@ -65,11 +66,18 @@ def starts_item?(items, item, level, new_block)
   true
 end
 
+def fence_closer(content, indent)
+  fence = content[FENCE, 1]
+  return unless fence
+
+  /\A {#{indent},#{indent + 3}}#{fence[0]}{#{fence.length},}[ \t]*\z/
+end
+
 def release_sections(changelog)
   closing_fence = nil
   closing_tag = nil
   in_comment = false
-  markdown_blocks(changelog).slice_before do |block, tag|
+  markdown_blocks(changelog).slice_before do |block, tag, fence|
     if closing_fence
       closing_fence = nil if block.chomp.match?(closing_fence)
       next false
@@ -84,12 +92,12 @@ def release_sections(changelog)
       next false
     end
 
-    next false if !in_comment && block.match?(INDENTED_CODE)
-
-    if !in_comment && (fence = block[FENCE, 1])
-      closing_fence = /\A {0,3}#{fence[0]}{#{fence.length},}[ \t]*\z/
+    if !in_comment && fence
+      closing_fence = fence
       next false
     end
+
+    next false if !in_comment && block.match?(INDENTED_CODE)
 
     heading = !in_comment && block.match?(SECTION_BOUNDARY)
     in_comment, = scan_comments(block, in_comment)
