@@ -37,9 +37,9 @@ internal inline fun <T> withRGBChannels(
 
     val wrappedHue = hue.mod(360.0)
 
-    val red = channel(wrappedHue + 120.0, p, q, hue, lightness)
-    val green = channel(wrappedHue, p, q, hue, lightness)
-    val blue = channel(wrappedHue - 120.0, p, q, hue, lightness)
+    val red = channel(wrappedHue + 120.0, p, q, hue, saturation, lightness)
+    val green = channel(wrappedHue, p, q, hue, saturation, lightness)
+    val blue = channel(wrappedHue - 120.0, p, q, hue, saturation, lightness)
     if (red >= 0 && green >= 0 && blue >= 0) {
         return convert(red, green, blue)
     }
@@ -61,7 +61,14 @@ private const val EXACT_HUE = -1
 private const val EXACT_P = -2
 private const val EXACT_Q = -3
 
-private fun channel(hue: Double, p: Double, q: Double, originalHue: Double, lightness: Double): Int {
+private fun channel(
+    hue: Double,
+    p: Double,
+    q: Double,
+    originalHue: Double,
+    saturation: Double,
+    lightness: Double
+): Int {
     val wrappedHue = when {
         hue < 0.0 -> hue + 360.0
         hue > 360.0 -> hue - 360.0
@@ -74,10 +81,12 @@ private fun channel(hue: Double, p: Double, q: Double, originalHue: Double, ligh
         wrappedHue < 240.0 -> p + (q - p) * ((240.0 - wrappedHue) / 60.0)
         else -> p
     }
-    return roundChannel(value) {
+    return roundChannel(value) { lower ->
         when {
             wrappedHue > 60.0 && wrappedHue < 180.0 -> EXACT_Q
             wrappedHue > 240.0 && wrappedHue < 360.0 -> EXACT_P
+            // At 255/60 per degree, integer hues land on quarter steps, so a near tie is exact.
+            saturation == 1.0 && lightness == 0.5 && originalHue == floor(originalHue) -> lower + 1
             // Wrapping and offsets can round adjacent hues onto a boundary or midpoint.
             else -> when (abs(originalHue % 60.0)) {
                 0.0 -> if (wrappedHue in 60.0..180.0) EXACT_Q else EXACT_P
