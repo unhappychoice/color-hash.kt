@@ -33,6 +33,35 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundFullySaturatedIntegerHues() {
+        repeat(60) { degree ->
+            val rising = Math.round(degree * 4.25).toInt()
+            val falling = Math.round((60 - degree) * 4.25).toInt()
+            val colors = listOf(
+                RGB(255, rising, 0), RGB(falling, 255, 0), RGB(0, 255, rising),
+                RGB(0, falling, 255), RGB(rising, 0, 255), RGB(255, 0, falling)
+            )
+            colors.forEachIndexed { sector, expected ->
+                assertSaturatedColor(60.0 * sector + degree, expected)
+            }
+        }
+    }
+
+    @Test
+    fun conversions_shouldRoundFullySaturatedHalfStepsAndTheirNeighborsAcrossTurns() {
+        listOf(-360.0, 0.0, 720.0).forEach { turn ->
+            val rising = turn + 2.0
+            val falling = turn + 118.0
+            assertSaturatedColor(Math.nextDown(rising), RGB(255, 8, 0))
+            assertSaturatedColor(rising, RGB(255, 9, 0))
+            assertSaturatedColor(Math.nextUp(rising), RGB(255, 9, 0))
+            assertSaturatedColor(Math.nextDown(falling), RGB(9, 255, 0))
+            assertSaturatedColor(falling, RGB(9, 255, 0))
+            assertSaturatedColor(Math.nextUp(falling), RGB(8, 255, 0))
+        }
+    }
+
+    @Test
     fun toRGB_shouldRoundSectorMidpointsAndTheirNeighborsAcrossTurns() {
         listOf(-720.0, -360.0, 0.0, 720.0).forEach { turn ->
             assertMidpoint(turn + 30.0, 127, 128) { RGB(255, it, 0) }
@@ -151,6 +180,12 @@ class HSLTest {
         val red = RGB(255, 128, 128)
         assertEquals(red, HSL(0.0, 1.0, 0.75).toRGB())
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
+    }
+
+    private fun assertSaturatedColor(hue: Double, expected: RGB) {
+        val hsl = HSL(hue, 1.0, 0.5)
+        assertEquals("Hue $hue", expected, hsl.toRGB())
+        assertEquals("Hue $hue", expected.toColor(), hsl.toColor())
     }
 
     private fun assertBoundary(hue: Double, below: RGB, at: RGB, above: RGB) {
