@@ -130,11 +130,16 @@ import com.github.unhappychoice.colorhash.ColorHash
 import com.github.unhappychoice.colorhash.HSL
 
 fun main(args: Array<String>) {
+    val (expectedHex, saturation, lightness) = args
     val color = ColorHash("id", listOf(0.5), listOf(1.0), 150, 150)
     val hsl = color.toHSL()
     check(hsl == HSL(150.0, 1.0, 0.5)) { "Unexpected HSL: $hsl" }
     val hex = color.toHexString()
-    check(hex == args.single()) { "Expected ${args.single()}, got $hex" }
+    check(hex == expectedHex) { "Expected $expectedHex, got $hex" }
+
+    val fixedHue = ColorHash("user-42", minHue = 120, maxHue = 120).toHSL()
+    val expected = HSL(120.0, saturation.toDouble(), lightness.toDouble())
+    check(fixedHue == expected) { "Expected $expected, got $fixedHue" }
 }
 KOTLIN
 cat > "$test_dir/ReleaseChecks.kt" <<KOTLIN
@@ -155,7 +160,7 @@ compile_examples release -include-runtime \
     "$test_dir/FixedHslChecks.kt" "$test_dir/ReleaseChecks.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/Endpoints.kt" "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 run_examples release ReleaseChecksKt
-run_examples release FixedHslChecksKt '#00ff7f'
+run_examples release FixedHslChecksKt '#00ff7f' 0.35 0.35
 
 revision=$(extract_source_revision newer-source < "$api_reference")
 build_revision "$revision" newer
@@ -211,7 +216,7 @@ compile_examples current-fixed -include-runtime \
     "$test_dir/EndpointChecks.kt" "$test_dir/Endpoints.kt" \
     "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt" "$test_dir/FixedHslChecks.kt"
 run_examples current-fixed EndpointChecksKt
-run_examples current-fixed FixedHslChecksKt '#00ff80'
+run_examples current-fixed FixedHslChecksKt '#00ff80' 0.5 0.65
 current_output=$(run_examples current-fixed FixedPaletteChecksKt)
 check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$pinned_output" "$current_output"
 
