@@ -139,14 +139,18 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun collidingIds_reportsCountsWhenTheTargetIsUnreachable() {
+        val error = assertThrows(AssertionError::class.java) {
+            collidingIds(4, target = RGB(0, 1, 0))
+        }
+
+        assertEquals("Requested 4 colliding IDs but found 0 among 100000 candidates", error.message)
+    }
+
+    @Test
     fun assignRGB_preservesLinearProbeOrderForManyCollidingIds() {
-        val swatches = List(256) { RGB(it, 0, 0) }
-        val ids = generateSequence(0) { it + 1 }
-            .map { "id-$it" }
-            .filter { ColorHash(it).toRGB(swatches) == swatches.last() }
-            .take(swatches.size)
-            .sorted()
-            .toList()
+        val swatches = collisionPalette
+        val ids = collidingIds(swatches.size)
         // A full batch starting at the last swatch takes it first, then fills from index zero.
         val expected = ids.zip(listOf(swatches.last()) + swatches.dropLast(1))
         val assigned = ColorHash.assignRGB(ids.reversed() + ids.first(), listOf(swatches.first()) + swatches)
@@ -156,15 +160,10 @@ class FixedPaletteTest {
 
     @Test
     fun assignRGB_reusesPreparedSwatchesForSmallBatchesWithWraparound() {
-        val swatches = List(256) { RGB(it, 0, 0) }
+        val swatches = collisionPalette
         val first = swatches.first()
         val prepared = PreparedRGBPalette(listOf(first, first.copy()) + swatches.drop(1))
-        val ids = generateSequence(0) { it + 1 }
-            .map { "id-$it" }
-            .filter { ColorHash(it).toRGB(swatches) == swatches.last() }
-            .take(4)
-            .sorted()
-            .toList()
+        val ids = collidingIds(4)
 
         (ids.chunked(2) + listOf(ids)).forEach { batch ->
             val expected = batch.zip(listOf(swatches.last()) + swatches)
@@ -366,5 +365,21 @@ class FixedPaletteTest {
             }
             assertEquals("palette must contain at least one entry", error.message)
         }
+    }
+
+    private fun collidingIds(count: Int, target: RGB = collisionPalette.last()): List<String> {
+        val limit = 100_000
+        val ids = (0 until limit).asSequence()
+            .map { "id-$it" }
+            .filter { ColorHash(it).toRGB(collisionPalette) == target }
+            .take(count)
+            .sorted()
+            .toList()
+        assertTrue("Requested $count colliding IDs but found ${ids.size} among $limit candidates", ids.size == count)
+        return ids
+    }
+
+    private companion object {
+        val collisionPalette = List(256) { RGB(it, 0, 0) }
     }
 }
