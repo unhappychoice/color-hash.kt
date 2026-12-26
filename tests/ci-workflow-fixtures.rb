@@ -52,6 +52,9 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     validate.call(steps.map { |step| step == cache ? invalid : step }, 'Expected the Kotlin compiler ZIP')
   end
 
+  ignored_notes = notes.merge('continue-on-error' => true)
+  validate.call(steps.map { |step| step == notes ? ignored_notes : step }, 'release notes step to propagate failures')
+
   uncached = steps - [cache]
   validate.call(uncached.insert(uncached.index(setup) + 1, cache), 'cache before compiler setup')
   [

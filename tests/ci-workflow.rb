@@ -123,7 +123,12 @@ def propagates_failure?(config)
   config.fetch('continue-on-error', false) == false
 end
 
-{ 'Kotlin compiler setup' => setup, 'project check step' => check_step, 'test job' => job }.each do |name, config|
+{
+  'Kotlin compiler setup' => setup,
+  'project check step' => check_step,
+  'release notes step' => notes_step,
+  'test job' => job
+}.each do |name, config|
   abort "Expected the #{name} to propagate failures" unless propagates_failure?(config)
   abort "Expected continue-on-error on the #{name} to fail validation" if
     propagates_failure?(config.merge('continue-on-error' => true))
