@@ -105,6 +105,20 @@ class FixedPaletteTest {
     }
 
     @Test
+    fun assignRGB_preservesPreparedSwatchesAfterAnAttemptToClearTheCache() {
+        val first = palette.first()
+        val prepared = PreparedRGBPalette(listOf(first, first.copy()))
+        val cached = prepared.distinctSwatches()
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            (cached as MutableList<RGB>).clear()
+        }
+
+        assertSame(first, ColorHash.assignRGB(listOf("a"), prepared).getValue("a"))
+        assertSame(cached, prepared.distinctSwatches())
+    }
+
+    @Test
     fun assignRGB_keepsFirstInstancesAndOrderInDuplicateHeavyPalettes() {
         val duplicates = palette.map { it.copy() }
         val prefix = listOf(palette[0], palette[1], duplicates[0], palette[2])
