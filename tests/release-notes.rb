@@ -31,6 +31,141 @@ Dir.mktmpdir('release-notes', root) do |dir|
   end
 
   definition = '[guide]: https://example.org/guide'
+  body = 'See [migration guide][guide].'
+  File.write(changelog, "#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n[unused]: /other\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected only the referenced definition from the older section' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
+
+  [
+    ["> #{definition}", definition],
+    ["- #{definition}", definition],
+    ["- - #{definition}", definition],
+    ["1. - [guide]:\n     /guide", "[guide]:\n/guide"],
+    ["- > - #{definition}", definition],
+    ["-    #{definition}", definition],
+    ["- > #{definition}", definition],
+    ["- > [guide]:\n  > /guide\n  > 'Guide'", "[guide]:\n/guide\n'Guide'"],
+    ["> 1. [guide]:\n>    /guide\n>    'Guide'", "[guide]:\n/guide\n'Guide'"],
+    ["- Parent\n  - Child\n\n    #{definition}", definition]
+  ].each do |container, expected|
+    File.write(changelog, "#{heading}\n\n#{body}\n\n#{next_release}\n#{container}\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected the shared definition from #{container}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{expected}\n"
+  end
+
+  [
+    "- ~~~\n  code\n- See [guide].",
+    "- ~~~\n  code\nSee [guide].",
+    "- ~~~\n  - [unused]\n  ~~~\n  See [guide].",
+    "<pre>\ncode\n</pre> [unused]\nSee [guide].",
+    "- <pre>\n  - [unused]\n  </pre>\n  See [guide].\n  ## Details",
+    "<textarea>\ncode\n</textarea>\nSee [guide].",
+    'See <https://example.org/[unused]> and [guide].',
+    'See <span title="> [unused]">[guide]</span>.'
+  ].each do |text|
+    File.write(changelog, "#{heading}\n\n#{text}\n\n#{next_release}\n#{definition}\n[unused]: /other\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected only the guide definition for #{text}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{text}\n\n#{definition}\n"
+  end
+
+  ['~~~', '<!--', '<pre>', '<textarea>'].each do |opener|
+    text = "See [guide].\n\n#{opener}\nexample"
+    File.write(changelog, "#{definition}\n\n#{heading}\n\n#{text}\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected the definition before the unfinished #{opener} block" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{definition}\n\n#{text}\n"
+  end
+
+  ['/wrong(unbalanced', '/wrong)', "/wrong\x01path", '/docs(v(2))', '/docs\('].each do |destination|
+    candidate = "[guide]: #{destination}"
+    expected = destination.start_with?('/wrong') ? definition : candidate
+    File.write(changelog, "#{candidate}\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Unexpected definition for #{destination}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{expected}\n"
+  end
+
+  examples = "> ```markdown\n> [guide]: /quoted-code\n> ```\n\n- ~~~\n  [guide]: /list-code\n  ~~~"
+  examples += "\n\n- > ~~~\n  > [guide]: /quoted-list-code\n  > ~~~"
+  examples += "\n\n-     [guide]: /example\n\n1.     [guide]: /ordered-code"
+  File.write(changelog, "#{examples}\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected definitions in fenced and indented code inside quotes and lists to be ignored' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
+
+  local = "> #{body}\n>\n> #{definition}"
+  File.write(changelog, "#{heading}\n\n#{local}\n\n#{next_release}\n[guide]: /other\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected the quoted local definition to be preserved exactly once' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{local}\n"
+
+  earlier = '[GUIDE]: /first'
+  File.write(changelog, "#{earlier}\n\n#{heading}\n\n#{local}\n\n#{next_release}\n[guide]: /last\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected the first definition to retain precedence over the quoted local definition' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{earlier}\n\n#{local}\n"
+
+  File.write(changelog, "Example text\n[guide]: /wrong\n\n#{heading}\n\n#{body}\n\n#{next_release}\n#{definition}\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected the shared definition to take precedence over text in an earlier paragraph' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{body}\n\n#{definition}\n"
+
+  paragraph = "See [guide].\n[guide]: /wrong"
+  File.write(changelog, "#{heading}\n\n#{paragraph}\n\n#{next_release}\n#{definition}\n")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected a definition inside a paragraph to remain text and allow the shared link' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{paragraph}\n\n#{definition}\n"
+
+  shared = "[API guide]:\n  <docs/api>\n  'API reference'"
+  body = 'Read [API  GUIDE][] and [guide]. See [again][guide] and [FAQ].'
+  literals = '`[unused]` <!-- [unused] --> [unused](url)'
+  File.write(changelog, <<~MARKDOWN)
+    <!--
+    [guide]: /draft
+    -->
+    ```markdown
+    [guide]: /example
+    ```
+
+    #{shared}
+
+    #{heading}
+
+    #{body}
+
+    #{literals}
+
+    #{definition}
+
+    #{next_release}
+    [unused]: /other
+    [FAQ]: /faq
+  MARKDOWN
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  expected = "#{body}\n\n#{literals}\n\n#{definition}\n\n#{shared}\n[FAQ]: /faq\n"
+  abort 'Expected normalized references and no duplicate or literal links' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{expected}"
+
+  code_definition = '[`ColorHash`]: /api'
+  [
+    ['Read [`ColorHash`] and [`ColorHash`][].', code_definition],
+    ['See [API][`ColorHash`] and [`[unused]`][guide].', "#{code_definition}\n#{definition}"],
+    ['See [guide](updated in v2).', definition],
+    ['See ![](logo.png "[unused]") and [guide].', definition],
+    ['See ![][guide].', definition],
+    ['See [docs](url "See [unused]") and [guide].', definition],
+    ["See [docs](docs(v2) '[unused]') and [guide].", definition],
+    ['See [docs](<url> ([unused])) and [guide].', definition]
+  ].each do |text, required|
+    File.write(changelog, "#{heading}\n\n#{text}\n\n#{next_release}\n#{code_definition}\n#{definition}\n[unused]: /other\n")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected only the required definitions for #{text}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{text}\n\n#{required}\n"
+  end
+
   examples = [
     "- First\n-\n  ## Details\n  Update the imports.\n",
     "-\n  Migration\n\n  ## Details\n",
@@ -408,6 +543,13 @@ Dir.mktmpdir('release-notes', root) do |dir|
     notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
     abort "Expected reference definitions immediately before #{underline} to stay in the notes" unless
       status.success? && notes == "## Release 1.2.3\n\n#{body}"
+
+    body = "See [guide].\n\n~~~\nExample\n~~~\n"
+    policy = "Policy for [unused]\n#{underline}\n\n#{definition}\n[unused]: /other\n"
+    File.write(changelog, "#{heading}\n\n#{body}#{policy}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected only the referenced definition from beyond #{underline}" unless
+      status.success? && notes == "## Release 1.2.3\n\n#{body}\n#{definition}\n"
   end
 
   tab_release = "##\t[1.2.2](url)\n- Older\n"
@@ -421,6 +563,10 @@ Dir.mktmpdir('release-notes', root) do |dir|
 
   {
     'reference definition only' => "#{heading}\n\n#{definition}\n",
+    'quoted definition only' => "#{heading}\n\n> #{definition}\n",
+    'quoted definition only in a list' => "#{heading}\n\n- > #{definition}\n",
+    'nested list definition only' => "#{heading}\n\n- - #{definition}\n",
+    'list definition only' => "#{heading}\n\n- #{definition}\n",
     'multiple reference definitions' => "#{heading}\n#{definition}\n   [more]: <docs/more> 'More'\n",
     'definitions and comments' => "#{heading}\n<!-- Draft\n-->\n#{definition}\n<!-- TODO -->\n",
     'multiline definition' => "#{heading}\n[guide]:\n  /guide\n  \"Migration guide\"\n",
