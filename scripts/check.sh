@@ -3,7 +3,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-shellcheck --shell=sh --severity=warning --external-sources scripts/*.sh tests/*.sh
+shellcheck --shell=sh --severity=warning --enable=check-unassigned-uppercase --external-sources scripts/*.sh tests/*.sh
 ruby tests/ci-workflow.rb
 ruby tests/ci-workflow-fixtures.rb
 ruby tests/ci-action-pin-fixtures.rb
