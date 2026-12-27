@@ -97,6 +97,13 @@ grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" READ
 build_revision "$version" release
 write_example readme-usage README.md > "$test_dir/ReadmeExample.kt"
 write_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
+write_example rgb-reference "$api_reference" > "$test_dir/RgbReference.kt"
+cat >> "$test_dir/RgbReference.kt" <<'KOTLIN'
+
+fun main() {
+    check(color == ColorHash("user-42").toRGB())
+}
+KOTLIN
 write_example android-view "$getting_started" > "$test_dir/ViewExample.kt"
 write_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
 write_example large-hue-endpoints "$api_reference" > "$test_dir/Endpoints.kt"
@@ -152,9 +159,11 @@ fun main() {
 }
 KOTLIN
 compile_examples release -include-runtime \
+    "$test_dir/RgbReference.kt" \
     "$test_dir/FixedHslChecks.kt" "$test_dir/ReleaseChecks.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/Endpoints.kt" "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 run_examples release ReleaseChecksKt
+run_examples release examples.rgb_reference.RgbReferenceKt
 run_examples release FixedHslChecksKt '#00ff7f'
 
 revision=$(extract_source_revision newer-source < "$api_reference")
@@ -208,9 +217,11 @@ compile_examples fixed -include-runtime \
 pinned_output=$(run_examples fixed FixedPaletteChecksKt)
 compile_library current-fixed .
 compile_examples current-fixed -include-runtime \
+    "$test_dir/RgbReference.kt" \
     "$test_dir/EndpointChecks.kt" "$test_dir/Endpoints.kt" \
     "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt" "$test_dir/FixedHslChecks.kt"
 run_examples current-fixed EndpointChecksKt
+run_examples current-fixed examples.rgb_reference.RgbReferenceKt
 run_examples current-fixed FixedHslChecksKt '#00ff80'
 current_output=$(run_examples current-fixed FixedPaletteChecksKt)
 check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$pinned_output" "$current_output"
