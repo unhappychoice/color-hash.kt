@@ -20,20 +20,25 @@ end
 
 Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
   checker = 'tests/ci-workflow.rb'
-  [checker, 'CONTRIBUTING.md', '.github/workflows/pages.yml'].each do |file|
+  pages_path = '.github/workflows/pages.yml'
+  [checker, 'CONTRIBUTING.md', pages_path].each do |file|
     FileUtils.mkdir_p(File.join(dir, File.dirname(file)))
     FileUtils.cp(File.join(root, file), File.join(dir, file))
   end
 
-  validate = lambda do |fixture, error = nil|
-    workflow['jobs']['test']['steps'] = fixture
-    File.write(File.join(dir, path), YAML.dump(workflow))
+  check = lambda do |error|
     output, status = Open3.capture2e(RbConfig.ruby, checker, chdir: dir)
     if error
       abort "Expected #{error.inspect}, got #{output.inspect}" unless !status.success? && output.include?(error)
     else
       abort "Expected valid workflow: #{output}" unless status.success?
     end
+  end
+
+  validate = lambda do |fixture, error = nil|
+    workflow['jobs']['test']['steps'] = fixture
+    File.write(File.join(dir, path), YAML.dump(workflow))
+    check.call(error)
   end
 
   layout = steps.map { |step| step == setup ? step.merge('name' => 'Install Kotlin') : step }
@@ -64,5 +69,18 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
   ].each do |before, step, error|
     reordered = steps - [step]
     validate.call(reordered.insert(reordered.index(before), step), error)
+  end
+
+  validate.call(steps)
+  [
+    [path, 'codecov', 'uses', 'codecov/codecov-action@', 'Codecov upload'],
+    [pages_path, 'build', 'run', 'python -m mkdocs build --strict', 'documentation build']
+  ].each do |file, job, field, prefix, name|
+    fixture = YAML.safe_load_file(File.join(root, file))
+    step = fixture.dig('jobs', job, 'steps').find { |candidate| candidate[field]&.start_with?(prefix) }
+    step['continue-on-error'] = true
+    File.write(File.join(dir, file), YAML.dump(fixture))
+    check.call("#{name} step to propagate failures")
+    FileUtils.cp(File.join(root, file), File.join(dir, file))
   end
 end

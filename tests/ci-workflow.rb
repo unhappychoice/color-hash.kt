@@ -127,6 +127,7 @@ end
   'Kotlin compiler setup' => setup,
   'project check step' => check_step,
   'release notes step' => notes_step,
+  'Codecov upload step' => upload_report,
   'test job' => job
 }.each do |name, config|
   abort "Expected the #{name} to propagate failures" unless propagates_failure?(config)
@@ -185,6 +186,7 @@ upload = steps.find { |step| step['uses']&.start_with?('actions/upload-pages-art
 abort 'Expected a strict documentation build before checking Pages on master' unless
   docs && !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
   steps.index(docs) < steps.index(status)
+abort 'Expected the documentation build step to propagate failures' unless propagates_failure?(docs)
 abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
   upload&.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
   build.dig('outputs', 'pages_enabled') == '${{ steps.pages.outputs.enabled }}' &&
