@@ -40,7 +40,7 @@ compile_library() (
 compile_examples() (
     name=$1
     shift
-    "${KOTLINC:-kotlinc}" -classpath "$test_dir/$name-library.jar:$android_jar" \
+    "${KOTLINC:-kotlinc}" -Werror -classpath "$test_dir/$name-library.jar:$android_jar" \
         -d "$test_dir/$name.jar" "$@"
 )
 
@@ -72,6 +72,20 @@ write_example first "$fixture/examples.md" > "$fixture/First.kt"
 write_example second "$fixture/examples.md" > "$fixture/Second.kt"
 compile_library fixture "$fixture"
 compile_examples fixture "$fixture/First.kt" "$fixture/Second.kt"
+cat > "$fixture/Warning.kt" <<'KOTLIN'
+@Deprecated("Use first instead")
+fun legacyValue() = 1
+val value = legacyValue()
+KOTLIN
+if compile_examples fixture "$fixture/Warning.kt" 2> "$fixture/errors"; then
+    echo "Expected Kotlin warnings to fail example compilation" >&2
+    exit 1
+fi
+grep -i 'legacyValue.*deprecated' "$fixture/errors" > /dev/null || {
+    cat "$fixture/errors" >&2
+    exit 1
+}
+
 echo 'val selectedColor = color' >> "$fixture/Second.kt"
 if compile_examples fixture "$fixture/First.kt" "$fixture/Second.kt" 2> "$fixture/errors"; then
     echo "Examples must not implicitly access declarations in other snippets" >&2
