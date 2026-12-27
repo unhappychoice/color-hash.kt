@@ -48,6 +48,26 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundFullySaturatedEndpointsAroundHalfSteps() {
+        listOf(Math.nextDown(0.25), 0.25, Math.nextUp(0.25)).forEach { lightness ->
+            val q = if (lightness < 0.25) 127 else 128
+            assertSaturatedColor(11.0, RGB(q, 23, 0), lightness)
+            assertSaturatedColor(60.0, RGB(q, q, 0), lightness)
+        }
+        listOf(Math.nextDown(0.75), 0.75, Math.nextUp(0.75)).forEach { lightness ->
+            val p = if (lightness < 0.75) 127 else 128
+            assertSaturatedColor(11.0, RGB(255, 151, p), lightness)
+            assertSaturatedColor(120.0, RGB(p, 255, p), lightness)
+        }
+    }
+
+    @Test
+    fun conversions_shouldDistinguishSaturatedEndpointsFromNearbyInterpolation() {
+        assertSaturatedColor(Math.nextDown(60.0), RGB(128, 127, 0), 0.25)
+        assertSaturatedColor(Math.nextUp(60.0), RGB(127, 128, 0), 0.25)
+    }
+
+    @Test
     fun conversions_shouldRoundFullySaturatedHalfStepsAndTheirNeighborsAcrossTurns() {
         listOf(-360.0, 0.0, 720.0).forEach { turn ->
             val rising = turn + 2.0
@@ -182,10 +202,10 @@ class HSLTest {
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
     }
 
-    private fun assertSaturatedColor(hue: Double, expected: RGB) {
-        val hsl = HSL(hue, 1.0, 0.5)
-        assertEquals("Hue $hue", expected, hsl.toRGB())
-        assertEquals("Hue $hue", expected.toColor(), hsl.toColor())
+    private fun assertSaturatedColor(hue: Double, expected: RGB, lightness: Double = 0.5) {
+        val hsl = HSL(hue, 1.0, lightness)
+        assertEquals("$hsl", expected, hsl.toRGB())
+        assertEquals("$hsl", expected.toColor(), hsl.toColor())
     }
 
     private fun assertBoundary(hue: Double, below: RGB, at: RGB, above: RGB) {

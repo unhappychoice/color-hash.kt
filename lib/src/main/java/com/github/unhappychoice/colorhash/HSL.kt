@@ -82,7 +82,7 @@ private fun channel(
         else -> p
     }
     return roundChannel(value) { lower ->
-        when {
+        val result = when {
             wrappedHue > 60.0 && wrappedHue < 180.0 -> EXACT_Q
             wrappedHue > 240.0 && wrappedHue < 360.0 -> EXACT_P
             // At 255/60 per degree, integer hues land on quarter steps, so a near tie is exact.
@@ -93,6 +93,12 @@ private fun channel(
                 30.0 -> grayscaleChannel(lightness)
                 else -> EXACT_HUE
             }
+        }
+        // At full saturation only the nonzero p or the subunit q can be near a half step.
+        if (saturation != 1.0) result else when (result) {
+            EXACT_P -> grayscaleChannel(2.0 * lightness - 1.0)
+            EXACT_Q -> grayscaleChannel(2.0 * lightness)
+            else -> result
         }
     }
 }
