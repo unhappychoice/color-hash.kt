@@ -86,18 +86,30 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
 
   validate_pages = lambda do |error, &change|
     pages = YAML.safe_load_file(File.join(root, pages_path))
-    change.call(pages.fetch('on'))
+    change.call(pages)
     File.write(File.join(dir, pages_path), YAML.dump(pages))
     check.call(error)
   end
 
+  [
+    ['run', 'python -m mkdocs build', { 'run' => 'python -m mkdocs build --strict --site-dir build/docs' },
+     'Missing required step: python -m mkdocs build --strict --site-dir _site'],
+    ['uses', 'actions/upload-pages-artifact@', { 'with' => { 'path' => 'build/docs' } },
+     'Expected Pages to upload _site']
+  ].each do |field, prefix, change, error|
+    validate_pages.call(error) do |pages|
+      build_steps = pages.dig('jobs', 'build', 'steps')
+      build_steps.find { |step| step[field]&.start_with?(prefix) }.merge!(change)
+    end
+  end
+
   %w[pull_request push].each do |event|
     error = "Expected documentation #{event} on master"
-    validate_pages.call(error) { |events| events.delete(event) }
-    validate_pages.call(error) { |events| events.fetch(event)['branches'] = ['other'] }
+    validate_pages.call(error) { |pages| pages.fetch('on').delete(event) }
+    validate_pages.call(error) { |pages| pages.fetch('on').fetch(event)['branches'] = ['other'] }
     %w[docs/** mkdocs.yml requirements.txt .github/workflows/pages.yml].each do |input|
-      validate_pages.call("Expected documentation #{event} paths") do |events|
-        events.fetch(event).fetch('paths').delete(input)
+      validate_pages.call("Expected documentation #{event} paths") do |pages|
+        pages.fetch('on').fetch(event).fetch('paths').delete(input)
       end
     end
   end
