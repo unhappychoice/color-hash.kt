@@ -180,14 +180,16 @@ abort 'Expected the documentation build to cache pip dependencies using requirem
   python_setup&.dig('with', 'cache') == 'pip' &&
   python_setup.dig('with', 'cache-dependency-path') == 'requirements.txt'
 
-docs = steps.find { |step| step['run']&.start_with?('python -m mkdocs build --strict') }
+site_dir = '_site'
+docs = required_command(steps, "python -m mkdocs build --strict --site-dir #{site_dir}")
 status = steps.find { |step| step['id'] == 'pages' }
-upload = steps.find { |step| step['uses']&.start_with?('actions/upload-pages-artifact@') }
+upload = required_action(steps, 'actions/upload-pages-artifact')
 abort 'Expected a strict documentation build before checking Pages on master' unless
-  docs && !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
+  !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
   steps.index(docs) < steps.index(status)
 abort 'Expected the documentation build step to propagate failures' unless propagates_failure?(docs)
+abort "Expected Pages to upload #{site_dir}" unless upload.dig('with', 'path') == site_dir
 abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
-  upload&.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
+  upload.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
   build.dig('outputs', 'pages_enabled') == '${{ steps.pages.outputs.enabled }}' &&
   pages.dig('deploy', 'needs') == 'build' && pages.dig('deploy', 'if') == "needs.build.outputs.pages_enabled == 'true'"

@@ -83,4 +83,17 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     check.call("#{name} step to propagate failures")
     FileUtils.cp(File.join(root, file), File.join(dir, file))
   end
+
+  [
+    ['run', 'python -m mkdocs build', { 'run' => 'python -m mkdocs build --strict --site-dir build/docs' },
+     'Missing required step: python -m mkdocs build --strict --site-dir _site'],
+    ['uses', 'actions/upload-pages-artifact@', { 'with' => { 'path' => 'build/docs' } },
+     'Expected Pages to upload _site']
+  ].each do |field, prefix, change, error|
+    fixture = YAML.safe_load_file(File.join(root, pages_path))
+    step = fixture.dig('jobs', 'build', 'steps').find { |candidate| candidate[field]&.start_with?(prefix) }
+    step.merge!(change)
+    File.write(File.join(dir, pages_path), YAML.dump(fixture))
+    check.call(error)
+  end
 end
