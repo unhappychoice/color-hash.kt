@@ -63,6 +63,7 @@ for opening in '````markdown' '   ~~~~ markdown'; do
         *'~'*) closing='  ~~~~~' ;;
         *) closing='`````' ;;
     esac
+    # shellcheck disable=SC2016  # Literal Markdown fences.
     decoy=$(printf '%s\n~~~\n```\n<!-- checked-example: initials-avatar -->\n```kotlin\nval initials = "decoy"\n```\n%s\n' "$opening" "$closing")
     for convert in cat to_crlf; do
         printf '%s\n' "$decoy" | "$convert" | expect_failure 'missing marker'
@@ -89,6 +90,7 @@ for suffix in ' ' "$(printf '\t')"; do
     done
 done
 
+# shellcheck disable=SC2016  # Literal Markdown fences.
 preserved=$(printf '<!-- checked-example: initials-avatar -->\n```kotlin \t\n\tval initials = "AL" \t\n```\t \n' | extract)
 test "$preserved" = "$(printf '\tval initials = "AL" \t')"
 
@@ -129,10 +131,12 @@ for convert in cat to_crlf; do
         printf '\n<!-- checked-example: initials-avatar -->\n'
     } | "$convert" | expect_failure 'duplicate marker'
 
+    # shellcheck disable=SC2016  # Literal Markdown fences.
     for body in '' '```java\nval other = 1\n```' '```kotlin\n \t\n```'; do
         printf '<!-- checked-example: initials-avatar -->\n%b\n' "$body" |
             "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
     done
+    # shellcheck disable=SC2016  # Literal Markdown fences.
     printf '<!-- checked-example: initials-avatar -->\n<!-- checked-example: other -->\n```kotlin\nval other = 1\n```\n' |
         "$convert" | expect_failure 'missing, empty, or unclosed Kotlin fence'
     printf '<!-- checked-example: initials-avatar -->\n```kotlin \t\nval initials = "AL"\n' |
@@ -143,6 +147,7 @@ done
 
 check_palette_fixture() {
     {
+        # shellcheck disable=SC2016  # Literal Markdown fences.
         printf '<!-- checked-example: fixed-rgb-palette -->\n```kotlin\n%s\n%s\n```\n' "$1" "$2"
         printf '%s\n' "${3:-The selected swatch depends on the revision.}"
     } | to_crlf > "$test_dir/palette.md"
