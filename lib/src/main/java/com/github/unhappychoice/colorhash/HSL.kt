@@ -94,6 +94,11 @@ private fun channel(
                 else -> EXACT_HUE
             }
         }
+        if (lightness == 0.5) return@roundChannel when (result) {
+            EXACT_P -> halfLightnessEndpoint(lower, -saturation)
+            EXACT_Q -> halfLightnessEndpoint(lower, saturation)
+            else -> result
+        }
         // At full saturation only the nonzero p or the subunit q can be near a half step.
         if (saturation != 1.0) result else when (result) {
             EXACT_P -> grayscaleChannel(2.0 * lightness - 1.0)
@@ -101,6 +106,13 @@ private fun channel(
             else -> result
         }
     }
+}
+
+private fun halfLightnessEndpoint(lower: Int, signedSaturation: Double): Int {
+    // For (1 ± s) / 2, round up when 255 * (±s) >= 2 * lower - 254.
+    // Scaling by 256 and subtracting the nearby threshold are exact.
+    val threshold = 2 * lower - 254
+    return if (256 * signedSaturation - threshold >= signedSaturation) lower + 1 else lower
 }
 
 private inline fun roundChannel(value: Double, exact: (Int) -> Int): Int {
