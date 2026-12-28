@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+: "${RUNNER_TEMP:?Set RUNNER_TEMP to the runner temporary directory}"
+: "${KOTLIN_COMPILER_VERSION:?Set KOTLIN_COMPILER_VERSION to the compiler version}"
+: "${GITHUB_PATH:?Set GITHUB_PATH to the runner path file}"
+
 cd "$RUNNER_TEMP"
 archive="kotlin-compiler-${KOTLIN_COMPILER_VERSION}.zip"
 if [ ! -f "$archive" ]; then

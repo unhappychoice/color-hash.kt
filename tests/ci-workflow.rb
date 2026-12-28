@@ -123,7 +123,13 @@ def propagates_failure?(config)
   config.fetch('continue-on-error', false) == false
 end
 
-{ 'Kotlin compiler setup' => setup, 'project check step' => check_step, 'test job' => job }.each do |name, config|
+{
+  'Kotlin compiler setup' => setup,
+  'project check step' => check_step,
+  'release notes step' => notes_step,
+  'Codecov upload step' => upload_report,
+  'test job' => job
+}.each do |name, config|
   abort "Expected the #{name} to propagate failures" unless propagates_failure?(config)
   abort "Expected continue-on-error on the #{name} to fail validation" if
     propagates_failure?(config.merge('continue-on-error' => true))
@@ -131,26 +137,35 @@ end
 
 def documented_checks_match?(guide, command)
   normalized = guide.gsub("\r\n", "\n")
-  normalized[/^## Run the checks\n[^#]*?^```sh\n(.*?)^```/m, 1]&.strip == command
+  normalized[/^<!-- checked-example: local-checks -->\n+```sh\n(.*?)^```[ \t]*$/m, 1]&.strip == command
+end
+
+def documented_compiler?(guide, version_key)
+  guide.split(/\r?\n(?:\r?\n|\d+\. )/).any? do |item|
+    item.include?("`#{version_key}`") && item.match?(%r{\[[^\]]+\]\(\.github/workflows/ci\.yml\)})
+  end
 end
 
 check_command = check_step.fetch('run')
 ["\n", "\r\n"].each do |eol|
-  guide = ->(command) { ['## Run the checks', '', '```sh', command, '```'].join(eol) }
-  abort "Expected the check command with #{eol.inspect} line endings" unless
-    documented_checks_match?(guide.call('./scripts/check.sh'), check_command)
-  abort 'Expected a changed command to fail' if documented_checks_match?(guide.call('./gradlew test'), check_command)
-  abort 'Expected a missing command to fail' if documented_checks_match?(guide.call(''), check_command)
-end
+  guide = ['## Run project checks', '', '<!-- checked-example: local-checks -->', '',
+           '```sh', check_command, '```'].join(eol)
+  abort "Expected renamed checks heading with #{eol.inspect} line endings" unless
+    documented_checks_match?(guide, check_command)
+  changed = guide.sub(check_command, './gradlew test')
+  unrelated = ['```sh', check_command, '```'].join(eol)
+  abort 'Expected a changed command to fail' if documented_checks_match?([changed, unrelated].join(eol), check_command)
+  abort 'Expected a missing command to fail' if documented_checks_match?(guide.sub(check_command, ''), check_command)
 
-def documented_compiler?(guide, version_key)
-  guide.include?("Install the Kotlin compiler version specified by `#{version_key}` in [CI](.github/workflows/ci.yml)")
+  setup = ['1. Use the Kotlin compiler version from [the workflow](.github/workflows/ci.yml)',
+           "   specified by `#{version_key}`.", '2. See [CI](.github/workflows/ci.yml).'].join(eol)
+  abort 'Expected reworded compiler instructions to pass' unless documented_compiler?(setup, version_key)
+  abort 'Expected a stale compiler version to fail' if documented_compiler?(setup.sub(version_key, '2.4.0'), version_key)
+  abort 'Expected a stale compiler workflow to fail' if documented_compiler?(setup.sub('ci.yml', 'pages.yml'), version_key)
 end
 
 guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
 abort 'Expected the contributor guide to reference the CI compiler version' unless documented_compiler?(guide, version_key)
-abort 'Expected a stale compiler version in the contributor guide to fail validation' if
-  documented_compiler?(guide.sub(version_key, '2.4.0'), version_key)
 abort 'Expected the documented local checks to match CI' unless documented_checks_match?(guide, check_command)
 
 documentation = YAML.safe_load_file(File.expand_path('../.github/workflows/pages.yml', __dir__))
@@ -166,21 +181,30 @@ build = pages.fetch('build')
     checkouts.one? && checkouts.first.dig('with', 'persist-credentials') == false
 end
 
-abort 'Expected pull requests to build documentation' unless
-  documentation.dig('on', 'pull_request', 'branches') == ['master'] && !build.key?('if')
+documentation_paths = %w[docs/** mkdocs.yml requirements.txt .github/workflows/pages.yml]
+%w[pull_request push].each do |event|
+  trigger = documentation.dig('on', event)
+  abort "Expected documentation #{event} on master" unless trigger&.dig('branches') == ['master']
+  abort "Expected documentation #{event} paths to match the contributor guide" unless
+    trigger['paths']&.sort == documentation_paths.sort
+end
+abort 'Expected the documentation build to run unconditionally' unless unconditional?(build)
 steps = build.fetch('steps')
 python_setup = steps.find { |step| step['uses']&.start_with?('actions/setup-python@') }
 abort 'Expected the documentation build to cache pip dependencies using requirements.txt' unless
   python_setup&.dig('with', 'cache') == 'pip' &&
   python_setup.dig('with', 'cache-dependency-path') == 'requirements.txt'
 
-docs = steps.find { |step| step['run']&.start_with?('python -m mkdocs build --strict') }
+site_dir = '_site'
+docs = required_command(steps, "python -m mkdocs build --strict --site-dir #{site_dir}")
 status = steps.find { |step| step['id'] == 'pages' }
-upload = steps.find { |step| step['uses']&.start_with?('actions/upload-pages-artifact@') }
+upload = required_action(steps, 'actions/upload-pages-artifact')
 abort 'Expected a strict documentation build before checking Pages on master' unless
-  docs && !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
+  !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
   steps.index(docs) < steps.index(status)
+abort 'Expected the documentation build step to propagate failures' unless propagates_failure?(docs)
+abort "Expected Pages to upload #{site_dir}" unless upload.dig('with', 'path') == site_dir
 abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
-  upload&.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
+  upload.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
   build.dig('outputs', 'pages_enabled') == '${{ steps.pages.outputs.enabled }}' &&
   pages.dig('deploy', 'needs') == 'build' && pages.dig('deploy', 'if') == "needs.build.outputs.pages_enabled == 'true'"

@@ -39,6 +39,8 @@ import com.github.unhappychoice.colorhash.ColorHash
 val hsl = ColorHash("(", minHue = 300, maxHue = 420).toHSL() // about 411.64° in a199800
 ```
 
+In `0.2.0`, `HSL.toRGB()` adjusts each channel's hue by at most one turn. For example, `HSL(720.0, 1.0, 0.5).toRGB().toHex()` returns black (`#000000`). To get red (`#ff0000`), normalize the hue before conversion with `hsl.copy(hue = hsl.hue.mod(360.0)).toRGB()`. The current source wraps the hue automatically.
+
 ### Large hue endpoints
 
 In `0.2.0`, `maxHue - minHue` is calculated as an `Int`. If the difference falls outside the `Int` range, it overflows. Interpolation then uses `Float`, so even equal endpoints can round to a different value before `toHSL()` converts the hue to `Double`.
@@ -114,6 +116,20 @@ val colors = listOf("id-1", "id-2").map { id ->
 | `toColorPair()` | `ColorPair` | Packed background and higher-contrast black or white text, with black on ties. Requires [source revision `a199800`][newer-source]. |
 
 Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor()`, which applies the default constructor options.
+
+### Callable references to `toRGB`
+
+In `0.2.0`, Kotlin can infer the type of `val convert = ColorHash::toRGB` because only `toRGB()` exists. With the `toRGB(palette)` overload, the reference is ambiguous without an expected type. On both versions, use a function type that takes only the `ColorHash` receiver to select `toRGB()`.
+
+<!-- checked-example: rgb-reference -->
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.RGB
+
+val convert: (ColorHash) -> RGB = ColorHash::toRGB
+val color = convert(ColorHash("user-42"))
+```
 
 ## Fixed RGB palettes
 

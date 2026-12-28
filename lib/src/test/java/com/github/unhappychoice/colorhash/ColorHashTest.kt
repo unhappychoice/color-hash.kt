@@ -213,11 +213,8 @@ class ColorHashTest {
 
             assertSame(template.lightness, reused.lightness)
             assertSame(template.saturation, reused.saturation)
-            listOf("lightnessPalette", "saturationPalette").forEach { name ->
-                val field = ColorHash::class.java.getDeclaredField(name)
-                field.isAccessible = true
-                assertSame(field.get(template), field.get(reused))
-            }
+            assertSame(template.lightnessSnapshot(), reused.lightnessSnapshot())
+            assertSame(template.saturationSnapshot(), reused.saturationSnapshot())
             assertEquals(expected.toHSL(), reused.toHSL())
             assertEquals(expected.toColor(), reused.toColor())
         }

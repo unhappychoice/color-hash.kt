@@ -13,11 +13,11 @@ class PaletteValidationTest {
         val values = CountingPalette()
         val shared = ColorHash("avatar", values, values)
         assertEquals(values.size, values.reads)
-        assertSame(shared.snapshot("lightnessPalette"), shared.snapshot("saturationPalette"))
+        assertSame(shared.lightnessSnapshot(), shared.saturationSnapshot())
 
         val distinct = ColorHash("avatar", values, CountingPalette())
         assertNotSame(distinct.lightness, distinct.saturation)
-        assertNotSame(distinct.snapshot("lightnessPalette"), distinct.snapshot("saturationPalette"))
+        assertNotSame(distinct.lightnessSnapshot(), distinct.saturationSnapshot())
     }
 
     @Test
@@ -38,12 +38,6 @@ class PaletteValidationTest {
 
         assertFalse(validation.hasOnlyUnitIntervalValues)
         assertFalse(validation.hasOnlyFiniteValues)
-    }
-
-    private fun ColorHash.snapshot(name: String): Any {
-        val field = ColorHash::class.java.getDeclaredField(name)
-        field.isAccessible = true
-        return checkNotNull(field.get(this))
     }
 
     private class CountingPalette : AbstractList<Double>() {

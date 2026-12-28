@@ -33,6 +33,81 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundFullySaturatedIntegerHues() {
+        repeat(60) { degree ->
+            val rising = Math.round(degree * 4.25).toInt()
+            val falling = Math.round((60 - degree) * 4.25).toInt()
+            val colors = listOf(
+                RGB(255, rising, 0), RGB(falling, 255, 0), RGB(0, 255, rising),
+                RGB(0, falling, 255), RGB(rising, 0, 255), RGB(255, 0, falling)
+            )
+            colors.forEachIndexed { sector, expected ->
+                assertSaturatedColor(60.0 * sector + degree, expected)
+            }
+        }
+    }
+
+    @Test
+    fun conversions_shouldRoundFullySaturatedEndpointsAroundHalfSteps() {
+        listOf(Math.nextDown(0.25), 0.25, Math.nextUp(0.25)).forEach { lightness ->
+            val q = if (lightness < 0.25) 127 else 128
+            assertSaturatedColor(11.0, RGB(q, 23, 0), lightness)
+            assertSaturatedColor(60.0, RGB(q, q, 0), lightness)
+        }
+        listOf(Math.nextDown(0.75), 0.75, Math.nextUp(0.75)).forEach { lightness ->
+            val p = if (lightness < 0.75) 127 else 128
+            assertSaturatedColor(11.0, RGB(255, 151, p), lightness)
+            assertSaturatedColor(120.0, RGB(p, 255, p), lightness)
+        }
+    }
+
+    @Test
+    fun conversions_shouldRoundPartiallySaturatedEndpointsAroundHalfSteps() {
+        // These adjacent saturations straddle the 25.5 and 229.5 channel thresholds.
+        assertColor(HSL(0.0, 0.6, 0.25), RGB(102, 26, 26))
+        assertColor(HSL(0.0, Math.nextUp(0.6), 0.25), RGB(102, 25, 25))
+        assertColor(HSL(0.0, 0.6, 0.75), RGB(229, 153, 153))
+        assertColor(HSL(0.0, Math.nextUp(0.6), 0.75), RGB(230, 153, 153))
+    }
+
+    @Test
+    fun conversions_shouldRoundHalfLightnessEndpointsAroundEveryHalfStep() {
+        val half = BigDecimal("0.5")
+        (0..254 step 2).forEach { threshold ->
+            val boundary = threshold / 255.0
+            val neighbors = listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary))
+            neighbors.filter { it >= 0.0 }.forEach { saturation ->
+                val chroma = BigDecimal(saturation) * half
+                val p = roundedChannel(half - chroma)
+                val q = roundedChannel(half + chroma)
+                assertColor(HSL(0.0, saturation, 0.5), RGB(q, p, p))
+                assertColor(HSL(30.0, saturation, 0.5), RGB(q, 128, p))
+                assertColor(HSL(60.0, saturation, 0.5), RGB(q, q, p))
+            }
+        }
+    }
+
+    @Test
+    fun conversions_shouldDistinguishSaturatedEndpointsFromNearbyInterpolation() {
+        assertSaturatedColor(Math.nextDown(60.0), RGB(128, 127, 0), 0.25)
+        assertSaturatedColor(Math.nextUp(60.0), RGB(127, 128, 0), 0.25)
+    }
+
+    @Test
+    fun conversions_shouldRoundFullySaturatedHalfStepsAndTheirNeighborsAcrossTurns() {
+        listOf(-360.0, 0.0, 720.0).forEach { turn ->
+            val rising = turn + 2.0
+            val falling = turn + 118.0
+            assertSaturatedColor(Math.nextDown(rising), RGB(255, 8, 0))
+            assertSaturatedColor(rising, RGB(255, 9, 0))
+            assertSaturatedColor(Math.nextUp(rising), RGB(255, 9, 0))
+            assertSaturatedColor(Math.nextDown(falling), RGB(9, 255, 0))
+            assertSaturatedColor(falling, RGB(9, 255, 0))
+            assertSaturatedColor(Math.nextUp(falling), RGB(8, 255, 0))
+        }
+    }
+
+    @Test
     fun toRGB_shouldRoundSectorMidpointsAndTheirNeighborsAcrossTurns() {
         listOf(-720.0, -360.0, 0.0, 720.0).forEach { turn ->
             assertMidpoint(turn + 30.0, 127, 128) { RGB(255, it, 0) }
@@ -62,18 +137,17 @@ class HSLTest {
     }
 
     @Test
-    fun toRGB_shouldPreserveInterpolationWhenHueRoundsOntoASectorBoundary() {
-        mapOf(
-            60.0 to RGB(230, 230, 25),
-            Math.nextUp(60.0) to RGB(229, 230, 25),
-            Math.nextDown(120.0) to RGB(26, 230, 25),
-            120.0 to RGB(25, 230, 25),
-            Math.nextUp(240.0) to RGB(26, 25, 230),
-            Math.nextDown(-60.0) to RGB(229, 25, 230),
-            -60.0 to RGB(230, 25, 230),
-            Math.nextUp(-60.0) to RGB(230, 25, 229)
-        ).forEach { (hue, expected) ->
-            assertEquals("Hue $hue", expected, HSL(hue, 0.8, 0.5).toRGB())
+    fun toRGB_shouldRoundSectorBoundariesAndTheirNeighborsAcrossTurns() {
+        listOf(-720.0, -360.0, 0.0, 720.0).forEach { turn ->
+            val red = RGB(230, 25, 25)
+            // The neighbors of zero are too close to change the rounded endpoint.
+            if (turn == 0.0) assertBoundary(turn, red, red, red)
+            else assertBoundary(turn, RGB(230, 25, 26), red, RGB(230, 26, 25))
+            assertBoundary(turn + 60.0, RGB(230, 229, 25), RGB(230, 230, 25), RGB(229, 230, 25))
+            assertBoundary(turn + 120.0, RGB(26, 230, 25), RGB(25, 230, 25), RGB(25, 230, 26))
+            assertBoundary(turn + 180.0, RGB(25, 230, 229), RGB(25, 230, 230), RGB(25, 229, 230))
+            assertBoundary(turn + 240.0, RGB(25, 26, 230), RGB(25, 25, 230), RGB(26, 25, 230))
+            assertBoundary(turn + 300.0, RGB(229, 25, 230), RGB(230, 25, 230), RGB(230, 25, 229))
         }
     }
 
@@ -114,7 +188,7 @@ class HSLTest {
         repeat(255) { lower ->
             val boundary = (lower + 0.5) / 255
             listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary)).forEach { lightness ->
-                val gray = (BigDecimal(lightness) * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
+                val gray = roundedChannel(BigDecimal(lightness))
                 val expected = RGB(gray, gray, gray)
                 val fixed = ColorHash("gray", listOf(lightness), listOf(0.0))
                 assertEquals("HSL lightness $lightness", expected, HSL(120.0, 0.0, lightness).toRGB())
@@ -152,6 +226,24 @@ class HSLTest {
         val red = RGB(255, 128, 128)
         assertEquals(red, HSL(0.0, 1.0, 0.75).toRGB())
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
+    }
+
+    private fun assertSaturatedColor(hue: Double, expected: RGB, lightness: Double = 0.5) {
+        assertColor(HSL(hue, 1.0, lightness), expected)
+    }
+
+    private fun roundedChannel(value: BigDecimal): Int =
+        (value * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
+
+    private fun assertColor(hsl: HSL, expected: RGB) {
+        assertEquals("$hsl", expected, hsl.toRGB())
+        assertEquals("$hsl", expected.toColor(), hsl.toColor())
+    }
+
+    private fun assertBoundary(hue: Double, below: RGB, at: RGB, above: RGB) {
+        assertEquals("Below $hue", below, HSL(Math.nextDown(hue), 0.8, 0.5).toRGB())
+        assertEquals("At $hue", at, HSL(hue, 0.8, 0.5).toRGB())
+        assertEquals("Above $hue", above, HSL(Math.nextUp(hue), 0.8, 0.5).toRGB())
     }
 
     private fun assertMidpoint(hue: Double, below: Int, above: Int, rgb: (Int) -> RGB) {
