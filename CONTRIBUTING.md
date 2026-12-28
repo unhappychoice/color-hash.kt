@@ -16,6 +16,8 @@ Run commands from the repository root. The Gradle wrapper uses the version pinne
 
 Run the same checks as [CI](.github/workflows/ci.yml) from the repository root.
 
+<!-- checked-example: local-checks -->
+
 ```sh
 ./scripts/check.sh
 ```

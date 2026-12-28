@@ -26,11 +26,21 @@ POM
 repository_settings() {
     extract_example "$1" "$2" groovy > "$test_dir/example.gradle" || return 1
     # Model the app's existing repositories with files so resolution stays offline.
-    sed -e "/^    repositories {/a\\
-        maven { url = uri('../existing') }" \
-        -e '/^        google()$/d' \
-        -e '/^        mavenCentral()$/d' \
-        -e 's|https://jitpack.io|../designated|' "$test_dir/example.gradle"
+    awk -v existing="maven { url = uri('../existing') }" '
+        /^[[:blank:]]*repositories[[:blank:]]*[{][[:blank:]]*$/ {
+            print
+            indent = substr($0, 1, index($0, "repositories") - 1)
+            print indent indent existing
+            injected++
+            next
+        }
+        /^[[:blank:]]*(google|mavenCentral)[(][)][[:blank:]]*$/ { next }
+        { sub(/https:\/\/jitpack[.]io/, "../designated"); print }
+        END { exit injected != 1 }
+    ' "$test_dir/example.gradle" || {
+        printf "%s: checked example '%s': expected to inject ../existing into exactly one repositories block\n" "$2" "$1" >&2
+        return 1
+    }
 }
 
 verify_installation() {
@@ -60,15 +70,22 @@ expect_failure() {
 }
 
 marker='<!-- checked-example: sample -->'
-example=$(printf '%s\n' "$marker" '```groovy' 'dependencyResolutionManagement {}' '```')
 decoy=$(printf '%s\n' '```groovy' 'dependencies {}' '```')
-printf '%s\n' '## Installation' "$example" "$decoy" > "$test_dir/original.md"
-printf '%s\n' "$decoy" '## Install the library' '### JitPack' "$example" > "$test_dir/edited.md"
-repository_settings sample "$test_dir/original.md" > "$test_dir/original.gradle"
-repository_settings sample "$test_dir/edited.md" > "$test_dir/edited.gradle"
-printf '%s\n' 'dependencyResolutionManagement {}' | cmp - "$test_dir/original.gradle"
-cmp "$test_dir/original.gradle" "$test_dir/edited.gradle"
+for indent in '  ' '    ' "$(printf '\t')"; do
+    example=$(printf '%s\n' "$marker" '```groovy' 'dependencyResolutionManagement {' \
+        "${indent}repositories {" "${indent}${indent}google()" "${indent}${indent}mavenCentral()" \
+        "${indent}}" '}' '```')
+    printf '%s\n' '## Installation' "$example" "$decoy" > "$test_dir/original.md"
+    printf '%s\n' "$decoy" '## Install the library' '### JitPack' "$example" > "$test_dir/edited.md"
+    repository_settings sample "$test_dir/original.md" > "$test_dir/original.gradle"
+    repository_settings sample "$test_dir/edited.md" > "$test_dir/edited.gradle"
+    printf '%s\n' 'dependencyResolutionManagement {' "${indent}repositories {" \
+        "${indent}${indent}maven { url = uri('../existing') }" "${indent}}" '}' | cmp - "$test_dir/original.gradle"
+    cmp "$test_dir/original.gradle" "$test_dir/edited.gradle"
+done
 
+printf '%s\n' "$marker" '```groovy' 'dependencyResolutionManagement {}' '```' |
+    expect_failure 'expected to inject ../existing into exactly one repositories block'
 printf '%s\n' "$decoy" | expect_failure 'missing marker'
 printf '%s\n' "$example" "$example" | expect_failure 'duplicate marker'
 for body in '' '```kotlin\nrepositories {}\n```' '```groovy\n \t\n```' '```groovy\nrepositories {}'; do

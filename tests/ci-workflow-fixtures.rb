@@ -84,16 +84,33 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     FileUtils.cp(File.join(root, file), File.join(dir, file))
   end
 
+  validate_pages = lambda do |error, &change|
+    pages = YAML.safe_load_file(File.join(root, pages_path))
+    change.call(pages)
+    File.write(File.join(dir, pages_path), YAML.dump(pages))
+    check.call(error)
+  end
+
   [
     ['run', 'python -m mkdocs build', { 'run' => 'python -m mkdocs build --strict --site-dir build/docs' },
      'Missing required step: python -m mkdocs build --strict --site-dir _site'],
     ['uses', 'actions/upload-pages-artifact@', { 'with' => { 'path' => 'build/docs' } },
      'Expected Pages to upload _site']
   ].each do |field, prefix, change, error|
-    fixture = YAML.safe_load_file(File.join(root, pages_path))
-    step = fixture.dig('jobs', 'build', 'steps').find { |candidate| candidate[field]&.start_with?(prefix) }
-    step.merge!(change)
-    File.write(File.join(dir, pages_path), YAML.dump(fixture))
-    check.call(error)
+    validate_pages.call(error) do |pages|
+      build_steps = pages.dig('jobs', 'build', 'steps')
+      build_steps.find { |step| step[field]&.start_with?(prefix) }.merge!(change)
+    end
+  end
+
+  %w[pull_request push].each do |event|
+    error = "Expected documentation #{event} on master"
+    validate_pages.call(error) { |pages| pages.fetch('on').delete(event) }
+    validate_pages.call(error) { |pages| pages.fetch('on').fetch(event)['branches'] = ['other'] }
+    %w[docs/** mkdocs.yml requirements.txt .github/workflows/pages.yml].each do |input|
+      validate_pages.call("Expected documentation #{event} paths") do |pages|
+        pages.fetch('on').fetch(event).fetch('paths').delete(input)
+      end
+    end
   end
 end

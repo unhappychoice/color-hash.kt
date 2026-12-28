@@ -62,6 +62,23 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundHalfLightnessEndpointsAroundEveryHalfStep() {
+        val half = BigDecimal("0.5")
+        (0..254 step 2).forEach { threshold ->
+            val boundary = threshold / 255.0
+            val neighbors = listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary))
+            neighbors.filter { it >= 0.0 }.forEach { saturation ->
+                val chroma = BigDecimal(saturation) * half
+                val p = roundedChannel(half - chroma)
+                val q = roundedChannel(half + chroma)
+                assertColor(HSL(0.0, saturation, 0.5), RGB(q, p, p))
+                assertColor(HSL(30.0, saturation, 0.5), RGB(q, 128, p))
+                assertColor(HSL(60.0, saturation, 0.5), RGB(q, q, p))
+            }
+        }
+    }
+
+    @Test
     fun conversions_shouldDistinguishSaturatedEndpointsFromNearbyInterpolation() {
         assertSaturatedColor(Math.nextDown(60.0), RGB(128, 127, 0), 0.25)
         assertSaturatedColor(Math.nextUp(60.0), RGB(127, 128, 0), 0.25)
@@ -162,7 +179,7 @@ class HSLTest {
         repeat(255) { lower ->
             val boundary = (lower + 0.5) / 255
             listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary)).forEach { lightness ->
-                val gray = (BigDecimal(lightness) * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
+                val gray = roundedChannel(BigDecimal(lightness))
                 val expected = RGB(gray, gray, gray)
                 val fixed = ColorHash("gray", listOf(lightness), listOf(0.0))
                 assertEquals("HSL lightness $lightness", expected, HSL(120.0, 0.0, lightness).toRGB())
@@ -203,7 +220,13 @@ class HSLTest {
     }
 
     private fun assertSaturatedColor(hue: Double, expected: RGB, lightness: Double = 0.5) {
-        val hsl = HSL(hue, 1.0, lightness)
+        assertColor(HSL(hue, 1.0, lightness), expected)
+    }
+
+    private fun roundedChannel(value: BigDecimal): Int =
+        (value * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
+
+    private fun assertColor(hsl: HSL, expected: RGB) {
         assertEquals("$hsl", expected, hsl.toRGB())
         assertEquals("$hsl", expected.toColor(), hsl.toColor())
     }
