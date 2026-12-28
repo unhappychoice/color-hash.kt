@@ -62,6 +62,15 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundPartiallySaturatedEndpointsAroundHalfSteps() {
+        // These adjacent saturations straddle the 25.5 and 229.5 channel thresholds.
+        assertColor(HSL(0.0, 0.6, 0.25), RGB(102, 26, 26))
+        assertColor(HSL(0.0, Math.nextUp(0.6), 0.25), RGB(102, 25, 25))
+        assertColor(HSL(0.0, 0.6, 0.75), RGB(229, 153, 153))
+        assertColor(HSL(0.0, Math.nextUp(0.6), 0.75), RGB(230, 153, 153))
+    }
+
+    @Test
     fun conversions_shouldRoundHalfLightnessEndpointsAroundEveryHalfStep() {
         val half = BigDecimal("0.5")
         (0..254 step 2).forEach { threshold ->
