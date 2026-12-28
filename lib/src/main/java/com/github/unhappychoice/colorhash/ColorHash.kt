@@ -69,11 +69,8 @@ class ColorHash private constructor(
             }
 
             val available = AvailableSwatches(swatches.size, distinctIds.size)
-            var remaining = swatches.size
             return distinctIds.sorted().associateWith { id ->
-                val start = if (remaining == 1) 0 else hashIndex(bkdrHash(id), swatches.size)
-                remaining--
-                swatches[available.takeFrom(start)]
+                swatches[available.takeFrom { hashIndex(bkdrHash(id), swatches.size) }]
             }
         }
     }
@@ -154,15 +151,18 @@ private class HueRangeSnapshot(private val ranges: List<HueRange>) :
     override fun get(index: Int): HueRange = ranges[index]
 }
 
-private class AvailableSwatches(private val size: Int, assignmentCount: Int) {
+internal class AvailableSwatches(private val size: Int, assignmentCount: Int) {
+    private var remaining = size
+
     // Keep the compact array for denser batches, where map entries cost more per index.
     private val dense = if (assignmentCount > size / 16) IntArray(size + 1) { it } else null
     private val sparse = if (dense == null) HashMap<Int, Int>() else null
 
-    fun takeFrom(start: Int): Int {
-        val candidate = find(start)
+    inline fun takeFrom(start: () -> Int): Int {
+        val candidate = find(if (remaining == 1) 0 else start())
         val index = if (candidate == size) find(0) else candidate
         setSuccessor(index, find(index + 1))
+        remaining--
         return index
     }
 
