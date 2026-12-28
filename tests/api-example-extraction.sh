@@ -97,6 +97,11 @@ crlf_version=$(to_crlf < docs/getting-started.md | extract_release_version)
 test -n "$version"
 test "$crlf_version" = "$version"
 
+for module in 'com-github.unhappychoice:color-hash.kt' 'com.github-unhappychoice:color-hash.kt' 'com.github.unhappychoice:color-hash-kt'; do
+    extracted=$(printf "    implementation '%s:0.2.0'\n" "$module" | extract_release_version)
+    test -z "$extracted"
+done
+
 checkout=$(extract_source_checkout < README.md)
 crlf_checkout=$(to_crlf < README.md | extract_source_checkout)
 test "${#checkout}" -eq 40
@@ -109,6 +114,11 @@ for entry in 'newer-source docs/api-reference.md' 'fixed-rgb-source docs/api-ref
     crlf_revision=$(to_crlf < "$markdown" | extract_source_revision "$label")
     test -n "$revision"
     test "$crlf_revision" = "$revision"
+done
+
+for repository in 'github-com/unhappychoice/color-hash.kt' 'github.com/unhappychoice/color-hash-kt'; do
+    extracted=$(printf '[avatar-source]: https://%s/tree/%s\n' "$repository" "$revision" | extract_source_revision avatar-source)
+    test -z "$extracted"
 done
 
 fixture 'Usage' 'For an initials avatar,' |
