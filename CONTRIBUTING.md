@@ -28,7 +28,7 @@ Pull requests and pushes to `master` run the same build, lint, test, and coverag
 
 To run individual checks, use the same commands as CI.
 
-- Shell lint (warnings and errors, including unassigned uppercase variables): `shellcheck --shell=sh --severity=warning --enable=check-unassigned-uppercase --external-sources scripts/*.sh tests/*.sh`
+- Shell lint (info and above, including unassigned uppercase variables): `shellcheck --shell=sh --severity=info --enable=check-unassigned-uppercase --external-sources scripts/*.sh tests/*.sh`
 - Android lint: `./gradlew :lib:lintDebug`
 - Formatting check: `./gradlew spotlessCheck`
 - Apply formatting fixes: `./gradlew spotlessApply`

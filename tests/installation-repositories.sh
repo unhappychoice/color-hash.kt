@@ -88,6 +88,7 @@ printf '%s\n' "$marker" '```groovy' 'dependencyResolutionManagement {}' '```' |
     expect_failure 'expected to inject ../existing into exactly one repositories block'
 printf '%s\n' "$decoy" | expect_failure 'missing marker'
 printf '%s\n' "$example" "$example" | expect_failure 'duplicate marker'
+# shellcheck disable=SC2016  # Literal Markdown fences.
 for body in '' '```kotlin\nrepositories {}\n```' '```groovy\n \t\n```' '```groovy\nrepositories {}'; do
     printf '%s\n%b\n' "$marker" "$body" | expect_failure 'missing, empty, or unclosed Groovy fence'
 done
