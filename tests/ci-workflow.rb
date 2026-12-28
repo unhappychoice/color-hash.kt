@@ -172,8 +172,14 @@ build = pages.fetch('build')
     checkouts.one? && checkouts.first.dig('with', 'persist-credentials') == false
 end
 
-abort 'Expected pull requests to build documentation' unless
-  documentation.dig('on', 'pull_request', 'branches') == ['master'] && !build.key?('if')
+documentation_paths = %w[docs/** mkdocs.yml requirements.txt .github/workflows/pages.yml]
+%w[pull_request push].each do |event|
+  trigger = documentation.dig('on', event)
+  abort "Expected documentation #{event} on master" unless trigger&.dig('branches') == ['master']
+  abort "Expected documentation #{event} paths to match the contributor guide" unless
+    trigger['paths']&.sort == documentation_paths.sort
+end
+abort 'Expected the documentation build to run unconditionally' unless unconditional?(build)
 steps = build.fetch('steps')
 python_setup = steps.find { |step| step['uses']&.start_with?('actions/setup-python@') }
 abort 'Expected the documentation build to cache pip dependencies using requirements.txt' unless

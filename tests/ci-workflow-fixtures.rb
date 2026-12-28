@@ -83,4 +83,22 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     check.call("#{name} step to propagate failures")
     FileUtils.cp(File.join(root, file), File.join(dir, file))
   end
+
+  validate_pages = lambda do |error, &change|
+    pages = YAML.safe_load_file(File.join(root, pages_path))
+    change.call(pages.fetch('on'))
+    File.write(File.join(dir, pages_path), YAML.dump(pages))
+    check.call(error)
+  end
+
+  %w[pull_request push].each do |event|
+    error = "Expected documentation #{event} on master"
+    validate_pages.call(error) { |events| events.delete(event) }
+    validate_pages.call(error) { |events| events.fetch(event)['branches'] = ['other'] }
+    %w[docs/** mkdocs.yml requirements.txt .github/workflows/pages.yml].each do |input|
+      validate_pages.call("Expected documentation #{event} paths") do |events|
+        events.fetch(event).fetch('paths').delete(input)
+      end
+    end
+  end
 end
