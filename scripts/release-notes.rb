@@ -123,7 +123,7 @@ def markdown_line(line, lists, depth, standalone)
     break unless marker
 
     # Fence continuation lines repeat quote markers but replace list markers with spaces.
-    prefix << " {#{offset}} {0,3}> ?"
+    prefix << " {#{offset}} {0,3}> ?+"
     text = marker.post_match
     quotes += 1
   end
