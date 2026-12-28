@@ -18,6 +18,16 @@ Dir.mktmpdir('release-notes', root) do |dir|
   changelog = File.join(dir, 'CHANGELOG.md')
   heading = '## [1.2.3](https://example.com/release)'
   next_release = "## [1.2.2](url)\n\n- Older fix\n"
+  sections = File.read(File.join(root, 'CHANGELOG.md')).split(/^## /)
+  palette_notes = sections.find { |section| section.include?('docs/api-reference.md#fixed-rgb-palettes') }
+  abort 'Expected a changelog section linking to the fixed RGB palettes' unless palette_notes
+
+  File.write(changelog, palette_notes.sub(/\A.*/, heading))
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  api_reference = 'https://github.com/unhappychoice/color-hash.kt/blob/master/docs/api-reference.md#fixed-rgb-palettes'
+  abort 'Expected an absolute API reference link in the release summary' unless
+    status.success? && notes.include?("[API reference](#{api_reference})")
+
   (1..3).each do |count|
     opener = '\\' * count + '<!--'
     body = count.odd? ? "- Render #{opener} literally.\n" : "- Shipped #{opener}\n## Draft\n-->\n"
