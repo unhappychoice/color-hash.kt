@@ -137,26 +137,35 @@ end
 
 def documented_checks_match?(guide, command)
   normalized = guide.gsub("\r\n", "\n")
-  normalized[/^## Run the checks\n[^#]*?^```sh\n(.*?)^```/m, 1]&.strip == command
+  normalized[/^<!-- checked-example: local-checks -->\n+```sh\n(.*?)^```[ \t]*$/m, 1]&.strip == command
+end
+
+def documented_compiler?(guide, version_key)
+  guide.split(/\r?\n(?:\r?\n|\d+\. )/).any? do |item|
+    item.include?("`#{version_key}`") && item.match?(%r{\[[^\]]+\]\(\.github/workflows/ci\.yml\)})
+  end
 end
 
 check_command = check_step.fetch('run')
 ["\n", "\r\n"].each do |eol|
-  guide = ->(command) { ['## Run the checks', '', '```sh', command, '```'].join(eol) }
-  abort "Expected the check command with #{eol.inspect} line endings" unless
-    documented_checks_match?(guide.call('./scripts/check.sh'), check_command)
-  abort 'Expected a changed command to fail' if documented_checks_match?(guide.call('./gradlew test'), check_command)
-  abort 'Expected a missing command to fail' if documented_checks_match?(guide.call(''), check_command)
-end
+  guide = ['## Run project checks', '', '<!-- checked-example: local-checks -->', '',
+           '```sh', check_command, '```'].join(eol)
+  abort "Expected renamed checks heading with #{eol.inspect} line endings" unless
+    documented_checks_match?(guide, check_command)
+  changed = guide.sub(check_command, './gradlew test')
+  unrelated = ['```sh', check_command, '```'].join(eol)
+  abort 'Expected a changed command to fail' if documented_checks_match?([changed, unrelated].join(eol), check_command)
+  abort 'Expected a missing command to fail' if documented_checks_match?(guide.sub(check_command, ''), check_command)
 
-def documented_compiler?(guide, version_key)
-  guide.include?("Install the Kotlin compiler version specified by `#{version_key}` in [CI](.github/workflows/ci.yml)")
+  setup = ['1. Use the Kotlin compiler version from [the workflow](.github/workflows/ci.yml)',
+           "   specified by `#{version_key}`.", '2. See [CI](.github/workflows/ci.yml).'].join(eol)
+  abort 'Expected reworded compiler instructions to pass' unless documented_compiler?(setup, version_key)
+  abort 'Expected a stale compiler version to fail' if documented_compiler?(setup.sub(version_key, '2.4.0'), version_key)
+  abort 'Expected a stale compiler workflow to fail' if documented_compiler?(setup.sub('ci.yml', 'pages.yml'), version_key)
 end
 
 guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
 abort 'Expected the contributor guide to reference the CI compiler version' unless documented_compiler?(guide, version_key)
-abort 'Expected a stale compiler version in the contributor guide to fail validation' if
-  documented_compiler?(guide.sub(version_key, '2.4.0'), version_key)
 abort 'Expected the documented local checks to match CI' unless documented_checks_match?(guide, check_command)
 
 documentation = YAML.safe_load_file(File.expand_path('../.github/workflows/pages.yml', __dir__))
