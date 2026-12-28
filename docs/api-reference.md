@@ -117,6 +117,20 @@ val colors = listOf("id-1", "id-2").map { id ->
 
 Import `com.github.unhappychoice.colorhash.toColor` to use `"hex color".toColor()`, which applies the default constructor options.
 
+### Callable references to `toRGB`
+
+In `0.2.0`, Kotlin can infer the type of `val convert = ColorHash::toRGB` because only `toRGB()` exists. With the `toRGB(palette)` overload, the reference is ambiguous without an expected type. On both versions, use a function type that takes only the `ColorHash` receiver to select `toRGB()`.
+
+<!-- checked-example: rgb-reference -->
+
+```kotlin
+import com.github.unhappychoice.colorhash.ColorHash
+import com.github.unhappychoice.colorhash.RGB
+
+val convert: (ColorHash) -> RGB = ColorHash::toRGB
+val color = convert(ColorHash("user-42"))
+```
+
 ## Fixed RGB palettes
 
 The list example requires `toRGB(palette)`, available in [source revision `5a794b2`][fixed-rgb-source]. Version `0.2.0` provides the zero-argument `toRGB()` method for converting the generated HSL color to RGB.
