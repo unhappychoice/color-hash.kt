@@ -1,5 +1,7 @@
 package com.github.unhappychoice.colorhash
 
+import java.util.Collections
+
 /** An immutable snapshot of ordered RGB swatches. Copying takes O(n), and indexed access takes O(1). */
 class PreparedRGBPalette(values: List<RGB>) : AbstractList<RGB>(), RandomAccess {
     override val size: Int
@@ -10,7 +12,8 @@ class PreparedRGBPalette(values: List<RGB>) : AbstractList<RGB>(), RandomAccess 
     private val snapshot = ArrayList(values)
 
     internal val cachedDistinctSwatches: List<RGB> by lazy {
-        deduplicate(reuseIfDistinct = true)
+        val swatches = deduplicate(reuseIfDistinct = true)
+        if (swatches === this) this else Collections.unmodifiableList(swatches)
     }
 }
 

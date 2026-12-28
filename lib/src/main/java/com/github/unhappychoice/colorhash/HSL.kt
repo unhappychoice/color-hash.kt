@@ -37,9 +37,9 @@ internal inline fun <T> withRGBChannels(
 
     val wrappedHue = hue.mod(360.0)
 
-    val red = channel(wrappedHue + 120.0, p, q, hue, lightness)
-    val green = channel(wrappedHue, p, q, hue, lightness)
-    val blue = channel(wrappedHue - 120.0, p, q, hue, lightness)
+    val red = channel(wrappedHue + 120.0, p, q, hue, saturation, lightness)
+    val green = channel(wrappedHue, p, q, hue, saturation, lightness)
+    val blue = channel(wrappedHue - 120.0, p, q, hue, saturation, lightness)
     if (red >= 0 && green >= 0 && blue >= 0) {
         return convert(red, green, blue)
     }
@@ -61,7 +61,14 @@ private const val EXACT_HUE = -1
 private const val EXACT_P = -2
 private const val EXACT_Q = -3
 
-private fun channel(hue: Double, p: Double, q: Double, originalHue: Double, lightness: Double): Int {
+private fun channel(
+    hue: Double,
+    p: Double,
+    q: Double,
+    originalHue: Double,
+    saturation: Double,
+    lightness: Double
+): Int {
     val wrappedHue = when {
         hue < 0.0 -> hue + 360.0
         hue > 360.0 -> hue - 360.0
@@ -74,10 +81,12 @@ private fun channel(hue: Double, p: Double, q: Double, originalHue: Double, ligh
         wrappedHue < 240.0 -> p + (q - p) * ((240.0 - wrappedHue) / 60.0)
         else -> p
     }
-    return roundChannel(value) {
-        when {
+    return roundChannel(value) { lower ->
+        val result = when {
             wrappedHue > 60.0 && wrappedHue < 180.0 -> EXACT_Q
             wrappedHue > 240.0 && wrappedHue < 360.0 -> EXACT_P
+            // At 255/60 per degree, integer hues land on quarter steps, so a near tie is exact.
+            saturation == 1.0 && lightness == 0.5 && originalHue == floor(originalHue) -> lower + 1
             // Wrapping and offsets can round adjacent hues onto a boundary or midpoint.
             else -> when (abs(originalHue % 60.0)) {
                 0.0 -> if (wrappedHue in 60.0..180.0) EXACT_Q else EXACT_P
@@ -85,7 +94,25 @@ private fun channel(hue: Double, p: Double, q: Double, originalHue: Double, ligh
                 else -> EXACT_HUE
             }
         }
+        if (lightness == 0.5) return@roundChannel when (result) {
+            EXACT_P -> halfLightnessEndpoint(lower, -saturation)
+            EXACT_Q -> halfLightnessEndpoint(lower, saturation)
+            else -> result
+        }
+        // At full saturation only the nonzero p or the subunit q can be near a half step.
+        if (saturation != 1.0) result else when (result) {
+            EXACT_P -> grayscaleChannel(2.0 * lightness - 1.0)
+            EXACT_Q -> grayscaleChannel(2.0 * lightness)
+            else -> result
+        }
     }
+}
+
+private fun halfLightnessEndpoint(lower: Int, signedSaturation: Double): Int {
+    // For (1 ± s) / 2, round up when 255 * (±s) >= 2 * lower - 254.
+    // Scaling by 256 and subtracting the nearby threshold are exact.
+    val threshold = 2 * lower - 254
+    return if (256 * signedSaturation - threshold >= signedSaturation) lower + 1 else lower
 }
 
 private inline fun roundChannel(value: Double, exact: (Int) -> Int): Int {

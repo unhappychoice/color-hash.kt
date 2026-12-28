@@ -69,6 +69,16 @@ check_setup() {
     printf '%s\n' "$@" | diff -u - "$LOG"
 }
 
+for variable in RUNNER_TEMP KOTLIN_COMPILER_VERSION GITHUB_PATH; do
+    : > "$LOG"
+    if env RUNNER_TEMP="$test_dir" "$variable=" sh scripts/setup-kotlin-compiler.sh 2> "$test_dir/error"; then
+        echo "Expected setup to reject empty $variable" >&2
+        exit 1
+    fi
+    grep -Fq "$variable" "$test_dir/error"
+    test ! -s "$LOG"
+done
+
 check_setup uncached curl sha256sum unzip
 check_setup cached sha256sum unzip
 check_setup corrupt sha256sum

@@ -40,7 +40,7 @@ compile_library() (
 compile_examples() (
     name=$1
     shift
-    "${KOTLINC:-kotlinc}" -classpath "$test_dir/$name-library.jar:$android_jar" \
+    "${KOTLINC:-kotlinc}" -Werror -classpath "$test_dir/$name-library.jar:$android_jar" \
         -d "$test_dir/$name.jar" "$@"
 )
 
@@ -72,6 +72,20 @@ write_example first "$fixture/examples.md" > "$fixture/First.kt"
 write_example second "$fixture/examples.md" > "$fixture/Second.kt"
 compile_library fixture "$fixture"
 compile_examples fixture "$fixture/First.kt" "$fixture/Second.kt"
+cat > "$fixture/Warning.kt" <<'KOTLIN'
+@Deprecated("Use first instead")
+fun legacyValue() = 1
+val value = legacyValue()
+KOTLIN
+if compile_examples fixture "$fixture/Warning.kt" 2> "$fixture/errors"; then
+    echo "Expected Kotlin warnings to fail example compilation" >&2
+    exit 1
+fi
+grep -i 'legacyValue.*deprecated' "$fixture/errors" > /dev/null || {
+    cat "$fixture/errors" >&2
+    exit 1
+}
+
 echo 'val selectedColor = color' >> "$fixture/Second.kt"
 if compile_examples fixture "$fixture/First.kt" "$fixture/Second.kt" 2> "$fixture/errors"; then
     echo "Examples must not implicitly access declarations in other snippets" >&2
@@ -97,6 +111,13 @@ grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" READ
 build_revision "$version" release
 write_example readme-usage README.md > "$test_dir/ReadmeExample.kt"
 write_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
+write_example rgb-reference "$api_reference" > "$test_dir/RgbReference.kt"
+cat >> "$test_dir/RgbReference.kt" <<'KOTLIN'
+
+fun main() {
+    check(color == ColorHash("user-42").toRGB())
+}
+KOTLIN
 write_example android-view "$getting_started" > "$test_dir/ViewExample.kt"
 write_example wrapped-hue "$api_reference" > "$test_dir/HueExample.kt"
 write_example large-hue-endpoints "$api_reference" > "$test_dir/Endpoints.kt"
@@ -157,9 +178,11 @@ fun main() {
 }
 KOTLIN
 compile_examples release -include-runtime \
+    "$test_dir/RgbReference.kt" \
     "$test_dir/FixedHslChecks.kt" "$test_dir/ReleaseChecks.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/Endpoints.kt" "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 run_examples release ReleaseChecksKt
+run_examples release examples.rgb_reference.RgbReferenceKt
 run_examples release FixedHslChecksKt '#00ff7f' 0.35 0.35
 
 revision=$(extract_source_revision newer-source < "$api_reference")
@@ -213,9 +236,11 @@ compile_examples fixed -include-runtime \
 pinned_output=$(run_examples fixed FixedPaletteChecksKt)
 compile_library current-fixed .
 compile_examples current-fixed -include-runtime \
+    "$test_dir/RgbReference.kt" \
     "$test_dir/EndpointChecks.kt" "$test_dir/Endpoints.kt" \
     "$test_dir/FixedPaletteChecks.kt" "$test_dir/FixedPaletteExample.kt" "$test_dir/FixedHslChecks.kt"
 run_examples current-fixed EndpointChecksKt
+run_examples current-fixed examples.rgb_reference.RgbReferenceKt
 run_examples current-fixed FixedHslChecksKt '#00ff80' 0.5 0.65
 current_output=$(run_examples current-fixed FixedPaletteChecksKt)
 check_fixed_rgb_outputs "$test_dir/FixedPaletteExample.kt" "$pinned_output" "$current_output"
