@@ -29,6 +29,8 @@ dependencyResolutionManagement {
 
 Add the library to your app module's `build.gradle` and sync the project with Gradle.
 
+<!-- checked-example: getting-started-dependency -->
+
 ```groovy
 dependencies {
     implementation 'com.github.unhappychoice:color-hash.kt:0.2.0'

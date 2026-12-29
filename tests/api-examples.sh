@@ -50,6 +50,8 @@ run_examples() {
     java -cp "$classpath" "$@"
 }
 
+version=$(documented_release_version "$getting_started" README.md)
+
 fixture="$test_dir/fixture"
 mkdir -p "$fixture/$main_dir/java/example/nested" "$fixture/$main_dir/kotlin/example/nested" \
     "$fixture/lib/src/test/kotlin"
@@ -106,8 +108,6 @@ grep -Ei 'cannot access.*hidden.*internal' "$fixture/errors" > /dev/null || {
     exit 1
 }
 
-version=$(extract_release_version < "$getting_started")
-grep -Fq "implementation 'com.github.unhappychoice:color-hash.kt:$version'" README.md
 build_revision "$version" release
 write_example readme-usage README.md > "$test_dir/ReadmeExample.kt"
 write_example hex-color "$api_reference" > "$test_dir/HexExample.kt"

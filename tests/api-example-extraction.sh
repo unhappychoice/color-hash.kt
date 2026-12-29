@@ -94,14 +94,61 @@ done
 preserved=$(printf '<!-- checked-example: initials-avatar -->\n```kotlin \t\n\tval initials = "AL" \t\n```\t \n' | extract)
 test "$preserved" = "$(printf '\tval initials = "AL" \t')"
 
-version=$(extract_release_version < docs/getting-started.md)
-crlf_version=$(to_crlf < docs/getting-started.md | extract_release_version)
+guide="$test_dir/getting-started.md"
+readme="$test_dir/README.md"
+module_id=com.github.unhappychoice:color-hash.kt
+
+dependency_fixture() {
+    printf '<!-- checked-example: %s-dependency -->\n\n' "$1"
+    # shellcheck disable=SC2016  # Literal Markdown fences.
+    printf '```groovy\ndependencies {\n%s\n}\n```\n' "$2"
+}
+
+expect_release_failure() {
+    if diagnostic=$(documented_release_version "$guide" "$readme" 2>&1); then
+        printf 'Expected release version check to fail with %s\n' "$1" >&2
+        return 1
+    fi
+    printf '%s\n' "$diagnostic" | grep -Fq "$1"
+}
+
+version=$(documented_release_version docs/getting-started.md README.md)
 test -n "$version"
-test "$crlf_version" = "$version"
+for convert in cat to_crlf; do
+    {
+        cat docs/getting-started.md
+        printf "\nimplementation '%s:0.1.0'\n" "$module_id"
+    } | "$convert" > "$guide"
+    "$convert" < README.md > "$readme"
+    selected=$(documented_release_version "$guide" "$readme")
+    test "$selected" = "$version"
+
+    {
+        dependency_fixture readme "implementation '$module_id:0.1.0'"
+        printf "\nOld syntax: implementation '%s:%s'\n" "$module_id" "$version"
+    } | "$convert" > "$readme"
+    expect_release_failure "Release dependency mismatch: $guide uses $version, $readme uses 0.1.0"
+done
+
+prefix="README.md: checked example 'readme-dependency':"
+: > "$readme"
+expect_release_failure "$prefix missing marker"
+echo '<!-- checked-example: readme-dependency -->' > "$readme"
+expect_release_failure "$prefix missing, empty, or unclosed Groovy fence"
+declaration="implementation '$module_id:0.2.0'"
+dependency_fixture readme "$declaration" > "$readme"
+dependency_fixture readme "$declaration" >> "$readme"
+expect_release_failure "$prefix duplicate marker"
 
 for module in 'com-github.unhappychoice:color-hash.kt' 'com.github-unhappychoice:color-hash.kt' 'com.github.unhappychoice:color-hash-kt'; do
-    extracted=$(printf "    implementation '%s:0.2.0'\n" "$module" | extract_release_version)
-    test -z "$extracted"
+    dependency_fixture readme "implementation '$module:0.2.0'" > "$readme"
+    expect_release_failure "$prefix expected a dependencies block"
+done
+
+for invalid in '' "implementation '$module_id:0.2'" "implementation '$module_id:01.2.3'" "$declaration
+$declaration"; do
+    dependency_fixture readme "$invalid" > "$readme"
+    expect_release_failure "$prefix expected a dependencies block"
 done
 
 checkout=$(extract_source_checkout < README.md)
