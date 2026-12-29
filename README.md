@@ -78,6 +78,8 @@ dependencyResolutionManagement {
 
 Add the dependency to your Android app module's `build.gradle` (for example, `app/build.gradle`) and sync Gradle.
 
+<!-- checked-example: readme-dependency -->
+
 ```groovy
 dependencies {
     implementation 'com.github.unhappychoice:color-hash.kt:0.2.0'
