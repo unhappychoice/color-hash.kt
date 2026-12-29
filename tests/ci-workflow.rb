@@ -128,6 +128,7 @@ end
   'project check step' => check_step,
   'release notes step' => notes_step,
   'Codecov upload step' => upload_report,
+  'Codecov upload job' => codecov,
   'test job' => job
 }.each do |name, config|
   abort "Expected the #{name} to propagate failures" unless propagates_failure?(config)
@@ -189,6 +190,7 @@ documentation_paths = %w[docs/** mkdocs.yml requirements.txt .github/workflows/p
     trigger['paths']&.sort == documentation_paths.sort
 end
 abort 'Expected the documentation build to run unconditionally' unless unconditional?(build)
+abort 'Expected the documentation build job to propagate failures' unless propagates_failure?(build)
 steps = build.fetch('steps')
 python_setup = steps.find { |step| step['uses']&.start_with?('actions/setup-python@') }
 abort 'Expected the documentation build to cache pip dependencies using requirements.txt' unless
