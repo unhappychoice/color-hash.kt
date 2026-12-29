@@ -99,6 +99,11 @@ private fun channel(
             EXACT_Q -> halfLightnessEndpoint(lower, saturation)
             else -> result
         }
+        if (saturation == 0.5) return@roundChannel when (result) {
+            EXACT_P -> halfSaturationEndpoint(lower, lightness, isUpper = false)
+            EXACT_Q -> halfSaturationEndpoint(lower, lightness, isUpper = true)
+            else -> result
+        }
         // At full saturation only the nonzero p or the subunit q can be near a half step.
         if (saturation != 1.0) result else when (result) {
             EXACT_P -> grayscaleChannel(2.0 * lightness - 1.0)
@@ -113,6 +118,22 @@ private fun halfLightnessEndpoint(lower: Int, signedSaturation: Double): Int {
     // Scaling by 256 and subtracting the nearby threshold are exact.
     val threshold = 2 * lower - 254
     return if (256 * signedSaturation - threshold >= signedSaturation) lower + 1 else lower
+}
+
+private fun halfSaturationEndpoint(lower: Int, lightness: Double, isUpper: Boolean): Int {
+    // Twice the endpoint is L or 3L below half lightness, and 3L - 1 or L + 1 above.
+    val scale = if (isUpper == (lightness < 0.5)) 765 else 255
+    val offset = when {
+        lightness < 0.5 -> 0
+        isUpper -> 255
+        else -> -255
+    }
+    // Compare in units of one lightness ULP. Near a half step both sides fit in a Long
+    // because the 53-bit significand is multiplied by at most 765.
+    val unit = Math.ulp(lightness)
+    val scaled = (lightness / unit).toLong() * scale
+    val threshold = ((2 * lower + 1 - offset) / unit).toLong()
+    return if (scaled >= threshold) lower + 1 else lower
 }
 
 private inline fun roundChannel(value: Double, exact: (Int) -> Int): Int {
