@@ -272,6 +272,14 @@ Dir.mktmpdir('release-notes', root) do |dir|
     "New\n\n<script type=\"text/markdown\">\n## Example\n</script>\n\n- Fix\n",
     "<STYLE>\n</script>\n## [1.2.2](url)\n</Style>\n\n- Fix\n",
     <<~'MARKDOWN',
+      <details>
+      <summary>Example</summary>
+      ## Example
+      </details>
+
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
       <table>
       <tr><td>
       ## Example
@@ -605,6 +613,12 @@ Dir.mktmpdir('release-notes', root) do |dir|
     abort "Expected the release to match with indentation width #{spaces}" unless
       status.success? && notes == "## Release 1.2.3\n\n#{body}"
   end
+
+  details = "<details>\n<summary>Example</summary>\n"
+  File.write(changelog, "#{heading}\n\n#{details}\n## Policy\n\n- Unrelated text\n</details>\n\n#{next_release}")
+  notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+  abort 'Expected a blank line in details to restore Markdown heading boundaries' unless
+    status.success? && notes == "## Release 1.2.3\n\n#{details}"
 
   policy = "# Maintenance policy\n\n- Unrelated text\n"
   subsection = "### Fixed\n\n- Shipped\n"

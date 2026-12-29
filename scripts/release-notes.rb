@@ -1,6 +1,6 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
-RAW_HTML_OPEN = /\A {0,3}<(pre|textarea|script|style|table)(?=[\s>]|\z)/i
+RAW_HTML_OPEN = /\A {0,3}<(pre|textarea|script|style|table|details)(?=[\s>]|\z)/i
 INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
@@ -216,6 +216,12 @@ def setext_heading(block, section)
   title
 end
 
+def raw_html_closer(tag)
+  return %r{</details\s*>|\A\s*\z}i if tag.casecmp?('details')
+
+  %r{</#{tag}\s*>}i
+end
+
 def release_sections(changelog)
   closing_tag = nil
   in_comment = false
@@ -234,7 +240,7 @@ def release_sections(changelog)
     section.unfinished = entry.open_fence
     next if entry.fence
 
-    closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
+    closing_tag ||= raw_html_closer(tag) if tag && !in_comment
     if closing_tag
       if (closing = closing_tag.match(block))
         closing_tag = nil
