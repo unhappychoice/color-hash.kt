@@ -103,6 +103,19 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     end
   end
 
+  validate_pages.call(nil) do |pages|
+    build_steps = pages.dig('jobs', 'build', 'steps')
+    status_index = build_steps.index { |step| step['id'] == 'pages' }
+    build_steps.insert(status_index + 1, { 'run' => 'echo ready' })
+  end
+
+  validate_pages.call('Expected the Pages status check before artifact upload') do |pages|
+    build_steps = pages.dig('jobs', 'build', 'steps')
+    artifact = build_steps.find { |step| step['uses']&.start_with?('actions/upload-pages-artifact@') }
+    build_steps.delete(artifact)
+    build_steps.insert(build_steps.index { |step| step['id'] == 'pages' }, artifact)
+  end
+
   %w[pull_request push].each do |event|
     error = "Expected documentation #{event} on master"
     validate_pages.call(error) { |pages| pages.fetch('on').delete(event) }

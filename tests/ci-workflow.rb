@@ -203,6 +203,7 @@ abort 'Expected a strict documentation build before checking Pages on master' un
   !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
   steps.index(docs) < steps.index(status)
 abort 'Expected the documentation build step to propagate failures' unless propagates_failure?(docs)
+abort 'Expected the Pages status check before artifact upload' unless steps.index(status) < steps.index(upload)
 abort "Expected Pages to upload #{site_dir}" unless upload.dig('with', 'path') == site_dir
 abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
   upload.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
