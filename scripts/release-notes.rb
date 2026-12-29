@@ -10,7 +10,7 @@ STANDALONE_LINE = Regexp.union(
 )
 QUOTE_MARKER = /\G {0,3}>[ \t]?/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?: {1,4}(?=\S)| )/
-CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/m
+CODE_SPAN_OR_COMMENT = /\\[\\`<\[]|(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/m
 INLINE_HTML = %r{
   (?<html>
     <[a-z][a-z0-9+.-]{1,31}:[^\x00-\x20<>]*>
@@ -19,30 +19,39 @@ INLINE_HTML = %r{
 }ix
 
 LINK_TITLE = /(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))/
-LINK_DESTINATION = /
-  <(?:\\.|[^<>\\\r\n])*>
-  | (?!<)(?<destination>(?:\\[()\\]|[^\x00-\x20\x7f()\\]|\\(?![()\\])|\(\g<destination>\))*)
-/x
+
+# Recursive groups need distinct names when both link forms share a regexp.
+def link_destination(name)
+  /
+    <(?:\\.|[^<>\\\r\n])*>
+    | (?!<)(?<#{name}>(?:\\[()\\]|[^\x00-\x20\x7f()\\]|\\(?![()\\])|\(\g<#{name}>\))*)
+  /x
+end
+
 LINK_REFERENCE = /
   \G^[ ]{0,3}\[(?<label>(?!\s*\])(?:\\.|[^\[\]\\])+)\]:
   [ \t]*(?:\r?\n[ \t]*)?
-  (?=\S)(?:#{LINK_DESTINATION})
+  (?=\S)(?:#{link_destination(:reference_destination)})
   (?:
     (?:[ \t]+|[ \t]*\r?\n[ \t]*)
     #{LINK_TITLE}
   )?
   [ \t]*(?:\r?\n|\z)
 /x
-MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE, INLINE_HTML)
+LINK_CAPTION = /\[(?<caption>(?:\\.|[^\[\]\\])*)\]/
+INLINE_TARGET = /
+  (?<inline>
+    \(\s*
+    (?:#{link_destination(:inline_destination)})
+    (?:\s+#{LINK_TITLE})?\s*\)
+  )
+/x
+MARKDOWN_TOKEN = Regexp.union(CODE_SPAN_OR_COMMENT, LINK_REFERENCE, INLINE_HTML, /#{LINK_CAPTION}#{INLINE_TARGET}/)
 
 REFERENCE_LINK = /
-  \\. | \[(?<caption>(?:\\.|[^\[\]\\])*)\]
+  \\. | #{LINK_CAPTION}
   (?:
-    (?<inline>
-      \(\s*
-      (?:#{LINK_DESTINATION})
-      (?:\s+#{LINK_TITLE})?\s*\)
-    )
+    #{INLINE_TARGET}
     | \[(?<label>(?:\\.|[^\[\]\\])*)\]
     | (?!\[)
   )
@@ -268,7 +277,7 @@ def scan_comments(block, in_comment, section = nil)
   while (token = (in_comment ? /-->[ \t]*(?:\r?\n)?/ : MARKDOWN_TOKEN).match(block, offset))
     if !in_comment && (token[:ticks] || token[:html])
       visible[token.begin(0)...token.end(0)] = '`' * token[0].length
-    elsif !token[0].start_with?('\\')
+    elsif in_comment || (!token[:inline] && !token[0].start_with?('\\'))
       start = in_comment ? offset : token.begin(0)
       visible[start...token.end(0)] = ' ' * (token.end(0) - start)
       section.definitions[reference_label(token[:label])] ||= token[0].chomp if section && !in_comment && token[:label]
