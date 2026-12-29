@@ -28,6 +28,13 @@ Dir.mktmpdir('release-notes', root) do |dir|
   abort 'Expected an absolute API reference link in the release summary' unless
     status.success? && notes.include?("[API reference](#{api_reference})")
 
+  ['-', '1.'].each do |marker|
+    File.write(changelog, "#{heading}\n\n- Shipped\n\n#{next_release}\n#{marker}")
+    notes, status = Open3.capture2('ruby', notes_script, '1.2.3', chdir: dir)
+    abort "Expected only the requested release with an empty #{marker} marker at EOF" unless
+      status.success? && notes == "## Release 1.2.3\n\n- Shipped\n"
+  end
+
   (1..3).each do |count|
     opener = '\\' * count + '<!--'
     body = count.odd? ? "- Render #{opener} literally.\n" : "- Shipped #{opener}\n## Draft\n-->\n"
