@@ -76,11 +76,16 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     [path, 'codecov', 'uses', 'codecov/codecov-action@', 'Codecov upload'],
     [pages_path, 'build', 'run', 'python -m mkdocs build --strict', 'documentation build']
   ].each do |file, job, field, prefix, name|
-    fixture = YAML.safe_load_file(File.join(root, file))
-    step = fixture.dig('jobs', job, 'steps').find { |candidate| candidate[field]&.start_with?(prefix) }
-    step['continue-on-error'] = true
-    File.write(File.join(dir, file), YAML.dump(fixture))
-    check.call("#{name} step to propagate failures")
+    %w[step job].each do |scope|
+      fixture = YAML.safe_load_file(File.join(root, file))
+      config = fixture.dig('jobs', job)
+      if scope == 'step'
+        config = config.fetch('steps').find { |candidate| candidate[field]&.start_with?(prefix) }
+      end
+      config['continue-on-error'] = true
+      File.write(File.join(dir, file), YAML.dump(fixture))
+      check.call("#{name} #{scope} to propagate failures")
+    end
     FileUtils.cp(File.join(root, file), File.join(dir, file))
   end
 
