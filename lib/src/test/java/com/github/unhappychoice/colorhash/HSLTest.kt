@@ -88,6 +88,33 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundHalfSaturationEndpointsAroundEveryHalfStep() {
+        // Below half lightness, p and q cross half steps at odd multiples of 1/255 and 1/765.
+        // The upper branch mirrors these thresholds around half lightness.
+        (1..381 step 2).forEach { numerator ->
+            listOf(numerator / 765.0, (765 - numerator) / 765.0).forEach { boundary ->
+                listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary)).forEach { lightness ->
+                    val l = BigDecimal(lightness)
+                    val chroma = l.min(BigDecimal.ONE - l) * BigDecimal("0.5")
+                    val p = roundedChannel(l - chroma)
+                    val q = roundedChannel(l + chroma)
+                    assertColor(HSL(0.0, 0.5, lightness), RGB(q, p, p))
+                    assertColor(HSL(30.0, 0.5, lightness), RGB(q, roundedChannel(l), p))
+                    assertColor(HSL(60.0, 0.5, lightness), RGB(q, q, p))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun conversions_shouldDistinguishHalfSaturationEndpointsFromNearbyInterpolation() {
+        assertColor(HSL(0.0, 0.5, 0.2), RGB(77, 26, 26))
+        assertColor(HSL(0.0, 0.5, 0.8), RGB(230, 179, 179))
+        assertColor(HSL(Math.nextDown(60.0), 0.5, 0.2), RGB(77, 76, 26))
+        assertColor(HSL(Math.nextUp(60.0), 0.5, 0.8), RGB(229, 230, 179))
+    }
+
+    @Test
     fun conversions_shouldDistinguishSaturatedEndpointsFromNearbyInterpolation() {
         assertSaturatedColor(Math.nextDown(60.0), RGB(128, 127, 0), 0.25)
         assertSaturatedColor(Math.nextUp(60.0), RGB(127, 128, 0), 0.25)
