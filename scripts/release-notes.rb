@@ -148,7 +148,7 @@ def list_content_offset(text, items, new_block)
   starts_item = false
   while starts_item?(items, item, level, new_block)
     starts_item = true
-    offset = item.end(0)
+    offset = [item.end(0), text.length].min
     level += 1
     item = list_item(text, offset, true)
     new_block = true
