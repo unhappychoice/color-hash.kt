@@ -107,8 +107,11 @@ class HSLTest {
 
     @Test
     fun conversions_shouldDistinguishHalfSaturationEndpointsFromNearbyInterpolation() {
+        assertColor(HSL(0.0, 0.5, 0.2), RGB(77, 26, 26))
+        assertColor(HSL(0.0, 0.5, 0.8), RGB(230, 179, 179))
         assertColor(HSL(Math.nextDown(60.0), 0.5, 0.2), RGB(77, 76, 26))
         assertColor(HSL(Math.nextUp(60.0), 0.5, 0.2), RGB(76, 77, 26))
+        assertColor(HSL(Math.nextUp(60.0), 0.5, 0.8), RGB(229, 230, 179))
     }
 
     @Test
