@@ -25,9 +25,11 @@ With multiple ranges, `withHSL()` uses `hashIndex()` to select a range, then pas
 
 As it reads IDs, `assignRGB()` adds them to a `HashSet` and throws `IllegalArgumentException` as soon as the set grows larger than the distinct swatch count. If the batch fits, it sorts only the distinct IDs in natural string order before assigning colors.
 
-While at least two swatches remain unused, each ID's hash selects a starting index in the full deduplicated palette. The private `AvailableSwatches` class finds the next free index, wrapping to the start if needed. Taking a swatch links its index to the next free index, and later lookups shorten those links to skip occupied runs while preserving palette order. The collision and wraparound cases in `FixedPaletteTest.kt` cover this path.
+While at least two swatches remain unused, each ID's hash selects a starting index in the full deduplicated palette. The internal `AvailableSwatches` class in `ColorHash.kt` finds the next free index at or after that position, wrapping to the start if needed. Taking a swatch links its index to the next free index, and later lookups shorten those links to skip occupied runs while preserving palette order. The collision and wraparound cases in `FixedPaletteTest.kt` cover this path.
 
-When only one distinct swatch remains unused, `assignRGB` skips hashing and starts at index zero. Every starting index leads to the same swatch. A full batch of three distinct IDs and three distinct swatches therefore needs two hashes, and one ID with one swatch needs none. A partial batch leaves swatches unused, so even the last ID needs a hash.
+When the number of distinct IDs is at most one sixteenth of the distinct swatch count, `AvailableSwatches` stores links in a `HashMap` so a small batch can avoid allocating an array for the entire palette. Larger batches use an `IntArray` with one extra entry to mark the end of the palette.
+
+When only one distinct swatch remains unused, `assignRGB` skips hashing and starts at index zero. Every starting index leads to the same swatch. A full batch of three distinct IDs and three distinct swatches therefore needs two hashes, and one ID with one swatch needs none. A partial batch leaves swatches unused, so even the last ID needs a hash. See [`AvailableSwatchesTest.kt`](https://github.com/unhappychoice/color-hash.kt/blob/master/lib/src/test/java/com/github/unhappychoice/colorhash/AvailableSwatchesTest.kt) for when `takeFrom()` evaluates the starting index.
 
 ## Further reading
 
