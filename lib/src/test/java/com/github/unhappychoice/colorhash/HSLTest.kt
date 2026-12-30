@@ -48,6 +48,21 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundHalfSaturatedIntegerHuesAndHalfStepNeighborsAcrossTurns() {
+        listOf(-360.0, 0.0, 720.0).forEach { turn ->
+            repeat(360) { degree ->
+                val hue = turn + degree
+                assertHalfSaturatedColor(hue)
+                // Each sector has six non-midpoint ties and one midpoint tie.
+                if (degree % 60 in 6..54 step 8) {
+                    assertHalfSaturatedColor(Math.nextDown(hue))
+                    assertHalfSaturatedColor(Math.nextUp(hue))
+                }
+            }
+        }
+    }
+
+    @Test
     fun conversions_shouldRoundFullySaturatedEndpointsAroundHalfSteps() {
         listOf(Math.nextDown(0.25), 0.25, Math.nextUp(0.25)).forEach { lightness ->
             val q = if (lightness < 0.25) 127 else 128
@@ -253,6 +268,19 @@ class HSLTest {
         val red = RGB(255, 128, 128)
         assertEquals(red, HSL(0.0, 1.0, 0.75).toRGB())
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
+    }
+
+    private fun assertHalfSaturatedColor(hue: Double) {
+        fun channel(offset: Int): Int {
+            val turn = 360.toBigDecimal()
+            val shifted = (BigDecimal(hue) + offset.toBigDecimal()).remainder(turn)
+            val wrapped = if (shifted.signum() < 0) shifted + turn else shifted
+            val distance = minOf(wrapped, 240.toBigDecimal() - wrapped)
+                .coerceIn(BigDecimal.ZERO, 60.toBigDecimal())
+            val scaled = 510.toBigDecimal() + 17.toBigDecimal() * distance
+            return scaled.divide(8.toBigDecimal(), 0, RoundingMode.HALF_UP).toInt()
+        }
+        assertColor(HSL(hue, 0.5, 0.5), RGB(channel(120), channel(0), channel(-120)))
     }
 
     private fun assertSaturatedColor(hue: Double, expected: RGB, lightness: Double = 0.5) {
