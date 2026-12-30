@@ -1,3 +1,4 @@
+require 'open3'
 require 'yaml'
 
 workflow = YAML.safe_load_file(File.expand_path('../.github/workflows/ci.yml', __dir__))
@@ -136,28 +137,13 @@ end
     propagates_failure?(config.merge('continue-on-error' => true))
 end
 
-def documented_checks_match?(guide, command)
-  normalized = guide.gsub("\r\n", "\n")
-  normalized[/^<!-- checked-example: local-checks -->\n+```sh\n(.*?)^```[ \t]*$/m, 1]&.strip == command
-end
-
 def documented_compiler?(guide, version_key)
   guide.split(/\r?\n(?:\r?\n|\d+\. )/).any? do |item|
     item.include?("`#{version_key}`") && item.match?(%r{\[[^\]]+\]\(\.github/workflows/ci\.yml\)})
   end
 end
 
-check_command = check_step.fetch('run')
 ["\n", "\r\n"].each do |eol|
-  guide = ['## Run project checks', '', '<!-- checked-example: local-checks -->', '',
-           '```sh', check_command, '```'].join(eol)
-  abort "Expected renamed checks heading with #{eol.inspect} line endings" unless
-    documented_checks_match?(guide, check_command)
-  changed = guide.sub(check_command, './gradlew test')
-  unrelated = ['```sh', check_command, '```'].join(eol)
-  abort 'Expected a changed command to fail' if documented_checks_match?([changed, unrelated].join(eol), check_command)
-  abort 'Expected a missing command to fail' if documented_checks_match?(guide.sub(check_command, ''), check_command)
-
   setup = ['1. Use the Kotlin compiler version from [the workflow](.github/workflows/ci.yml)',
            "   specified by `#{version_key}`.", '2. See [CI](.github/workflows/ci.yml).'].join(eol)
   abort 'Expected reworded compiler instructions to pass' unless documented_compiler?(setup, version_key)
@@ -165,9 +151,9 @@ check_command = check_step.fetch('run')
   abort 'Expected a stale compiler workflow to fail' if documented_compiler?(setup.sub('ci.yml', 'pages.yml'), version_key)
 end
 
-guide = File.read(File.expand_path('../CONTRIBUTING.md', __dir__))
+guide_path = File.expand_path('../CONTRIBUTING.md', __dir__)
+guide = File.read(guide_path)
 abort 'Expected the contributor guide to reference the CI compiler version' unless documented_compiler?(guide, version_key)
-abort 'Expected the documented local checks to match CI' unless documented_checks_match?(guide, check_command)
 
 documentation = YAML.safe_load_file(File.expand_path('../.github/workflows/pages.yml', __dir__))
 abort 'Expected documentation builds and deployments to run serially per ref' unless
@@ -211,3 +197,7 @@ abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
   upload.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
   build.dig('outputs', 'pages_enabled') == '${{ steps.pages.outputs.enabled }}' &&
   pages.dig('deploy', 'needs') == 'build' && pages.dig('deploy', 'if') == "needs.build.outputs.pages_enabled == 'true'"
+
+parser = File.expand_path('../scripts/CheckedExample.java', __dir__)
+command, status = Open3.capture2('java', parser, 'local-checks', guide_path, 'sh')
+abort 'Expected the documented local checks to match CI' unless status.success? && command.strip == check_step.fetch('run')

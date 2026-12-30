@@ -21,7 +21,7 @@ end
 Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
   checker = 'tests/ci-workflow.rb'
   pages_path = '.github/workflows/pages.yml'
-  [checker, 'CONTRIBUTING.md', pages_path].each do |file|
+  [checker, 'scripts/CheckedExample.java', 'CONTRIBUTING.md', pages_path].each do |file|
     FileUtils.mkdir_p(File.join(dir, File.dirname(file)))
     FileUtils.cp(File.join(root, file), File.join(dir, file))
   end
@@ -88,6 +88,31 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     end
     FileUtils.cp(File.join(root, file), File.join(dir, file))
   end
+
+  guide_path = File.join(dir, 'CONTRIBUTING.md')
+  command = checks.fetch('run')
+  ["\n", "\r\n"].each do |eol|
+    heading = ['1. Use the Kotlin compiler version from [the workflow](.github/workflows/ci.yml)',
+               '   specified by `KOTLIN_COMPILER_VERSION`.', '', '## Run project checks', '']
+    example = ['<!-- checked-example: local-checks -->', '', '```sh', command, '```'].join(eol)
+    changed = example.sub(command, './gradlew test')
+    fenced = ['~~~~', example, '~~~~'].join(eol)
+    unrelated = ['```sh', command, '```'].join(eol)
+    validate_guide = lambda do |body, error = nil|
+      File.binwrite(guide_path, [*heading, body].join(eol))
+      check.call(error)
+    end
+
+    validate_guide.call(example)
+    validate_guide.call([fenced, example].join(eol))
+    mismatch = 'Expected the documented local checks to match CI'
+    validate_guide.call([changed, unrelated].join(eol), mismatch)
+    validate_guide.call(example.sub(command, ''), mismatch)
+    validate_guide.call([example, example].join(eol), mismatch)
+    validate_guide.call([fenced, changed].join(eol), mismatch)
+    validate_guide.call(fenced, mismatch)
+  end
+  FileUtils.cp(File.join(root, 'CONTRIBUTING.md'), guide_path)
 
   validate_pages = lambda do |error, &change|
     pages = YAML.safe_load_file(File.join(root, pages_path))
