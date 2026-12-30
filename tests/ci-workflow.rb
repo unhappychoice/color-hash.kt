@@ -191,12 +191,17 @@ abort 'Expected a strict documentation build before checking Pages on master' un
   !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
   steps.index(docs) < steps.index(status)
 abort 'Expected the documentation build step to propagate failures' unless propagates_failure?(docs)
+abort 'Expected the Pages status step to propagate failures' unless propagates_failure?(status)
 abort 'Expected the Pages status check before artifact upload' unless steps.index(status) < steps.index(upload)
 abort "Expected Pages to upload #{site_dir}" unless upload.dig('with', 'path') == site_dir
+deploy = pages.fetch('deploy')
+deployment = required_action(deploy.fetch('steps'), 'actions/deploy-pages')
+abort 'Expected the Pages deployment job to propagate failures' unless propagates_failure?(deploy)
+abort 'Expected the Pages deployment step to propagate failures' unless propagates_failure?(deployment)
 abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
   upload.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
   build.dig('outputs', 'pages_enabled') == '${{ steps.pages.outputs.enabled }}' &&
-  pages.dig('deploy', 'needs') == 'build' && pages.dig('deploy', 'if') == "needs.build.outputs.pages_enabled == 'true'"
+  deploy['needs'] == 'build' && deploy['if'] == "needs.build.outputs.pages_enabled == 'true'"
 
 parser = File.expand_path('../scripts/CheckedExample.java', __dir__)
 command, status = Open3.capture2('java', parser, 'local-checks', guide_path, 'sh')
