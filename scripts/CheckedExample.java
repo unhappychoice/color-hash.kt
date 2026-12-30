@@ -25,6 +25,7 @@ public class CheckedExample {
         String name = switch (language) {
             case "kotlin" -> "Kotlin";
             case "groovy" -> "Groovy";
+            case "sh" -> "sh";
             default -> throw new IllegalArgumentException("unsupported language: " + language);
         };
         String invalidFence = "missing, empty, or unclosed " + name + " fence";
