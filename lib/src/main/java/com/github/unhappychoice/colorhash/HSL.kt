@@ -85,8 +85,10 @@ private fun channel(
         val result = when {
             wrappedHue > 60.0 && wrappedHue < 180.0 -> EXACT_Q
             wrappedHue > 240.0 && wrappedHue < 360.0 -> EXACT_P
-            // At 255/60 per degree, integer hues land on quarter steps, so a near tie is exact.
-            saturation == 1.0 && lightness == 0.5 && originalHue == floor(originalHue) -> lower + 1
+            // At half lightness, integer hues land on quarter steps at full saturation
+            // or eighth steps at half saturation, so a near tie is exact.
+            lightness == 0.5 && (saturation == 1.0 || saturation == 0.5) &&
+                originalHue == floor(originalHue) -> lower + 1
             // Wrapping and offsets can round adjacent hues onto a boundary or midpoint.
             else -> when (abs(originalHue % 60.0)) {
                 0.0 -> if (wrappedHue in 60.0..180.0) EXACT_Q else EXACT_P
