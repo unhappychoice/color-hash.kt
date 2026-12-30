@@ -53,7 +53,7 @@ def reference_label(label)
   label.strip.gsub(/\s+/, ' ').downcase(:fold)
 end
 
-MarkdownBlock = Struct.new(:text, :content, :tag, :nested, :fence, :open_fence, :setext, keyword_init: true)
+MarkdownBlock = Struct.new(:text, :content, :tag, :quote_prefix, :nested, :fence, :open_fence, :setext, keyword_init: true)
 ListItem = Struct.new(:indent, :delimiter, :empty)
 
 def markdown_blocks(changelog)
@@ -74,7 +74,7 @@ def markdown_blocks(changelog)
         end
         closing_fence = nil
       end
-      if block_given? && yield
+      if block_given? && yield(line)
         blocks << MarkdownBlock.new(text: line)
         next
       end
@@ -86,7 +86,7 @@ def markdown_blocks(changelog)
         pending.setext = !pending.nested && line.match?(SETEXT_UNDERLINE)
         blocks << pending
         pending = nil
-        if block_given? && yield
+        if block_given? && yield(line)
           blocks << MarkdownBlock.new(text: line)
           standalone = true
           next
@@ -122,14 +122,15 @@ def markdown_line(line, lists, depth, standalone)
     marker = QUOTE_MARKER.match(text, offset)
     break unless marker
 
-    # Fence continuation lines repeat quote markers but replace list markers with spaces.
+    # Continuation lines repeat quote markers but replace list markers with spaces.
     prefix << " {#{offset}} {0,3}> ?+"
     text = marker.post_match
     quotes += 1
   end
   content = text[offset..]
   block = MarkdownBlock.new(text: line, content: content, nested: quotes.positive? || items.any?)
-  block.tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
+  block.tag = content[RAW_HTML_OPEN, 1]
+  block.quote_prefix = /\A#{prefix}/ if block.tag && quotes.positive?
   block.open_fence = fence_closer(content, prefix, offset)
   block.fence = !!block.open_fence
   standalone = content.match?(STANDALONE_LINE) || (new_block && content.match?(INDENTED_CODE))
@@ -217,13 +218,16 @@ def setext_heading(block, section)
 end
 
 def release_sections(changelog)
-  closing_tag = nil
+  closing_tag = quote_prefix = nil
   in_comment = false
   sections = [ReleaseSection.new([], {}, [])]
-  markdown_blocks(changelog) { closing_tag || in_comment }.each do |entry|
+  blocks = markdown_blocks(changelog) do |line|
+    closing_tag = nil if closing_tag && quote_prefix && !quote_prefix.match?(expand_tabs(line))
+    closing_tag || in_comment
+  end
+  blocks.each do |entry|
     block = entry.text
     content = entry.content || block
-    tag = entry.tag
     visible = !entry.nested && !entry.fence && !closing_tag && !in_comment
     title = visible && entry.setext && setext_heading(block, sections.last)
     heading = visible && (block.match?(SECTION_BOUNDARY) || title)
@@ -234,7 +238,10 @@ def release_sections(changelog)
     section.unfinished = entry.open_fence
     next if entry.fence
 
-    closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
+    if entry.tag && !in_comment
+      closing_tag = %r{</#{entry.tag}\s*>}i
+      quote_prefix = entry.quote_prefix
+    end
     if closing_tag
       if (closing = closing_tag.match(block))
         closing_tag = nil
