@@ -184,7 +184,13 @@ abort 'Expected the documentation build to cache pip dependencies using requirem
   python_setup.dig('with', 'cache-dependency-path') == 'requirements.txt'
 
 site_dir = '_site'
+install = required_command(steps, 'python -m pip install -r requirements.txt')
 docs = required_command(steps, "python -m mkdocs build --strict --site-dir #{site_dir}")
+abort 'Expected Python setup, dependency installation and MkDocs build in order' unless
+  steps.index(python_setup) < steps.index(install) && steps.index(install) < steps.index(docs)
+abort 'Expected documentation dependency installation to run unconditionally' unless unconditional?(install)
+abort 'Expected documentation dependency installation to propagate failures' unless propagates_failure?(install)
+
 status = steps.find { |step| step['id'] == 'pages' }
 upload = required_action(steps, 'actions/upload-pages-artifact')
 abort 'Expected a strict documentation build before checking Pages on master' unless
