@@ -74,7 +74,8 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
   validate.call(steps)
   [
     [path, 'codecov', 'uses', 'codecov/codecov-action@', 'Codecov upload'],
-    [pages_path, 'build', 'run', 'python -m mkdocs build --strict', 'documentation build']
+    [pages_path, 'build', 'run', 'python -m mkdocs build --strict', 'documentation build'],
+    [pages_path, 'deploy', 'uses', 'actions/deploy-pages@', 'Pages deployment']
   ].each do |file, job, field, prefix, name|
     %w[step job].each do |scope|
       fixture = YAML.safe_load_file(File.join(root, file))
@@ -124,6 +125,7 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
   [
     ['run', 'python -m mkdocs build', { 'run' => 'python -m mkdocs build --strict --site-dir build/docs' },
      'Missing required step: python -m mkdocs build --strict --site-dir _site'],
+    ['id', 'pages', { 'continue-on-error' => true }, 'Expected the Pages status step to propagate failures'],
     ['uses', 'actions/upload-pages-artifact@', { 'with' => { 'path' => 'build/docs' } },
      'Expected Pages to upload _site']
   ].each do |field, prefix, change, error|
