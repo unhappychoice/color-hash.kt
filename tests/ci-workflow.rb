@@ -203,6 +203,7 @@ abort "Expected Pages to upload #{site_dir}" unless upload.dig('with', 'path') =
 deploy = pages.fetch('deploy')
 deployment = required_action(deploy.fetch('steps'), 'actions/deploy-pages')
 abort 'Expected the Pages deployment job to propagate failures' unless propagates_failure?(deploy)
+abort 'Expected actions/deploy-pages to run unconditionally' unless unconditional?(deployment)
 abort 'Expected the Pages deployment step to propagate failures' unless propagates_failure?(deployment)
 abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
   upload.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
