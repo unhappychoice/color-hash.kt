@@ -74,7 +74,8 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
   validate.call(steps)
   [
     [path, 'codecov', 'uses', 'codecov/codecov-action@', 'Codecov upload'],
-    [pages_path, 'build', 'run', 'python -m mkdocs build --strict', 'documentation build']
+    [pages_path, 'build', 'run', 'python -m mkdocs build --strict', 'documentation build'],
+    [pages_path, 'deploy', 'uses', 'actions/deploy-pages@', 'Pages deployment']
   ].each do |file, job, field, prefix, name|
     %w[step job].each do |scope|
       fixture = YAML.safe_load_file(File.join(root, file))
@@ -121,9 +122,26 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     check.call(error)
   end
 
+  install = 'python -m pip install -r requirements.txt'
+  validate_pages.call("Missing required step: #{install}") do |pages|
+    pages.dig('jobs', 'build', 'steps').reject! { |step| step['run'] == install }
+  end
+
+  [['uses', 'actions/setup-python@'], ['run', 'python -m mkdocs build']].each do |field, prefix|
+    validate_pages.call('Expected Python setup, dependency installation and MkDocs build in order') do |pages|
+      build_steps = pages.dig('jobs', 'build', 'steps')
+      first = build_steps.index { |step| step['run'] == install }
+      second = build_steps.index { |step| step[field]&.start_with?(prefix) }
+      build_steps[first], build_steps[second] = build_steps[second], build_steps[first]
+    end
+  end
+
   [
+    ['run', install, { 'if' => false }, 'Expected documentation dependency installation to run unconditionally'],
+    ['run', install, { 'continue-on-error' => true }, 'Expected documentation dependency installation to propagate failures'],
     ['run', 'python -m mkdocs build', { 'run' => 'python -m mkdocs build --strict --site-dir build/docs' },
      'Missing required step: python -m mkdocs build --strict --site-dir _site'],
+    ['id', 'pages', { 'continue-on-error' => true }, 'Expected the Pages status step to propagate failures'],
     ['uses', 'actions/upload-pages-artifact@', { 'with' => { 'path' => 'build/docs' } },
      'Expected Pages to upload _site']
   ].each do |field, prefix, change, error|
@@ -156,6 +174,9 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
 
   validate_pages.call(nil) do |pages|
     build_steps = pages.dig('jobs', 'build', 'steps')
+    install_index = build_steps.index { |step| step['run'] == install }
+    build_steps.insert(install_index + 1, { 'run' => 'echo installed' })
+    build_steps.insert(install_index, { 'run' => 'echo installing' })
     status_index = build_steps.index { |step| step['id'] == 'pages' }
     build_steps.insert(status_index + 1, { 'run' => 'echo ready' })
   end

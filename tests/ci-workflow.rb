@@ -184,21 +184,31 @@ abort 'Expected the documentation build to cache pip dependencies using requirem
   python_setup.dig('with', 'cache-dependency-path') == 'requirements.txt'
 
 site_dir = '_site'
+install = required_command(steps, 'python -m pip install -r requirements.txt')
 docs = required_command(steps, "python -m mkdocs build --strict --site-dir #{site_dir}")
+abort 'Expected Python setup, dependency installation and MkDocs build in order' unless
+  steps.index(python_setup) < steps.index(install) && steps.index(install) < steps.index(docs)
+abort 'Expected documentation dependency installation to run unconditionally' unless unconditional?(install)
+abort 'Expected documentation dependency installation to propagate failures' unless propagates_failure?(install)
+
 status = steps.find { |step| step['id'] == 'pages' }
 upload = required_action(steps, 'actions/upload-pages-artifact')
 abort 'Expected a strict documentation build before checking Pages on master' unless
   !docs.key?('if') && status&.fetch('if') == "github.ref == 'refs/heads/master'" &&
   steps.index(docs) < steps.index(status)
 abort 'Expected the documentation build step to propagate failures' unless propagates_failure?(docs)
+abort 'Expected the Pages status step to propagate failures' unless propagates_failure?(status)
 abort 'Expected the Pages status check before artifact upload' unless steps.index(status) < steps.index(upload)
 abort "Expected Pages to upload #{site_dir}" unless upload.dig('with', 'path') == site_dir
+deploy = pages.fetch('deploy')
+deployment = required_action(deploy.fetch('steps'), 'actions/deploy-pages')
+abort 'Expected the Pages deployment job to propagate failures' unless propagates_failure?(deploy)
+abort 'Expected actions/deploy-pages to run unconditionally' unless unconditional?(deployment)
+abort 'Expected the Pages deployment step to propagate failures' unless propagates_failure?(deployment)
 abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
   upload.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
   build.dig('outputs', 'pages_enabled') == '${{ steps.pages.outputs.enabled }}' &&
-  pages.dig('deploy', 'needs') == 'build' && pages.dig('deploy', 'if') == "needs.build.outputs.pages_enabled == 'true'"
-deployment = required_action(pages.fetch('deploy').fetch('steps'), 'actions/deploy-pages')
-abort 'Expected actions/deploy-pages to run unconditionally' unless unconditional?(deployment)
+  deploy['needs'] == 'build' && deploy['if'] == "needs.build.outputs.pages_enabled == 'true'"
 
 parser = File.expand_path('../scripts/CheckedExample.java', __dir__)
 command, status = Open3.capture2('java', parser, 'local-checks', guide_path, 'sh')
