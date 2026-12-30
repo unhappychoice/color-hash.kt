@@ -129,3 +129,15 @@ for EXPECTED_RELEASE_VERSION in 01.2.3 1.02.3 1.2.03; do
     write_module java-runtime "$stdlib" "$stdlib"
     expect_failure "Invalid release tag '$EXPECTED_RELEASE_VERSION': expected MAJOR.MINOR.PATCH without leading zeros"
 done
+
+EXPECTED_RELEASE_VERSION=0.10.1-SNAPSHOT
+write_pom ''
+write_module java-runtime "$stdlib" "$stdlib"
+EXPECTED_RELEASE_VERSION=''
+python3 tests/check-release-dependencies.py "$fixture_dir"
+
+EXPECTED_RELEASE_VERSION=0.10.0
+write_pom ''
+expect_failure "Gradle module metadata version '0.10.1-SNAPSHOT' does not match tag '0.10.0'"
+unset EXPECTED_RELEASE_VERSION
+expect_failure "Gradle module metadata version '0.10.1-SNAPSHOT' does not match POM version '0.10.0'"

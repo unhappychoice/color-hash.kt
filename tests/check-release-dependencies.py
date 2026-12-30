@@ -36,17 +36,18 @@ pom_dependencies = {
 }
 
 metadata = json.loads((publication / "module.json").read_text())
+pom_version = pom.findtext("m:version", namespaces=namespace)
+module_version = metadata["component"]["version"]
 expected_version = os.environ.get("EXPECTED_RELEASE_VERSION")
 if expected_version:
     number = r"(?:0|[1-9][0-9]*)"
     if not re.fullmatch(rf"{number}\.{number}\.{number}", expected_version):
         raise SystemExit(f"Invalid release tag {expected_version!r}: expected MAJOR.MINOR.PATCH without leading zeros")
-    for source, version in (
-        ("POM", pom.findtext("m:version", namespaces=namespace)),
-        ("Gradle module metadata", metadata["component"]["version"]),
-    ):
+    for source, version in (("POM", pom_version), ("Gradle module metadata", module_version)):
         if version != expected_version:
             raise SystemExit(f"{source} version {version!r} does not match tag {expected_version!r}")
+elif not pom_version or module_version != pom_version:
+    raise SystemExit(f"Gradle module metadata version {module_version!r} does not match POM version {pom_version!r}")
 
 module_dependencies = {
     dependency["module"]
