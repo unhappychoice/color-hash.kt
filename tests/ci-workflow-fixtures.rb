@@ -133,6 +133,27 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
     end
   end
 
+  validate_deployment = lambda do |error, &change|
+    validate_pages.call(error) do |pages|
+      deploy_steps = pages.dig('jobs', 'deploy', 'steps')
+      deployment = deploy_steps.find { |step| step['uses']&.start_with?('actions/deploy-pages@') }
+      change.call(deploy_steps, deployment)
+    end
+  end
+
+  validate_deployment.call('Expected actions/deploy-pages to run unconditionally') do |_, deployment|
+    deployment['if'] = "github.ref != 'refs/heads/master'"
+  end
+  validate_deployment.call('Missing required step: actions/deploy-pages') do |deploy_steps, deployment|
+    deploy_steps.delete(deployment)
+  end
+  validate_deployment.call('Ambiguous required step: actions/deploy-pages') do |deploy_steps, deployment|
+    deploy_steps << { 'uses' => deployment.fetch('uses') }
+  end
+  validate_deployment.call(nil) do |deploy_steps|
+    deploy_steps.unshift({ 'run' => 'echo ready', 'if' => 'success()' })
+  end
+
   validate_pages.call(nil) do |pages|
     build_steps = pages.dig('jobs', 'build', 'steps')
     status_index = build_steps.index { |step| step['id'] == 'pages' }

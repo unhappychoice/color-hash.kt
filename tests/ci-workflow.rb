@@ -197,6 +197,8 @@ abort 'Expected Pages uploads and deployments only when Pages is enabled' unless
   upload.fetch('if') == "steps.pages.outputs.enabled == 'true'" &&
   build.dig('outputs', 'pages_enabled') == '${{ steps.pages.outputs.enabled }}' &&
   pages.dig('deploy', 'needs') == 'build' && pages.dig('deploy', 'if') == "needs.build.outputs.pages_enabled == 'true'"
+deployment = required_action(pages.fetch('deploy').fetch('steps'), 'actions/deploy-pages')
+abort 'Expected actions/deploy-pages to run unconditionally' unless unconditional?(deployment)
 
 parser = File.expand_path('../scripts/CheckedExample.java', __dir__)
 command, status = Open3.capture2('java', parser, 'local-checks', guide_path, 'sh')
