@@ -2,12 +2,14 @@ LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
 RAW_HTML_OPEN = /\A {0,3}<(pre|textarea|script|style|table)(?=[\s>]|\z)/i
 CDATA_OPEN = /\A {0,3}<!\[CDATA\[/
+PROCESSING_INSTRUCTION_OPEN = /\A {0,3}<\?/
 INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
 SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(
-  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, RAW_HTML_OPEN, CDATA_OPEN
+  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE,
+  RAW_HTML_OPEN, CDATA_OPEN, PROCESSING_INSTRUCTION_OPEN
 )
 QUOTE_MARKER = /\G {0,3}>[ \t]?/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?: {1,4}(?=\S)| )/
@@ -171,6 +173,7 @@ end
 
 def html_block_end(content)
   return /\]\]>/ if content.match?(CDATA_OPEN)
+  return /\?>/ if content.match?(PROCESSING_INSTRUCTION_OPEN)
 
   tag = content[RAW_HTML_OPEN, 1]
   %r{</#{tag}\s*>}i if tag
