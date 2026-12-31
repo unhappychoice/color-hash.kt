@@ -275,6 +275,9 @@ Dir.mktmpdir('release-notes', root) do |dir|
       - Shipped
     MARKDOWN
     "<textarea>\nTitle\n===\n## Sample\n</textarea>\n- Shipped\n",
+    "<![CDATA[\n## Example\n]]>\n\n- Shipped\n",
+    "Intro\n  <![CDATA[\n## [1.2.2](url)\n]]>\n",
+    "<![CDATA[example]]>\n",
     "<TEXTAREA rows=3>\n</pre>\n## [1.2.2](url)\n</Textarea>\n- Shipped\n",
     "New\n\n<script type=\"text/markdown\">\n## Example\n</script>\n\n- Fix\n",
     "<STYLE>\n</script>\n## [1.2.2](url)\n</Style>\n\n- Fix\n",

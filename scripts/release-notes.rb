@@ -1,12 +1,13 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
 RAW_HTML_OPEN = /\A {0,3}<(pre|textarea|script|style|table)(?=[\s>]|\z)/i
+CDATA_OPEN = /\A {0,3}<!\[CDATA\[/
 INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
 FENCE = /\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/
 THEMATIC_BREAK = /\A {0,3}(?<marker>[-*_])(?:[ \t]*\k<marker>){2,}[ \t]*\r?\n?\z/
 SETEXT_UNDERLINE = /\A {0,3}(?:=+|-+)[ \t]*\r?\n?\z/
 STANDALONE_LINE = Regexp.union(
-  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, RAW_HTML_OPEN
+  /\A\s*\z/, /\A {0,3}[#]{1,6}(?:\s|\z)/, /\A {0,3}<!--/, THEMATIC_BREAK, SETEXT_UNDERLINE, FENCE, RAW_HTML_OPEN, CDATA_OPEN
 )
 QUOTE_MARKER = /\G {0,3}>[ \t]?/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?: {1,4}(?=\S)| )/
@@ -53,7 +54,7 @@ def reference_label(label)
   label.strip.gsub(/\s+/, ' ').downcase(:fold)
 end
 
-MarkdownBlock = Struct.new(:text, :content, :tag, :nested, :fence, :open_fence, :setext, keyword_init: true)
+MarkdownBlock = Struct.new(:text, :content, :html_end, :nested, :fence, :open_fence, :setext, keyword_init: true)
 ListItem = Struct.new(:indent, :delimiter, :empty)
 
 def markdown_blocks(changelog)
@@ -129,7 +130,7 @@ def markdown_line(line, lists, depth, standalone)
   end
   content = text[offset..]
   block = MarkdownBlock.new(text: line, content: content, nested: quotes.positive? || items.any?)
-  block.tag = content[RAW_HTML_OPEN, 1] if quotes.zero?
+  block.html_end = html_block_end(content) if quotes.zero?
   block.open_fence = fence_closer(content, prefix, offset)
   block.fence = !!block.open_fence
   standalone = content.match?(STANDALONE_LINE) || (new_block && content.match?(INDENTED_CODE))
@@ -166,6 +167,13 @@ def update_items(items, level, text, boundary)
     parent = items[level - 1]
     items[level - 1] = ListItem.new(parent.indent, parent.delimiter, false)
   end
+end
+
+def html_block_end(content)
+  return /\]\]>/ if content.match?(CDATA_OPEN)
+
+  tag = content[RAW_HTML_OPEN, 1]
+  %r{</#{tag}\s*>}i if tag
 end
 
 def fence_closer(content, prefix, indent)
@@ -217,14 +225,13 @@ def setext_heading(block, section)
 end
 
 def release_sections(changelog)
-  closing_tag = nil
+  html_end = nil
   in_comment = false
   sections = [ReleaseSection.new([], {}, [])]
-  markdown_blocks(changelog) { closing_tag || in_comment }.each do |entry|
+  markdown_blocks(changelog) { html_end || in_comment }.each do |entry|
     block = entry.text
     content = entry.content || block
-    tag = entry.tag
-    visible = !entry.nested && !entry.fence && !closing_tag && !in_comment
+    visible = !entry.nested && !entry.fence && !html_end && !in_comment
     title = visible && entry.setext && setext_heading(block, sections.last)
     heading = visible && (block.match?(SECTION_BOUNDARY) || title)
     block = content = title if title
@@ -234,10 +241,10 @@ def release_sections(changelog)
     section.unfinished = entry.open_fence
     next if entry.fence
 
-    closing_tag ||= %r{</#{tag}\s*>}i if tag && !in_comment
-    if closing_tag
-      if (closing = closing_tag.match(block))
-        closing_tag = nil
+    html_end ||= entry.html_end unless in_comment
+    if html_end
+      if (closing = html_end.match(block))
+        html_end = nil
         in_comment, = scan_comments(closing.post_match, false)
       end
       next
@@ -247,7 +254,7 @@ def release_sections(changelog)
 
     in_comment, = scan_comments(content, in_comment, heading ? nil : section)
   end
-  sections.last.unfinished ||= closing_tag || in_comment
+  sections.last.unfinished ||= html_end || in_comment
   sections
 end
 
