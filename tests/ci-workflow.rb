@@ -178,9 +178,11 @@ end
 abort 'Expected the documentation build to run unconditionally' unless unconditional?(build)
 abort 'Expected the documentation build job to propagate failures' unless propagates_failure?(build)
 steps = build.fetch('steps')
-python_setup = steps.find { |step| step['uses']&.start_with?('actions/setup-python@') }
+python_setup = required_action(steps, 'actions/setup-python')
+abort 'Expected Python setup to run unconditionally' unless unconditional?(python_setup)
+abort 'Expected Python setup to propagate failures' unless propagates_failure?(python_setup)
 abort 'Expected the documentation build to cache pip dependencies using requirements.txt' unless
-  python_setup&.dig('with', 'cache') == 'pip' &&
+  python_setup.dig('with', 'cache') == 'pip' &&
   python_setup.dig('with', 'cache-dependency-path') == 'requirements.txt'
 
 site_dir = '_site'

@@ -123,6 +123,15 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
   end
 
   install = 'python -m pip install -r requirements.txt'
+  validate_pages.call('Missing required step: actions/setup-python') do |pages|
+    pages.dig('jobs', 'build', 'steps').reject! { |step| step['uses']&.start_with?('actions/setup-python@') }
+  end
+  validate_pages.call('Ambiguous required step: actions/setup-python') do |pages|
+    build_steps = pages.dig('jobs', 'build', 'steps')
+    install_index = build_steps.index { |step| step['run'] == install }
+    build_steps.insert(install_index, { 'uses' => 'actions/setup-python@v6', 'with' => { 'python-version' => '3.12' } })
+  end
+
   validate_pages.call("Missing required step: #{install}") do |pages|
     pages.dig('jobs', 'build', 'steps').reject! { |step| step['run'] == install }
   end
@@ -137,6 +146,8 @@ Dir.mktmpdir('.ci-workflow-test.', root) do |dir|
   end
 
   [
+    ['uses', 'actions/setup-python@', { 'if' => false }, 'Expected Python setup to run unconditionally'],
+    ['uses', 'actions/setup-python@', { 'continue-on-error' => true }, 'Expected Python setup to propagate failures'],
     ['run', install, { 'if' => false }, 'Expected documentation dependency installation to run unconditionally'],
     ['run', install, { 'continue-on-error' => true }, 'Expected documentation dependency installation to propagate failures'],
     ['run', 'python -m mkdocs build', { 'run' => 'python -m mkdocs build --strict --site-dir build/docs' },
