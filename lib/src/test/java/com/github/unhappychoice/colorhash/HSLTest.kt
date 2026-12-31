@@ -63,6 +63,29 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundFullySaturatedQuarterLightnessTiesAcrossTurns() {
+        listOf(-360.0, 0.0, 720.0).forEach { turn ->
+            repeat(360) { degree ->
+                val hue = turn + degree
+                listOf(Math.nextDown(hue), hue, Math.nextUp(hue)).forEach { sample ->
+                    assertEighthStepColor(HSL(sample, 1.0, 0.25), 0)
+                    assertEighthStepColor(HSL(sample, 1.0, 0.75), 1020)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun conversions_shouldDistinguishQuarterLightnessTiesFromNearbyInputs() {
+        assertColor(HSL(52.0, Math.nextDown(1.0), 0.25), RGB(127, 110, 0))
+        assertColor(HSL(56.0, Math.nextDown(1.0), 0.75), RGB(255, 246, 128))
+        assertSaturatedColor(4.0, RGB(127, 8, 0), Math.nextDown(0.25))
+        assertSaturatedColor(4.0, RGB(128, 9, 0), Math.nextUp(0.25))
+        assertSaturatedColor(8.0, RGB(255, 144, 127), Math.nextDown(0.75))
+        assertSaturatedColor(8.0, RGB(255, 145, 128), Math.nextUp(0.75))
+    }
+
+    @Test
     fun conversions_shouldRoundFullySaturatedEndpointsAroundHalfSteps() {
         listOf(Math.nextDown(0.25), 0.25, Math.nextUp(0.25)).forEach { lightness ->
             val q = if (lightness < 0.25) 127 else 128
@@ -270,17 +293,19 @@ class HSLTest {
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
     }
 
-    private fun assertHalfSaturatedColor(hue: Double) {
+    private fun assertHalfSaturatedColor(hue: Double) = assertEighthStepColor(HSL(hue, 0.5, 0.5), 510)
+
+    private fun assertEighthStepColor(hsl: HSL, base: Int) {
         fun channel(offset: Int): Int {
             val turn = 360.toBigDecimal()
-            val shifted = (BigDecimal(hue) + offset.toBigDecimal()).remainder(turn)
+            val shifted = (BigDecimal(hsl.hue) + offset.toBigDecimal()).remainder(turn)
             val wrapped = if (shifted.signum() < 0) shifted + turn else shifted
             val distance = minOf(wrapped, 240.toBigDecimal() - wrapped)
                 .coerceIn(BigDecimal.ZERO, 60.toBigDecimal())
-            val scaled = 510.toBigDecimal() + 17.toBigDecimal() * distance
+            val scaled = base.toBigDecimal() + 17.toBigDecimal() * distance
             return scaled.divide(8.toBigDecimal(), 0, RoundingMode.HALF_UP).toInt()
         }
-        assertColor(HSL(hue, 0.5, 0.5), RGB(channel(120), channel(0), channel(-120)))
+        assertColor(hsl, RGB(channel(120), channel(0), channel(-120)))
     }
 
     private fun assertSaturatedColor(hue: Double, expected: RGB, lightness: Double = 0.5) {

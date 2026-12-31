@@ -110,6 +110,10 @@ private fun channel(
         if (saturation != 1.0) result else when (result) {
             EXACT_P -> grayscaleChannel(2.0 * lightness - 1.0)
             EXACT_Q -> grayscaleChannel(2.0 * lightness)
+            // With integer distance d, the scaled channel is 17d/8 or (1020 + 17d)/8.
+            // A near tie on this eighth-step grid is exact.
+            EXACT_HUE -> if ((lightness == 0.25 || lightness == 0.75) &&
+                originalHue == floor(originalHue)) lower + 1 else result
             else -> result
         }
     }
