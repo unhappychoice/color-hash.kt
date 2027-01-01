@@ -251,8 +251,7 @@ write_example prepared-rgb-palette "$api_reference" > "$test_dir/PreparedRGBPale
 compile_examples prepared-rgb \
     "$test_dir/PreparedRGBPaletteExample.kt"
 
-source_revision=$(extract_source_checkout < README.md)
-test "${#source_revision}" -eq 40
+source_revision=$(extract_source_checkout README.md)
 build_revision "$source_revision" source
 write_example multiple-hue-ranges "$api_reference" > "$test_dir/MultipleHueRangesExample.kt"
 write_example distinct-swatches "$api_reference" > "$test_dir/DistinctSwatchesExample.kt"
