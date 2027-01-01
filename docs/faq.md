@@ -14,6 +14,15 @@ The [current library build](https://github.com/unhappychoice/color-hash.kt/blob/
 
 Different inputs can map to the same color. A stable ID gives the same result with the same options and library version. Use the ID itself wherever you need to distinguish users.
 
+## Why did the same ID change color after upgrading from `0.2.0`?
+
+Compare `ColorHash(id).toHSL()` in both versions using the same options.
+
+- If the HSL values differ, the current source [interpolates hue differently](api-reference.md#hue-ranges-that-cross-zero). Changes to the string hash can also affect hue, saturation, and lightness.
+- If the HSL values match, compare `hsl.toRGB().toHex()`. The current source rounds RGB channels more accurately. For example, `HSL(150.0, 1.0, 0.5)` gives `#00ff7f` in `0.2.0` and `#00ff80` in the current source.
+
+If existing IDs must keep their colors, save each ID's `toHexString()` result before upgrading and reuse it for that ID.
+
 ## Why does a custom lightness or saturation palette throw `IllegalArgumentException`?
 
 In the current source, HSL-based conversions validate every entry in both lists. Supply at least one value per list and keep every value finite and within `0.0` to `1.0`, inclusive. Omit either list to use its defaults. See the [constructor options](api-reference.md#constructor-options) for the defaults.
