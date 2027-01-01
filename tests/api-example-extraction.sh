@@ -166,10 +166,40 @@ $declaration"; do
     expect_release_failure "$prefix expected a dependencies block"
 done
 
-checkout=$(extract_source_checkout < README.md)
-crlf_checkout=$(to_crlf < README.md | extract_source_checkout)
+expect_checkout_failure() {
+    {
+        # shellcheck disable=SC2016  # Literal Markdown fences.
+        printf '<!-- checked-example: readme-source-build -->\n```sh\n%s\n./gradlew :lib:publishToMavenLocal\n```\n' "$1"
+        printf '\n~~~text\n%s\n~~~\n' "$checkout_command"
+    } | "$convert" > "$readme"
+    if diagnostic=$(extract_source_checkout "$readme" 2>&1); then
+        printf 'Accepted invalid source checkout: %s\n' "$1" >&2
+        exit 1
+    fi
+    printf '%s\n' "$diagnostic" | grep -Fq "README.md: checked example 'readme-source-build': expected exactly one git checkout"
+}
+
+checkout=$(extract_source_checkout README.md)
 test "${#checkout}" -eq 40
-test "$crlf_checkout" = "$checkout"
+checkout_command="git checkout --detach $checkout"
+for convert in cat to_crlf; do
+    {
+        cat README.md
+        printf '\n~~~text\ngit checkout --detach 0123456789abcdef0123456789abcdef01234567\n~~~\n'
+    } | "$convert" > "$readme"
+    selected=$(extract_source_checkout "$readme")
+    test "$selected" = "$checkout"
+
+    expect_checkout_failure ''
+    expect_checkout_failure "git checkout $checkout"
+    expect_checkout_failure "git checkout --detach ${checkout%?}"
+    expect_checkout_failure "git checkout --detach ${checkout%?}z"
+    expect_checkout_failure "$checkout_command extra"
+    expect_checkout_failure "$checkout_command
+$checkout_command"
+    expect_checkout_failure "$checkout_command
+git checkout --detach invalid"
+done
 
 for entry in 'newer-source docs/api-reference.md' 'fixed-rgb-source docs/api-reference.md' 'avatar-source README.md'; do
     label=${entry%% *}
