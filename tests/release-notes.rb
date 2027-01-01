@@ -403,6 +403,19 @@ Dir.mktmpdir('release-notes', root) do |dir|
       - Documented the `<!--` marker.
     MARKDOWN
     <<~'MARKDOWN',
+      - Show \``<!--` literally.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Show \```a ` and <!--`` literally.
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Unmatched `` before <!--
+        Draft ` text
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
       - Documented `open <!--
         marker` syntax.
     MARKDOWN

@@ -13,7 +13,8 @@ STANDALONE_LINE = Regexp.union(
 )
 QUOTE_MARKER = /\G {0,3}>[ \t]?/
 LIST_ITEM = /\G {0,3}(?:[-+*]|(?<number>\d{1,9})(?<delimiter>[.)]))(?: {1,4}(?=\S)| )/
-CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?<!`)(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/m
+# At \G the scanner may have just consumed an escaped backtick.
+CODE_SPAN_OR_COMMENT = /\\[\\`<]|(?:\G|(?<!`))(?<ticks>`+)(?!`).*?(?<!`)\k<ticks>(?!`)|<!--/m
 INLINE_HTML = %r{
   (?<html>
     <[a-z][a-z0-9+.-]{1,31}:[^\x00-\x20<>]*>
