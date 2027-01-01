@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 public class CheckedExample {
+    private static final Pattern LIST_ITEM = Pattern.compile(" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) {1,4}");
     private static final Pattern FENCE = Pattern.compile(" {0,3}(`{3,}|~{3,})(.*)");
 
     public static void main(String[] args) throws IOException {
@@ -37,7 +38,7 @@ public class CheckedExample {
         if (start == lines.size() || !lines.get(start).matches("```" + language + "[ \t]*")) {
             throw new IllegalArgumentException(invalidFence);
         }
-        int end = findClosingFence("```", lines, start + 1);
+        int end = findClosingFence("```", 0, lines, start + 1);
         String snippet = String.join("\n", lines.subList(start + 1, end));
         if (end == lines.size() || snippet.isBlank()) {
             throw new IllegalArgumentException(invalidFence);
@@ -49,9 +50,11 @@ public class CheckedExample {
         int found = -1;
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
-            var fence = FENCE.matcher(line);
+            var item = LIST_ITEM.matcher(line);
+            int indent = item.lookingAt() ? item.end() : 0;
+            var fence = FENCE.matcher(line).region(indent, line.length());
             if (fence.matches() && (fence.group(1).startsWith("~") || !fence.group(2).contains("`"))) {
-                i = findClosingFence(fence.group(1), lines, i + 1);
+                i = findClosingFence(fence.group(1), indent, lines, i + 1);
             } else if (line.equals(marker)) {
                 if (found >= 0) {
                     throw new IllegalArgumentException("duplicate marker");
@@ -65,9 +68,14 @@ public class CheckedExample {
         return found;
     }
 
-    private static int findClosingFence(String opening, List<String> lines, int start) {
+    private static int findClosingFence(String opening, int indent, List<String> lines, int start) {
+        String prefix = " ".repeat(indent);
         for (int i = start; i < lines.size(); i++) {
-            var fence = FENCE.matcher(lines.get(i));
+            String line = lines.get(i);
+            if (!line.startsWith(prefix)) {
+                continue;
+            }
+            var fence = FENCE.matcher(line).region(indent, line.length());
             if (fence.matches() && fence.group(1).startsWith(opening) && fence.group(2).matches("[ \t]*")) {
                 return i;
             }

@@ -58,8 +58,15 @@ test "$original" = 'val initials = "AL"'
 test "$edited" = "$original"
 test "$crlf" = "$original"
 
-for opening in '````markdown' '   ~~~~ markdown'; do
+extracted=$({
+    printf '%s\n' '- ```kotlin' '  val x = 1' '  ```' ''
+    fixture 'Usage' 'For an initials avatar,'
+} | extract)
+test "$extracted" = "$original"
+
+for opening in '````markdown' '   ~~~~ markdown' '* ~~~~markdown' '10. ````markdown'; do
     case "$opening" in
+        '10. '*) closing='       `````' ;;
         *'~'*) closing='  ~~~~~' ;;
         *) closing='`````' ;;
     esac
