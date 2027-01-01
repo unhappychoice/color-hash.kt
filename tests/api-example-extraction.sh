@@ -58,13 +58,40 @@ test "$original" = 'val initials = "AL"'
 test "$edited" = "$original"
 test "$crlf" = "$original"
 
-for opening in '````markdown' '   ~~~~ markdown'; do
+extracted=$({
+    printf '%s\n' '- ```kotlin' '  val x = 1' '' '  ```' ''
+    fixture 'Usage' 'For an initials avatar,'
+} | extract)
+test "$extracted" = "$original"
+
+for opening in '- ```kotlin' '10. ~~~kotlin'; do
+    extracted=$(printf '%s\n' "$opening" '    val x = 1' \
+        '<!-- checked-example: initials-avatar -->' '```kotlin' "$original" '```' | extract)
+    test "$extracted" = "$original"
+done
+
+for indented_code in '-     ```kotlin' '+      ~~~' '10.       ```'; do
+    extracted=$({
+        printf '%s\n\n' "$indented_code"
+        fixture 'Usage' 'For an initials avatar,'
+    } | extract)
+    test "$extracted" = "$original"
+done
+
+for opening in '````markdown' '   ~~~~ markdown' '* ~~~~markdown' '10. ````markdown' '-    ````markdown'; do
     case "$opening" in
-        *'~'*) closing='  ~~~~~' ;;
-        *) closing='`````' ;;
+        '10. '*) indent='    ' ; closing='       `````' ;;
+        '-    '*) indent='     ' ; closing='       `````' ;;
+        '* '*) indent='  ' ; closing='  ~~~~~' ;;
+        *'~'*) indent='' ; closing='  ~~~~~' ;;
+        *) indent='' ; closing='`````' ;;
     esac
-    # shellcheck disable=SC2016  # Literal Markdown fences.
-    decoy=$(printf '%s\n~~~\n```\n<!-- checked-example: initials-avatar -->\n```kotlin\nval initials = "decoy"\n```\n%s\n' "$opening" "$closing")
+    decoy=$({
+        printf '%s\n' "$opening"
+        printf '%s\n' '~~~' '```' '<!-- checked-example: initials-avatar -->' '```kotlin' 'val initials = "decoy"' '```' |
+            sed "s/^/$indent/"
+        printf '%s\n' "$closing"
+    })
     for convert in cat to_crlf; do
         printf '%s\n' "$decoy" | "$convert" | expect_failure 'missing marker'
         extracted=$({
