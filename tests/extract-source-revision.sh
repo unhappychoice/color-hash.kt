@@ -34,13 +34,22 @@ extract_release_version() {
 }
 
 extract_source_revision() {
-    extract_revision "s|^\[$1\]: https://github[.]com/unhappychoice/color-hash[.]kt/tree/||p"
+    sed -n -e "s/$(printf '\r')\$//" -e "s|^\[$1\]: https://github[.]com/unhappychoice/color-hash[.]kt/tree/||p"
 }
 
 extract_source_checkout() {
-    extract_revision 's|^git checkout --detach \([0-9a-f]\{40\}\)$|\1|p'
-}
-
-extract_revision() {
-    sed -n -e "s/$(printf '\r')\$//" -e "$1"
+    snippet=$(extract_example readme-source-build "$1" sh) || return 1
+    printf '%s\n' "$snippet" | awk '
+        $1 == "git" && $2 == "checkout" {
+            count++
+            if (NF == 4 && $3 == "--detach" && length($4) == 40 && $4 ~ /^[0-9a-f]+$/) revision = $4
+        }
+        END {
+            if (count != 1 || revision == "") exit 1
+            print revision
+        }
+    ' || {
+        printf "%s: checked example 'readme-source-build': expected exactly one git checkout --detach with a full commit SHA\n" "$1" >&2
+        return 1
+    }
 }
