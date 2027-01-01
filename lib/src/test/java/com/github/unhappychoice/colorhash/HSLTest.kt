@@ -109,18 +109,36 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundInterpolationSeparatelyFromQuarterLightnessEndpoints() {
+        assertColor(HSL(40.0, 0.6, 0.25), RGB(102, 76, 26))
+        assertColor(HSL(40.0, Math.nextUp(0.6), 0.25), RGB(102, 77, 25))
+        assertColor(HSL(20.0, 0.6, 0.75), RGB(229, 179, 153))
+        assertColor(HSL(20.0, Math.nextUp(0.6), 0.75), RGB(230, 178, 153))
+    }
+
+    @Test
+    fun conversions_shouldRoundQuarterLightnessEndpointsAroundEveryHalfStep() {
+        // The lower and upper endpoints alternate at odd multiples of 1/255.
+        (1..255 step 2).forEach { numerator ->
+            val boundary = numerator / 255.0
+            val neighbors = listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary))
+            neighbors.filter { it <= 1.0 }.forEach { saturation ->
+                listOf(0.25, 0.75).forEach { lightness ->
+                    assertEndpoints(saturation, Math.nextDown(lightness))
+                    assertEndpoints(saturation, lightness)
+                    assertEndpoints(saturation, Math.nextUp(lightness))
+                }
+            }
+        }
+    }
+
+    @Test
     fun conversions_shouldRoundHalfLightnessEndpointsAroundEveryHalfStep() {
-        val half = BigDecimal("0.5")
         (0..254 step 2).forEach { threshold ->
             val boundary = threshold / 255.0
             val neighbors = listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary))
             neighbors.filter { it >= 0.0 }.forEach { saturation ->
-                val chroma = BigDecimal(saturation) * half
-                val p = roundedChannel(half - chroma)
-                val q = roundedChannel(half + chroma)
-                assertColor(HSL(0.0, saturation, 0.5), RGB(q, p, p))
-                assertColor(HSL(30.0, saturation, 0.5), RGB(q, 128, p))
-                assertColor(HSL(60.0, saturation, 0.5), RGB(q, q, p))
+                assertEndpoints(saturation, 0.5)
             }
         }
     }
@@ -131,13 +149,7 @@ class HSLTest {
         (1..381 step 2).forEach { numerator ->
             listOf(numerator / 765.0, (765 - numerator) / 765.0).forEach { boundary ->
                 listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary)).forEach { lightness ->
-                    val l = BigDecimal(lightness)
-                    val chroma = minOf(l, BigDecimal.ONE - l) * BigDecimal("0.5")
-                    val p = roundedChannel(l - chroma)
-                    val q = roundedChannel(l + chroma)
-                    assertColor(HSL(0.0, 0.5, lightness), RGB(q, p, p))
-                    assertColor(HSL(30.0, 0.5, lightness), RGB(q, roundedChannel(l), p))
-                    assertColor(HSL(60.0, 0.5, lightness), RGB(q, q, p))
+                    assertEndpoints(0.5, lightness)
                 }
             }
         }
@@ -291,6 +303,16 @@ class HSLTest {
         val red = RGB(255, 128, 128)
         assertEquals(red, HSL(0.0, 1.0, 0.75).toRGB())
         assertEquals(red, HSL(360.0, 1.0, 0.75).toRGB())
+    }
+
+    private fun assertEndpoints(saturation: Double, lightness: Double) {
+        val l = BigDecimal(lightness)
+        val chroma = minOf(l, BigDecimal.ONE - l) * BigDecimal(saturation)
+        val p = roundedChannel(l - chroma)
+        val q = roundedChannel(l + chroma)
+        assertColor(HSL(0.0, saturation, lightness), RGB(q, p, p))
+        assertColor(HSL(30.0, saturation, lightness), RGB(q, roundedChannel(l), p))
+        assertColor(HSL(60.0, saturation, lightness), RGB(q, q, p))
     }
 
     private fun assertHalfSaturatedColor(hue: Double) = assertEighthStepColor(HSL(hue, 0.5, 0.5), 510)
