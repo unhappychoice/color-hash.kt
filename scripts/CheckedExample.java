@@ -72,8 +72,11 @@ public class CheckedExample {
         String prefix = " ".repeat(indent);
         for (int i = start; i < lines.size(); i++) {
             String line = lines.get(i);
-            if (!line.startsWith(prefix)) {
+            if (line.isBlank()) {
                 continue;
+            }
+            if (!line.startsWith(prefix)) {
+                return i - 1; // Resume marker scanning on the first line outside the list item.
             }
             var fence = FENCE.matcher(line).region(indent, line.length());
             if (fence.matches() && fence.group(1).startsWith(opening) && fence.group(2).matches("[ \t]*")) {
