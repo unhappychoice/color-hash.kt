@@ -64,9 +64,17 @@ extracted=$({
 } | extract)
 test "$extracted" = "$original"
 
-for opening in '````markdown' '   ~~~~ markdown' '* ~~~~markdown' '10. ````markdown'; do
+for indented_code in '-     ```kotlin' '+      ~~~' '10.       ```'; do
+    extracted=$({
+        printf '%s\n\n' "$indented_code"
+        fixture 'Usage' 'For an initials avatar,'
+    } | extract)
+    test "$extracted" = "$original"
+done
+
+for opening in '````markdown' '   ~~~~ markdown' '* ~~~~markdown' '10. ````markdown' '-    ````markdown'; do
     case "$opening" in
-        '10. '*) closing='       `````' ;;
+        '10. '*|'-    '*) closing='       `````' ;;
         *'~'*) closing='  ~~~~~' ;;
         *) closing='`````' ;;
     esac
