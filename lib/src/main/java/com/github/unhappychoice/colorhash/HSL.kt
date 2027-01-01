@@ -96,10 +96,13 @@ private fun channel(
                 else -> EXACT_HUE
             }
         }
-        if (lightness == 0.5) return@roundChannel when (result) {
-            EXACT_P -> halfLightnessEndpoint(lower, -saturation)
-            EXACT_Q -> halfLightnessEndpoint(lower, saturation)
-            else -> result
+        if (result == EXACT_P || result == EXACT_Q) {
+            val signed = if (result == EXACT_P) -saturation else saturation
+            when (lightness) {
+                0.25 -> return@roundChannel roundEndpoint(lower, signed, 4 * lower + 2 - 255)
+                0.5 -> return@roundChannel roundEndpoint(lower, signed, 2 * lower + 1 - 255)
+                0.75 -> return@roundChannel roundEndpoint(lower, signed, 4 * lower + 2 - 3 * 255)
+            }
         }
         if (saturation == 0.5) return@roundChannel when (result) {
             EXACT_P -> halfSaturationEndpoint(lower, lightness, isUpper = false)
@@ -119,10 +122,9 @@ private fun channel(
     }
 }
 
-private fun halfLightnessEndpoint(lower: Int, signedSaturation: Double): Int {
-    // For (1 ± s) / 2, round up when 255 * (±s) >= 2 * lower - 254.
+private fun roundEndpoint(lower: Int, signedSaturation: Double, threshold: Int): Int {
+    // For (n ± s) / d, round up when 255 * (±s) >= d * (lower + 0.5) - 255 * n.
     // Scaling by 256 and subtracting the nearby threshold are exact.
-    val threshold = 2 * lower - 254
     return if (256 * signedSaturation - threshold >= signedSaturation) lower + 1 else lower
 }
 
