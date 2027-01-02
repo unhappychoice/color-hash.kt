@@ -412,6 +412,24 @@ Dir.mktmpdir('release-notes', root) do |dir|
       - Documented the `<!--` marker.
     MARKDOWN
     <<~'MARKDOWN',
+      - Added [docs](https://example.com "<!--").
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Added [docs](docs(v2) '<!--') and [guide](<url> (<!--)).
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Added [docs](url "<!--"). <!--
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
+      - Literal \[docs](url "<!--")
+      ## Draft
+      -->
+      - Shipped
+    MARKDOWN
+    <<~'MARKDOWN',
       - Documented `open <!--
         marker` syntax.
     MARKDOWN
