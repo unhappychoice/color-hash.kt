@@ -320,3 +320,26 @@ for invalid in '#000000' '' '#123abc0' '#zzzzzz' '123abc'; do
     expect_palette_failure "val hex = swatch.toHex() // $invalid" "$current"
     expect_palette_failure "$pinned" "// Current source: $invalid"
 done
+
+. ./tests/check-quick-start.sh
+
+check_quick_start_fixture() {
+    cat > "$test_dir/quick-start.md" <<MARKDOWN
+<!-- checked-example: readme-quick-start -->
+\`\`\`kotlin
+val hex=  ColorHash("hex color").toHexString() $1
+\`\`\`
+
+val hex = ColorHash("hex color").toHexString() // #123abc in 1.2.3
+MARKDOWN
+    extract_example readme-quick-start "$test_dir/quick-start.md" > "$test_dir/QuickStart.kt" || return 1
+    check_quick_start_annotation "$test_dir/QuickStart.kt" '#123abc' '1.2.3'
+}
+
+check_quick_start_fixture '// #123abc in 1.2.3'
+for invalid in '' '// #000000 in 1.2.3' '// #123abc in 1.2.30' '// #123abc in 1x2x3'; do
+    if check_quick_start_fixture "$invalid" 2>/dev/null; then
+        printf 'Accepted invalid Quick start annotation: %s\n' "$invalid" >&2
+        exit 1
+    fi
+done

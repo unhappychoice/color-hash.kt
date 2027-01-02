@@ -130,6 +130,8 @@ For another tag or commit, check that revision's Gradle wrapper, compatible JDK 
 
 Add this code to a Kotlin file in your app to turn a string into a hex color with the default options.
 
+<!-- checked-example: readme-quick-start -->
+
 ```kotlin
 import com.github.unhappychoice.colorhash.ColorHash
 
