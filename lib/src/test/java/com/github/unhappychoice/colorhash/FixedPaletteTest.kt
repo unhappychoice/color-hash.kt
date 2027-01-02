@@ -2,12 +2,12 @@ package com.github.unhappychoice.colorhash
 
 import java.util.Collections
 import java.util.LinkedList
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class FixedPaletteTest {
     private val palette = listOf(RGB(26, 115, 232), RGB(52, 168, 83), RGB(234, 67, 53))
@@ -306,7 +306,7 @@ class FixedPaletteTest {
             val swatches = List(size) { RGB(it % 256, it / 256, 0) }
             val selected = ids.associateWith { ColorHash(it).toRGB(swatches) }
 
-            assertTrue("Expected more than two swatches for palette size $size", selected.values.toSet().size > 2)
+            assertTrue(selected.values.toSet().size > 2, "Expected more than two swatches for palette size $size")
             ids.reversed().forEach { id ->
                 assertSame(selected.getValue(id), ColorHash(id).toRGB(swatches))
             }
@@ -375,7 +375,9 @@ class FixedPaletteTest {
             .take(count)
             .sorted()
             .toList()
-        assertTrue("Requested $count colliding IDs but found ${ids.size} among $limit candidates", ids.size == count)
+        if (ids.size != count) {
+            throw AssertionError("Requested $count colliding IDs but found ${ids.size} among $limit candidates")
+        }
         return ids
     }
 

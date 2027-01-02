@@ -2,9 +2,9 @@ package com.github.unhappychoice.colorhash
 
 import java.math.BigDecimal
 import java.math.RoundingMode
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
 
 class HSLTest {
 
@@ -23,9 +23,9 @@ class HSLTest {
         listOf(HSL::toRGB, HSL::toColor).forEach { convert ->
             listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { hue ->
                 listOf(0.0, 1.0).forEach { saturation ->
-                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                    val error = assertThrows(IllegalArgumentException::class.java, {
                         val _ = convert(HSL(hue, saturation, 0.5))
-                    }
+                    }, convert.name)
                     assertEquals("hue must be finite: $hue", error.message)
                 }
             }
@@ -209,7 +209,7 @@ class HSLTest {
     @Test
     fun toRGB_shouldRoundConstantEndpointsAcrossTurns() {
         listOf(11.0, 731.0, -709.0).forEach { hue ->
-            assertEquals("Hue $hue", RGB(230, 63, 25), HSL(hue, 0.8, 0.5).toRGB())
+            assertEquals(RGB(230, 63, 25), HSL(hue, 0.8, 0.5).toRGB(), "Hue $hue")
         }
     }
 
@@ -255,7 +255,7 @@ class HSLTest {
             1.0 to RGB(255, 255, 255)
         ).forEach { (lightness, expected) ->
             listOf(0.0, 120.0, 240.0).forEach { hue ->
-                assertEquals("Hue $hue, lightness $lightness", expected, HSL(hue, 0.0, lightness).toRGB())
+                assertEquals(expected, HSL(hue, 0.0, lightness).toRGB(), "Hue $hue, lightness $lightness")
             }
         }
     }
@@ -268,8 +268,8 @@ class HSLTest {
                 val gray = roundedChannel(BigDecimal(lightness))
                 val expected = RGB(gray, gray, gray)
                 val fixed = ColorHash("gray", listOf(lightness), listOf(0.0))
-                assertEquals("HSL lightness $lightness", expected, HSL(120.0, 0.0, lightness).toRGB())
-                assertEquals("Fixed lightness $lightness", expected, fixed.toRGB())
+                assertEquals(expected, HSL(120.0, 0.0, lightness).toRGB(), "HSL lightness $lightness")
+                assertEquals(expected, fixed.toRGB(), "Fixed lightness $lightness")
             }
         }
     }
@@ -338,20 +338,20 @@ class HSLTest {
         (value * 255.toBigDecimal()).setScale(0, RoundingMode.HALF_UP).toInt()
 
     private fun assertColor(hsl: HSL, expected: RGB) {
-        assertEquals("$hsl", expected, hsl.toRGB())
-        assertEquals("$hsl", expected.toColor(), hsl.toColor())
+        assertEquals(expected, hsl.toRGB(), "$hsl")
+        assertEquals(expected.toColor(), hsl.toColor(), "$hsl")
     }
 
     private fun assertBoundary(hue: Double, below: RGB, at: RGB, above: RGB) {
-        assertEquals("Below $hue", below, HSL(Math.nextDown(hue), 0.8, 0.5).toRGB())
-        assertEquals("At $hue", at, HSL(hue, 0.8, 0.5).toRGB())
-        assertEquals("Above $hue", above, HSL(Math.nextUp(hue), 0.8, 0.5).toRGB())
+        assertEquals(below, HSL(Math.nextDown(hue), 0.8, 0.5).toRGB(), "Below $hue")
+        assertEquals(at, HSL(hue, 0.8, 0.5).toRGB(), "At $hue")
+        assertEquals(above, HSL(Math.nextUp(hue), 0.8, 0.5).toRGB(), "Above $hue")
     }
 
     private fun assertMidpoint(hue: Double, below: Int, above: Int, rgb: (Int) -> RGB) {
-        assertEquals("Below $hue", rgb(below), HSL(Math.nextDown(hue), 1.0, 0.5).toRGB())
-        assertEquals("At $hue", rgb(128), HSL(hue, 1.0, 0.5).toRGB())
-        assertEquals("Above $hue", rgb(above), HSL(Math.nextUp(hue), 1.0, 0.5).toRGB())
+        assertEquals(rgb(below), HSL(Math.nextDown(hue), 1.0, 0.5).toRGB(), "Below $hue")
+        assertEquals(rgb(128), HSL(hue, 1.0, 0.5).toRGB(), "At $hue")
+        assertEquals(rgb(above), HSL(Math.nextUp(hue), 1.0, 0.5).toRGB(), "Above $hue")
     }
 
     private fun assertInvalidComponent(component: String, value: Double, hsl: HSL) {

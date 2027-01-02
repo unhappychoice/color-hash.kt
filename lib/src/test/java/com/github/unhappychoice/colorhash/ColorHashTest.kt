@@ -1,12 +1,12 @@
 package com.github.unhappychoice.colorhash
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class ColorHashTest {
 
@@ -34,7 +34,7 @@ class ColorHashTest {
     fun bkdrHash_distinguishesLeadingNullCharactersFromSohPrefixedInputs() {
         (1..3).forEach { nullCount ->
             val input = "\u0000".repeat(nullCount) + "alice"
-            assertNotEquals("Leading NUL count: $nullCount", bkdrHash(input), bkdrHash("\u0001$input"))
+            assertNotEquals(bkdrHash(input), bkdrHash("\u0001$input"), "Leading NUL count: $nullCount")
         }
     }
 
@@ -56,7 +56,7 @@ class ColorHashTest {
         )
 
         pairs.forEach { (first, second) ->
-            assertNotEquals("$first and $second", bkdrHash(first), bkdrHash(second))
+            assertNotEquals(bkdrHash(first), bkdrHash(second), "$first and $second")
         }
     }
 
@@ -109,10 +109,10 @@ class ColorHashTest {
                 colorHash::toColor,
                 colorHash::toColorPair
             ).forEach { convert ->
-                val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                val error = assertThrows(IllegalArgumentException::class.java, {
                     val _ = convert()
-                }
-                assertEquals(convert.name, "$palette must contain at least one entry", error.message)
+                }, convert.name)
+                assertEquals("$palette must contain at least one entry", error.message, convert.name)
             }
         }
     }
@@ -140,10 +140,10 @@ class ColorHashTest {
                     "saturation" to ColorHash("", saturation = entries)
                 ).forEach { (palette, colorHash) ->
                     val context = "$palette = $entries"
-                    val error = assertThrows(context, IllegalArgumentException::class.java) {
+                    val error = assertThrows(IllegalArgumentException::class.java, {
                         colorHash.toHexString()
-                    }
-                    assertEquals(context, "$palette must contain only finite values", error.message)
+                    }, context)
+                    assertEquals("$palette must contain only finite values", error.message, context)
                 }
             }
         }
@@ -494,10 +494,10 @@ class ColorHashTest {
                     colorHash::toColor,
                     colorHash::toColorPair
                 ).forEach { convert ->
-                    val error = assertThrows(convert.name, IllegalArgumentException::class.java) {
+                    val error = assertThrows(IllegalArgumentException::class.java, {
                         val _ = convert()
-                    }
-                    assertEquals(convert.name, "$name entries must be between 0.0 and 1.0", error.message)
+                    }, convert.name)
+                    assertEquals("$name entries must be between 0.0 and 1.0", error.message, convert.name)
                 }
             }
         }

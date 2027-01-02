@@ -1,8 +1,8 @@
 package com.github.unhappychoice.colorhash
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
 import kotlin.math.pow
 
 class RGBTest {
@@ -12,7 +12,7 @@ class RGBTest {
         (0..255).forEach { channel ->
             val srgb = channel / 255.0
             val expected = if (srgb <= 0.04045) srgb / 12.92 else ((srgb + 0.055) / 1.055).pow(2.4)
-            assertEquals("Channel $channel", expected, linearize(channel), 0.0)
+            assertEquals(expected, linearize(channel), 0.0, "Channel $channel")
         }
     }
 

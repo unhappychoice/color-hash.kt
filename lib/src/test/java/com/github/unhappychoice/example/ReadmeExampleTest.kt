@@ -2,12 +2,12 @@ package com.github.unhappychoice.example
 
 import android.graphics.Color
 import com.github.unhappychoice.colorhash.toColor
-import org.junit.Assert.assertEquals
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.robolectric.junit.jupiter.RobolectricExtension
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 class ReadmeExampleTest {
     @Test fun readmeExample_returnsPackedAndroidColorInt() {
         assertEquals("some string".toColor(), color)
