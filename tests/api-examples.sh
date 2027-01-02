@@ -12,6 +12,7 @@ main_dir=lib/src/main
 
 . ./tests/extract-example.sh
 . ./tests/check-fixed-rgb.sh
+. ./tests/check-quick-start.sh
 
 write_example() {
     printf 'package examples.%s\n\n' "$(printf '%s' "$1" | tr '-' '_')"
@@ -110,6 +111,7 @@ grep -Ei 'cannot access.*hidden.*internal' "$fixture/errors" > /dev/null || {
 
 build_revision "$version" release
 write_example readme-usage README.md > "$test_dir/ReadmeExample.kt"
+write_example readme-quick-start README.md > "$test_dir/QuickStart.kt"
 write_example hex-color "$api_reference" > "$test_dir/HexExample.kt"
 write_example rgb-reference "$api_reference" > "$test_dir/RgbReference.kt"
 cat >> "$test_dir/RgbReference.kt" <<'KOTLIN'
@@ -125,7 +127,7 @@ expected_hex=$(sed -n 's|^val hex = color.toHexString() // \(#[0-9a-f]\{6\}\)$|\
 test -n "$expected_hex"
 swatch_label='Color swatch for the string “hex color” with default options'
 grep -Fq "![$swatch_label ($expected_hex)](docs/color-swatch.svg)" README.md
-grep -Fq "val hex = ColorHash(\"hex color\").toHexString() // $expected_hex in $version" README.md
+check_quick_start_annotation "$test_dir/QuickStart.kt" "$expected_hex" "$version"
 python3 tests/check-color-swatch.py docs/color-swatch.svg "$expected_hex"
 cat > "$test_dir/PaletteMutation.kt" <<'KOTLIN'
 import com.github.unhappychoice.colorhash.ColorHash
@@ -167,10 +169,12 @@ cat > "$test_dir/ReleaseChecks.kt" <<KOTLIN
 import examples.hex_color.hex
 import examples.large_hue_endpoints.extremeHue
 import examples.large_hue_endpoints.fixedHue
+import examples.readme_quick_start.hex as quickStartHex
 import examples.wrapped_hue.hsl
 
 fun main() {
     check(hex == "$expected_hex") { "Expected $expected_hex, got \$hex" }
+    check(quickStartHex == "$expected_hex") { "Quick start expected $expected_hex, got \$quickStartHex" }
     check(extremeHue == -2147483648.0) { "Unexpected extreme hue: \$extremeHue" }
     check(fixedHue == 16777216.0) { "Unexpected fixed hue: \$fixedHue" }
     checkPaletteMutation(expectedLightness = 0.2, expectedSaturation = 0.9)
@@ -178,7 +182,7 @@ fun main() {
 }
 KOTLIN
 compile_examples release -include-runtime \
-    "$test_dir/RgbReference.kt" \
+    "$test_dir/QuickStart.kt" "$test_dir/RgbReference.kt" \
     "$test_dir/FixedHslChecks.kt" "$test_dir/ReleaseChecks.kt" "$test_dir/HexExample.kt" "$test_dir/ViewExample.kt" \
     "$test_dir/Endpoints.kt" "$test_dir/HueExample.kt" "$test_dir/PaletteMutation.kt" "$test_dir/ReadmeExample.kt"
 run_examples release ReleaseChecksKt
