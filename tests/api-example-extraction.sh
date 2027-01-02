@@ -235,13 +235,29 @@ $checkout_command"
 git checkout --detach invalid"
 done
 
-for entry in 'newer-source docs/api-reference.md' 'fixed-rgb-source docs/api-reference.md' 'avatar-source README.md'; do
+for entry in 'newer-source docs/api-reference.md' 'fixed-rgb-source docs/api-reference.md' \
+    'prepared-rgb-source docs/api-reference.md' 'hue-ranges-source docs/api-reference.md' 'avatar-source README.md'; do
     label=${entry%% *}
     markdown=${entry#* }
     revision=$(extract_source_revision "$label" < "$markdown")
     crlf_revision=$(to_crlf < "$markdown" | extract_source_revision "$label")
-    test -n "$revision"
+    test "${#revision}" -eq 40
     test "$crlf_revision" = "$revision"
+
+    definition="[$label]: https://github.com/unhappychoice/color-hash.kt/tree/"
+    decoy=$({
+        printf '%s\n' '~~~text' "$definition$revision" '~~~' ''
+        printf '%s\n' '   ````markdown' '~~~' '```' "${definition}0123456789abcdef0123456789abcdef01234567" '  ````` ' ''
+    })
+    for convert in cat to_crlf; do
+        extracted=$(printf '%s\n' "$decoy" | "$convert" | extract_source_revision "$label")
+        test -z "$extracted"
+        extracted=$({
+            printf '%s\n\n' "$decoy"
+            cat "$markdown"
+        } | "$convert" | extract_source_revision "$label")
+        test "$extracted" = "$revision"
+    done
 done
 
 for repository in 'github-com/unhappychoice/color-hash.kt' 'github.com/unhappychoice/color-hash-kt'; do
