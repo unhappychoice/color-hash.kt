@@ -15,7 +15,8 @@ main_dir=lib/src/main
 . ./tests/check-quick-start.sh
 
 write_example() {
-    printf 'package examples.%s\n\n' "$(printf '%s' "$1" | tr '-' '_')"
+    package_name=$(printf '%s' "$1" | tr '-' '_')
+    printf 'package examples.%s\n\n' "$package_name"
     extract_example "$1" "$2"
 }
 

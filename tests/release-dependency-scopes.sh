@@ -110,12 +110,14 @@ expect_failure "Gradle runtime variant 'first' is missing kotlin-stdlib"
 write_module java-runtime "$stdlib" ''
 expect_failure "Gradle runtime variant 'second' is missing kotlin-stdlib"
 
-write_module java-runtime "$stdlib" "$(selected_stdlib '"extension": "jar"')"
+selected_dependency=$(selected_stdlib '"extension": "jar"')
+write_module java-runtime "$stdlib" "$selected_dependency"
 python3 tests/check-release-dependencies.py "$fixture_dir"
 for selector in '"extension": "jar", "classifier": "sources"' \
                 '"extension": "jar", "classifier": "javadoc"' \
                 '"extension": "pom"'; do
-    write_module java-runtime "$stdlib" "$(selected_stdlib "$selector")"
+    selected_dependency=$(selected_stdlib "$selector")
+    write_module java-runtime "$stdlib" "$selected_dependency"
     expect_failure "Gradle runtime variant 'second' is missing kotlin-stdlib"
 done
 
