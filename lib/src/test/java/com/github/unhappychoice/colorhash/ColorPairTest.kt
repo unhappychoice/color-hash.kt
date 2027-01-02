@@ -1,9 +1,9 @@
 package com.github.unhappychoice.colorhash
 
 import android.graphics.Color
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
 
 class ColorPairTest {
     @Test

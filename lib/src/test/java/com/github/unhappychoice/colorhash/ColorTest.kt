@@ -1,14 +1,14 @@
 package com.github.unhappychoice.colorhash
 
 import android.graphics.Color
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.robolectric.junit.jupiter.RobolectricExtension
 
-@RunWith(RobolectricTestRunner::class)
+@ExtendWith(RobolectricExtension::class)
 class ColorTest {
     @Test fun renderedConversions_reuseTheLazyColorAcrossOutputFormats() {
         val field = ColorHash::class.java.getDeclaredField("renderedColor\$delegate")
@@ -136,7 +136,7 @@ class ColorTest {
                 val hash = ColorHash(input, lightness, saturation, minHue, maxHue)
                 val expected = hash.toRGB().toColor()
                 repeat(2) {
-                    assertEquals("Packed color for [$input] in $minHue..$maxHue", expected, hash.toColor())
+                    assertEquals(expected, hash.toColor(), "Packed color for [$input] in $minHue..$maxHue")
                 }
             }
         }
@@ -156,13 +156,13 @@ class ColorTest {
         ).forEach { (input, rgb) ->
             val expected = Color.rgb(rgb.red, rgb.green, rgb.blue)
             val hash = ColorHash(input)
-            assertEquals("RGB for [$input]", rgb, hash.toRGB())
-            assertEquals("HSL color for [$input]", expected, hash.toHSL().toColor())
-            assertEquals("RGB color for [$input]", expected, rgb.toColor())
-            assertEquals("ColorHash color for [$input]", expected, hash.toColor())
-            assertEquals("Shortcut color for [$input]", expected, input.toColor())
-            assertEquals("Hash background for [$input]", expected, hash.toColorPair().background)
-            assertEquals("RGB background for [$input]", expected, rgb.toColorPair().background)
+            assertEquals(rgb, hash.toRGB(), "RGB for [$input]")
+            assertEquals(expected, hash.toHSL().toColor(), "HSL color for [$input]")
+            assertEquals(expected, rgb.toColor(), "RGB color for [$input]")
+            assertEquals(expected, hash.toColor(), "ColorHash color for [$input]")
+            assertEquals(expected, input.toColor(), "Shortcut color for [$input]")
+            assertEquals(expected, hash.toColorPair().background, "Hash background for [$input]")
+            assertEquals(expected, rgb.toColorPair().background, "RGB background for [$input]")
         }
     }
 
@@ -182,7 +182,7 @@ class ColorTest {
             ).forEach { hash ->
                 val expected = hash.toRGB().toColorPair()
                 repeat(2) {
-                    assertEquals("Color pair for [$input] in ${hash.minHue}..${hash.maxHue}", expected, hash.toColorPair())
+                    assertEquals(expected, hash.toColorPair(), "Color pair for [$input] in ${hash.minHue}..${hash.maxHue}")
                 }
             }
         }
@@ -243,7 +243,7 @@ class ColorTest {
             RGB(117, 118, 117) to ColorPair(0xff757675.toInt(), Color.BLACK),
             RGB(118, 117, 118) to ColorPair(0xff767576.toInt(), Color.WHITE)
         ).forEach { (rgb, expected) ->
-            assertEquals(rgb.toString(), expected, rgb.toColorPair())
+            assertEquals(expected, rgb.toColorPair(), rgb.toString())
         }
     }
 
@@ -259,8 +259,8 @@ class ColorTest {
             HSL(0.0, 1.0, 0.0) to RGB(0, 0, 0),
             HSL(0.0, 1.0, 1.0) to RGB(255, 255, 255)
         ).forEach { (hsl, expected) ->
-            assertEquals(hsl.toString(), expected, hsl.toRGB())
-            assertEquals(hsl.toString(), Color.rgb(expected.red, expected.green, expected.blue), hsl.toColor())
+            assertEquals(expected, hsl.toRGB(), hsl.toString())
+            assertEquals(Color.rgb(expected.red, expected.green, expected.blue), hsl.toColor(), hsl.toString())
         }
     }
 
