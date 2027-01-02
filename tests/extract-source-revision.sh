@@ -34,7 +34,26 @@ extract_release_version() {
 }
 
 extract_source_revision() {
-    sed -n -e "s/$(printf '\r')\$//" -e "s|^\[$1\]: https://github[.]com/unhappychoice/color-hash[.]kt/tree/||p"
+    # shellcheck disable=SC2016  # Literal Markdown fences.
+    awk -v label="$1" '
+        BEGIN { prefix = "[" label "]: https://github.com/unhappychoice/color-hash.kt/tree/" }
+        {
+            sub(/\r$/, "")
+            line = $0
+            sub(/^ ? ? ?/, "", line)
+        }
+        fence != "" {
+            if (index(line, fence) == 1 && line ~ /^(`+|~+)[[:blank:]]*$/) fence = ""
+            next
+        }
+        match(line, /^(```+|~~~+)/) {
+            if (line ~ /^~/ || index(substr(line, RLENGTH + 1), "`") == 0) {
+                fence = substr(line, 1, RLENGTH)
+            }
+            next
+        }
+        index($0, prefix) == 1 { print substr($0, length(prefix) + 1) }
+    '
 }
 
 extract_source_checkout() {
