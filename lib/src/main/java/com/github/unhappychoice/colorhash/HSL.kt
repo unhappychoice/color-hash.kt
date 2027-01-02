@@ -85,10 +85,11 @@ private fun channel(
         val result = when {
             wrappedHue > 60.0 && wrappedHue < 180.0 -> EXACT_Q
             wrappedHue > 240.0 && wrappedHue < 360.0 -> EXACT_P
-            // At half lightness, integer hues land on quarter steps at full saturation
-            // or eighth steps at half saturation, so a near tie is exact.
-            lightness == 0.5 && (saturation == 1.0 || saturation == 0.5) &&
-                originalHue == floor(originalHue) -> lower + 1
+            lightness == 0.5 && originalHue == floor(originalHue) -> {
+                // The scaled channel is 127.5 + 17 * (distance - 30) * saturation / 4.
+                val distance = minOf(wrappedHue, 240.0 - wrappedHue).toInt().coerceAtLeast(0)
+                roundScaled(lower, saturation, 17 * (distance - 30), 4 * (lower - 127))
+            }
             // Wrapping and offsets can round adjacent hues onto a boundary or midpoint.
             else -> when (abs(originalHue % 60.0)) {
                 0.0 -> if (wrappedHue in 60.0..180.0) EXACT_Q else EXACT_P
@@ -136,12 +137,15 @@ private fun halfSaturationEndpoint(lower: Int, lightness: Double, isUpper: Boole
         isUpper -> 255
         else -> -255
     }
-    // Compare in units of one lightness ULP. Near a half step both sides fit in a Long
-    // because the 53-bit significand is multiplied by at most 765.
-    val unit = Math.ulp(lightness)
-    val scaled = (lightness / unit).toLong() * scale
-    val threshold = ((2 * lower + 1 - offset) / unit).toLong()
-    return if (scaled >= threshold) lower + 1 else lower
+    return roundScaled(lower, lightness, scale, 2 * lower + 1 - offset)
+}
+
+private fun roundScaled(lower: Int, value: Double, scale: Int, threshold: Int): Int {
+    // Compare in units of one ULP. Near a half step both sides fit in a Long
+    // because the 53-bit significand is multiplied by at most 765 in magnitude.
+    val unit = Math.ulp(value)
+    val scaled = (value / unit).toLong() * scale
+    return if (scaled >= (threshold / unit).toLong()) lower + 1 else lower
 }
 
 private inline fun roundChannel(value: Double, exact: (Int) -> Int): Int {

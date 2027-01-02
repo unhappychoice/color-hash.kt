@@ -63,6 +63,31 @@ class HSLTest {
     }
 
     @Test
+    fun conversions_shouldRoundHalfLightnessInterpolationAcrossTurns() {
+        repeat(360) { degree ->
+            listOf(-360.0, 0.0, 720.0).forEach { turn ->
+                assertHalfLightnessColor(turn + degree, 0.8)
+            }
+        }
+    }
+
+    @Test
+    fun conversions_shouldRoundHalfLightnessInterpolationAroundEveryHalfStep() {
+        (1..59).forEach { distance ->
+            val scale = 17 * kotlin.math.abs(distance - 30)
+            if (scale == 0) return@forEach
+            (0..scale step 4).forEach { numerator ->
+                val boundary = numerator.toDouble() / scale
+                val neighbors = listOf(Math.nextDown(boundary), boundary, Math.nextUp(boundary))
+                neighbors.filter { it in 0.0..1.0 }.forEach { saturation ->
+                    assertHalfLightnessColor(distance.toDouble(), saturation)
+                    assertHalfLightnessColor(240.0 - distance, saturation)
+                }
+            }
+        }
+    }
+
+    @Test
     fun conversions_shouldRoundFullySaturatedQuarterLightnessTiesAcrossTurns() {
         listOf(-360.0, 0.0, 720.0).forEach { turn ->
             repeat(360) { degree ->
@@ -313,6 +338,19 @@ class HSLTest {
         assertColor(HSL(0.0, saturation, lightness), RGB(q, p, p))
         assertColor(HSL(30.0, saturation, lightness), RGB(q, roundedChannel(l), p))
         assertColor(HSL(60.0, saturation, lightness), RGB(q, q, p))
+    }
+
+    private fun assertHalfLightnessColor(hue: Double, saturation: Double) {
+        val chroma = BigDecimal(saturation) * BigDecimal(0.5)
+        val p = BigDecimal(0.5) - chroma
+        val q = BigDecimal(0.5) + chroma
+        fun channel(offset: Int): Int {
+            val wrapped = (hue.toInt() + offset).mod(360)
+            val distance = minOf(wrapped, 240 - wrapped).coerceIn(0, 60)
+            val sum = p * (60 - distance).toBigDecimal() + q * distance.toBigDecimal()
+            return (sum * 255.toBigDecimal()).divide(60.toBigDecimal(), 0, RoundingMode.HALF_UP).toInt()
+        }
+        assertColor(HSL(hue, saturation, 0.5), RGB(channel(120), channel(0), channel(-120)))
     }
 
     private fun assertHalfSaturatedColor(hue: Double) = assertEighthStepColor(HSL(hue, 0.5, 0.5), 510)
