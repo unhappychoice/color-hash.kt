@@ -37,7 +37,9 @@ val color = ColorHash(
 val color2 = "some hash string".toColor()
 ```
 
-For an initials avatar, call `toColorPair()` to get the background and the text color as opaque Android color ints. It picks the higher-contrast color from black and white, choosing black on ties. This example requires [source revision `a199800`][avatar-source]. Version `0.2.0` lacks `toColorPair()`.
+For an initials avatar, call `toColorPair()` to get the background and the text color as opaque Android color ints. It picks the higher-contrast color from black and white, choosing black on ties.
+
+Version `0.2.0` lacks `toColorPair()`. To run this example, [build from source](#build-from-source) at the revision shown below (`f323b2a`). CI also checks the example against [source revision `a199800`][avatar-source].
 
 <!-- checked-example: initials-avatar -->
 
