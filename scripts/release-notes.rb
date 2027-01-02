@@ -78,7 +78,7 @@ def markdown_blocks(changelog)
         end
         closing_fence = nil
       end
-      if block_given? && yield(line, lists.first.last&.indent, lines[index + 1])
+      if block_given? && yield(line, lists.first, lines[index + 1])
         blocks << MarkdownBlock.new(text: line)
         next
       end
@@ -90,7 +90,7 @@ def markdown_blocks(changelog)
         pending.setext = !pending.nested && line.match?(SETEXT_UNDERLINE)
         blocks << pending
         pending = nil
-        if block_given? && yield(line, lists.first.last&.indent, lines[index + 1])
+        if block_given? && yield(line, lists.first, lines[index + 1])
           blocks << MarkdownBlock.new(text: line)
           standalone = true
           next
@@ -228,23 +228,32 @@ def setext_heading(block, section)
   title
 end
 
-def html_continuation?(line, indent, following, html_end)
-  return true unless indent
+def html_continuation?(line, items, following, html_end)
+  return true if items.empty?
 
-  padding = ' ' * indent
+  padding = ' ' * items.last.indent
   text = expand_tabs(line)
   return true if text.strip.empty? || text.start_with?(padding)
 
-  # Preserve list-like sample text immediately before an indented closing tag.
-  LIST_ITEM.match?(text) && following && expand_tabs(following).start_with?(padding) && following.match?(html_end)
+  return false unless following && expand_tabs(following).start_with?(padding) && following.match?(html_end)
+
+  # Only plain sample text can remain literal before the closing tag.
+  parent_indent = items[-2]&.indent || 0
+  return false unless text.start_with?(' ' * parent_indent)
+
+  item = LIST_ITEM.match(text, parent_indent)
+  return false unless item
+
+  content = item.post_match
+  !content.match?(STANDALONE_LINE) && !content.match?(REFERENCE_LINK) && !content.match?(LIST_ITEM)
 end
 
 def release_sections(changelog)
   html_end = nil
   in_comment = false
   sections = [ReleaseSection.new([], {}, [])]
-  blocks = markdown_blocks(changelog) do |line, indent, following|
-    html_end = nil if html_end && !html_continuation?(line, indent, following, html_end)
+  blocks = markdown_blocks(changelog) do |line, items, following|
+    html_end = nil if html_end && !html_continuation?(line, items, following, html_end)
     html_end || in_comment
   end
   blocks.each do |entry|
