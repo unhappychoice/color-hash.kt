@@ -77,6 +77,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
     "- ~~~\n  code\nSee [guide].",
     "- ~~~\n  - [unused]\n  ~~~\n  See [guide].",
     "<pre>\ncode\n</pre> [unused]\nSee [guide].",
+    "- Parent\n  - <pre>\n\n    ## [unused]\n  See [guide].",
+    "- <pre>\n  Example\n- See [guide].",
     "- <pre>\n  - [unused]\n  </pre>\n  See [guide].\n  ## Details",
     "<textarea>\ncode\n</textarea>\nSee [guide].",
     'See <https://example.org/[unused]> and [guide].',
@@ -254,6 +256,8 @@ Dir.mktmpdir('release-notes', root) do |dir|
     MARKDOWN
     "<pre>example</pre><!-- Draft\n## Draft\n-->\n- Shipped\n",
     "<pre>\n<!-- literal\n</pre> <!-- Draft\n## Draft\n-->\n- Shipped\n",
+    "- Shipped\n\n- <pre>\n  Example\n",
+    "- Parent\n  - <textarea>\n\n    ## [1.2.2](url)\n    <!-- literal\n",
     "- <pre>\n  ## [1.2.2](url)\n  </pre>\n- Shipped\n",
     "1. <PRE class=example>\n   ## Setup\n   </PRE>\n- Shipped\n",
     <<~'MARKDOWN',

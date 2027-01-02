@@ -66,7 +66,8 @@ def markdown_blocks(changelog)
     standalone = true
     pending = nil
     closing_fence = nil
-    changelog.each_line do |line|
+    lines = changelog.lines
+    lines.each_with_index do |line, index|
       if closing_fence
         prefix, pattern = closing_fence
         expanded = expand_tabs(line)
@@ -77,7 +78,7 @@ def markdown_blocks(changelog)
         end
         closing_fence = nil
       end
-      if block_given? && yield
+      if block_given? && yield(line, lists.first.last&.indent, lines[index + 1])
         blocks << MarkdownBlock.new(text: line)
         next
       end
@@ -89,7 +90,7 @@ def markdown_blocks(changelog)
         pending.setext = !pending.nested && line.match?(SETEXT_UNDERLINE)
         blocks << pending
         pending = nil
-        if block_given? && yield
+        if block_given? && yield(line, lists.first.last&.indent, lines[index + 1])
           blocks << MarkdownBlock.new(text: line)
           standalone = true
           next
@@ -227,11 +228,26 @@ def setext_heading(block, section)
   title
 end
 
+def html_continuation?(line, indent, following, html_end)
+  return true unless indent
+
+  padding = ' ' * indent
+  text = expand_tabs(line)
+  return true if text.strip.empty? || text.start_with?(padding)
+
+  # Preserve list-like sample text immediately before an indented closing tag.
+  LIST_ITEM.match?(text) && following && expand_tabs(following).start_with?(padding) && following.match?(html_end)
+end
+
 def release_sections(changelog)
   html_end = nil
   in_comment = false
   sections = [ReleaseSection.new([], {}, [])]
-  markdown_blocks(changelog) { html_end || in_comment }.each do |entry|
+  blocks = markdown_blocks(changelog) do |line, indent, following|
+    html_end = nil if html_end && !html_continuation?(line, indent, following, html_end)
+    html_end || in_comment
+  end
+  blocks.each do |entry|
     block = entry.text
     content = entry.content || block
     visible = !entry.nested && !entry.fence && !html_end && !in_comment
