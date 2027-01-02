@@ -8,6 +8,8 @@ import java.util.regex.Pattern;
 public class CheckedExample {
     private static final Pattern LIST_ITEM = Pattern.compile(" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) {1,4}(?! )");
     private static final Pattern FENCE = Pattern.compile(" {0,3}(`{3,}|~{3,})(.*)");
+    private static final Pattern PRE_OPEN = Pattern.compile(" {0,3}<pre(?:[ \t>]|$)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PRE_CLOSE = Pattern.compile("</pre>", Pattern.CASE_INSENSITIVE);
 
     public static void main(String[] args) throws IOException {
         String id = args[0];
@@ -48,8 +50,13 @@ public class CheckedExample {
 
     private static int findMarker(String marker, List<String> lines) {
         int found = -1;
+        boolean inPre = false;
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
+            if (inPre || PRE_OPEN.matcher(line).lookingAt()) {
+                inPre = !PRE_CLOSE.matcher(line).find();
+                continue;
+            }
             var item = LIST_ITEM.matcher(line);
             int indent = item.lookingAt() ? item.end() : 0;
             var fence = FENCE.matcher(line).region(indent, line.length());
