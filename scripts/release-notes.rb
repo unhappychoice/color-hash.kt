@@ -1,6 +1,6 @@
 LEVEL_TWO_HEADING = /\A {0,3}##[ \t]+/
 SECTION_BOUNDARY = /\A {0,3}[#]{1,2}(?=[ \t]|\r?$)/
-RAW_HTML_OPEN = /\A {0,3}<(pre|textarea|script|style|table)(?=[\s>]|\z)/i
+RAW_HTML_OPEN = /\A {0,3}<(pre|textarea|script|style|table|div)(?=[\s>]|\z)/i
 CDATA_OPEN = /\A {0,3}<!\[CDATA\[/
 PROCESSING_INSTRUCTION_OPEN = /\A {0,3}<\?/
 INDENTED_CODE = /\A(?: {4}| {0,3}\t)/
@@ -177,6 +177,8 @@ def html_block_end(content)
   return /\?>/ if content.match?(PROCESSING_INSTRUCTION_OPEN)
 
   tag = content[RAW_HTML_OPEN, 1]
+  return /\A\s*\z/ if tag&.casecmp?('div')
+
   %r{</#{tag}\s*>}i if tag
 end
 
