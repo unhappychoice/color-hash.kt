@@ -66,7 +66,8 @@ def markdown_blocks(changelog)
     standalone = true
     pending = nil
     closing_fence = nil
-    changelog.each_line do |line|
+    lines = changelog.lines
+    lines.each_with_index do |line, index|
       if closing_fence
         prefix, pattern = closing_fence
         expanded = expand_tabs(line)
@@ -77,7 +78,7 @@ def markdown_blocks(changelog)
         end
         closing_fence = nil
       end
-      if block_given? && yield
+      if block_given? && yield(line, lists.first, lines[index + 1])
         blocks << MarkdownBlock.new(text: line)
         next
       end
@@ -89,7 +90,7 @@ def markdown_blocks(changelog)
         pending.setext = !pending.nested && line.match?(SETEXT_UNDERLINE)
         blocks << pending
         pending = nil
-        if block_given? && yield
+        if block_given? && yield(line, lists.first, lines[index + 1])
           blocks << MarkdownBlock.new(text: line)
           standalone = true
           next
@@ -227,11 +228,35 @@ def setext_heading(block, section)
   title
 end
 
+def html_continuation?(line, items, following, html_end)
+  return true if items.empty?
+
+  padding = ' ' * items.last.indent
+  text = expand_tabs(line)
+  return true if text.strip.empty? || text.start_with?(padding)
+
+  return false unless following && expand_tabs(following).start_with?(padding) && following.match?(html_end)
+
+  # Only plain sample text can remain literal before the closing tag.
+  parent_indent = items[-2]&.indent || 0
+  return false unless text.start_with?(' ' * parent_indent)
+
+  item = LIST_ITEM.match(text, parent_indent)
+  return false unless item
+
+  content = item.post_match
+  !content.match?(STANDALONE_LINE) && !content.match?(REFERENCE_LINK) && !content.match?(LIST_ITEM)
+end
+
 def release_sections(changelog)
   html_end = nil
   in_comment = false
   sections = [ReleaseSection.new([], {}, [])]
-  markdown_blocks(changelog) { html_end || in_comment }.each do |entry|
+  blocks = markdown_blocks(changelog) do |line, items, following|
+    html_end = nil if html_end && !html_continuation?(line, items, following, html_end)
+    html_end || in_comment
+  end
+  blocks.each do |entry|
     block = entry.text
     content = entry.content || block
     visible = !entry.nested && !entry.fence && !html_end && !in_comment
