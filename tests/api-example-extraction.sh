@@ -58,6 +58,28 @@ test "$original" = 'val initials = "AL"'
 test "$edited" = "$original"
 test "$crlf" = "$original"
 
+for prefix in '<pre>' '   <PRE class="sample">'; do
+    extracted=$({
+        printf '%s\n' "$prefix" '```' '</pre>' ''
+        fixture 'Usage' 'For an initials avatar,'
+    } | extract)
+    test "$extracted" = "$original"
+done
+
+decoy=$(printf '%s\n' '<pre>' '<!-- checked-example: initials-avatar -->' '```kotlin' 'val hidden = 1' '```' '</pre>')
+printf '%s\n' "$decoy" | expect_failure 'missing marker'
+extracted=$({
+    printf '%s\n\n' "$decoy"
+    fixture 'Usage' 'For an initials avatar,'
+} | extract)
+test "$extracted" = "$original"
+
+extracted=$({
+    printf '%s\n' '<pre>inline</PRE>' '<prefix>' '```html' '<pre>' '```' ''
+    fixture 'Usage' 'For an initials avatar,'
+} | extract)
+test "$extracted" = "$original"
+
 extracted=$({
     printf '%s\n' '- ```kotlin' '  val x = 1' '' '  ```' ''
     fixture 'Usage' 'For an initials avatar,'
